@@ -1,4 +1,5 @@
 import pytest
+from tokenizers import Tokenizer, decoders, models, normalizers, pre_tokenizers
 
 from worker.ingestion.chunking import chunk
 
@@ -36,6 +37,36 @@ def test_a_long_single_line_is_still_split() -> None:
 
     assert len(chunks) > 1
     assert all(len(piece.text) <= BUDGET for piece in chunks)
+
+
+def test_a_long_line_splits_between_words() -> None:
+    """A word cut in two is found by neither half."""
+    words = ["alpha", "beta", "gamma"]
+    chunks = chunked(" ".join(words * 100))
+
+    assert len(chunks) > 1
+    assert all(set(piece.text.split()) <= set(words) for piece in chunks)
+
+
+def test_an_unbroken_run_keeps_its_own_characters() -> None:
+    """Japanese has no spaces, so a long paragraph is cut by tokens alone, and
+    what is stored is what search and citations show."""
+    paragraph = "須走村が浅間大社を訴えた争論が元禄の争論である。" * 20
+
+    chunks = chunk(paragraph, tokenizer=_uncased_tokenizer(), chunk_size=BUDGET)
+
+    assert len(chunks) > 1
+    assert "".join(piece.text for piece in chunks) == paragraph
+    assert all(piece.start_line == piece.end_line == 1 for piece in chunks)
+
+
+def _uncased_tokenizer() -> Tokenizer:
+    """Lossy as bge's is: one token per kanji, lowercased, [UNK] for what it lacks."""
+    tokenizer = Tokenizer(models.WordPiece({"[UNK]": 0, "村": 1}, unk_token="[UNK]"))
+    tokenizer.normalizer = normalizers.BertNormalizer(lowercase=True)
+    tokenizer.pre_tokenizer = pre_tokenizers.BertPreTokenizer()
+    tokenizer.decoder = decoders.WordPiece()
+    return tokenizer
 
 
 def test_a_heading_leads_the_section_it_names() -> None:

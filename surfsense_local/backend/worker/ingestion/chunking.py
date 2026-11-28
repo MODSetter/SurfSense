@@ -2,6 +2,7 @@ from functools import lru_cache
 from typing import Any, NamedTuple
 
 from chonkie import RecursiveChunker, RecursiveLevel, RecursiveRules
+from chonkie.chunker.base import split_text_by_delimiters
 
 from modules.embedding.bundled import BGE, bundled_dir
 
@@ -24,7 +25,7 @@ def chunk(
     if not markdown.strip():
         return []
 
-    chunker = RecursiveChunker(
+    chunker = _SourceTextChunker(
         tokenizer=tokenizer if tokenizer is not None else _default_tokenizer(),
         chunk_size=chunk_size,
         rules=_rules(),
@@ -33,6 +34,55 @@ def chunk(
 
     passages = (_passage(markdown, piece) for piece in chunker.chunk(markdown))
     return [passage for passage in passages if passage.text]
+
+
+class _SourceTextChunker(RecursiveChunker):
+    """Chonkie's recursive chunker, cutting only the document's own text."""
+
+    def _split_text(self, text: str, recursive_level: RecursiveLevel) -> list[str]:
+        if recursive_level.whitespace:
+            # Chonkie 1.7 joins every run of pieces under `min_chars` into one,
+            # so at 24 a line of ordinary words never split at a space at all.
+            return split_text_by_delimiters(
+                text, " ", include_delim="prev", min_chars=1
+            )
+        if recursive_level.delimiters is None:
+            return self._cut(text)
+        return super()._split_text(text, recursive_level)
+
+    def _cut(self, text: str) -> list[str]:
+        """The text in the longest leading runs that fit the budget.
+
+        Not Chonkie's own token split: it decodes the tokens, and bge's
+        tokenizer lowercases, strips accents and drops what it spells as
+        [UNK], so a long Japanese paragraph was stored without its kanji.
+        """
+        pieces = []
+        while text:
+            size = self._longest_fitting(text)
+            pieces.append(text[:size])
+            text = text[size:]
+        return pieces
+
+    def _longest_fitting(self, text: str) -> int:
+        """How many leading characters fit the budget, at least one."""
+        # ponytail: counted doubling then halving, so a 200 KB base64 line took
+        # 5.5-7.4 s against Chonkie's 1.3-1.6 s. Ceiling: fine beside embedding
+        # its 245 passages; read the tokenizer's offsets if it ever is not.
+        fits, over = 0, 1
+        while over <= len(text) and self._fits(text[:over]):
+            fits, over = over, over * 2
+        over = min(over, len(text) + 1)
+        while over - fits > 1:
+            middle = (fits + over) // 2
+            if self._fits(text[:middle]):
+                fits = middle
+            else:
+                over = middle
+        return max(fits, 1)
+
+    def _fits(self, text: str) -> bool:
+        return self.tokenizer.count_tokens(text) <= self.chunk_size
 
 
 @lru_cache(maxsize=1)
