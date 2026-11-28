@@ -165,3 +165,23 @@ def test_passage_vectors_are_embedded_once_per_embedder_and_text():
         (("a policy",), True),
     ]
     vectors.forget()
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("Is the backup procedure tested?", "Backup procedures are tested."),
+        ("Are the backup processes tested?", "The backup process is tested."),
+    ],
+)
+def test_a_word_and_its_plural_are_one_term(question, answer):
+    """A question that says "procedure" finds the policy that says "procedures"."""
+    passages = passages_of(
+        [
+            SourceText(1, "operations", answer),
+            SourceText(2, "storage", "Backup tapes are tested."),
+        ]
+    )
+    retriever = Retriever(passages, budget_chars=10, per_question=1)
+
+    assert retriever.for_question(question) == [0]

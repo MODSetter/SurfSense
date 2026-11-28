@@ -102,10 +102,17 @@ def terms(text: str) -> list[str]:
         if word in _STOP:
             continue
         for suffix in _SUFFIXES:
+            # "access" is not a plural, or it parts from "accesses".
+            if suffix == "s" and word.endswith("ss"):
+                continue
             if word.endswith(suffix) and len(word) - len(suffix) >= 4:
                 # "policies" and "policy" are one term; "ies" alone would leave "polic".
                 word = word[: -len(suffix)] + ("y" if suffix in ("ies", "ied") else "")
                 break
+        else:
+            # "procedure" meets "procedures", and "change" "changed", at "procedur" and "chang".
+            if word.endswith("e") and len(word) > 4:
+                word = word[:-1]
         found.append(word)
     return found
 
