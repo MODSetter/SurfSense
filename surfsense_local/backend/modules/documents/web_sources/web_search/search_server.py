@@ -1,5 +1,6 @@
-"""Which SearXNG server a search asks: the user's choice. There is no default (ADR 0092), so
-search is off until the user names one; reading a link they give needs no server."""
+"""Which SearXNG server a search asks, and whether WebRouter answers when none is named: the
+user's choice. There is no default (ADR 0092), so search is off until the user names a
+server or turns WebRouter on; reading a link they give needs neither."""
 
 from sqlalchemy.orm import Session
 
@@ -22,4 +23,18 @@ def choose_search_server(session: Session, url: str | None) -> None:
         settings = WebSearchSettings(id=SETTINGS_ROW)
         session.add(settings)
     settings.searxng_url = url
+    session.flush()
+
+
+def webrouter_on(session: Session) -> bool:
+    settings = session.get(WebSearchSettings, SETTINGS_ROW)
+    return settings is not None and settings.webrouter
+
+
+def choose_webrouter(session: Session, on: bool) -> None:
+    settings = session.get(WebSearchSettings, SETTINGS_ROW)
+    if settings is None:
+        settings = WebSearchSettings(id=SETTINGS_ROW)
+        session.add(settings)
+    settings.webrouter = on
     session.flush()

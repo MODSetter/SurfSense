@@ -37,8 +37,10 @@ ServerAddress = Annotated[
 
 
 class SearchServerRead(BaseModel):
-    # None while no server is named: search is off.
+    # None while no server is named.
     url: str | None
+    # Searches with WebRouter while no server is named; off with neither.
+    webrouter: bool
 
 
 class SearchServerUpdate(BaseModel):
@@ -46,3 +48,9 @@ class SearchServerUpdate(BaseModel):
 
     # None turns search off.
     url: ServerAddress | None
+
+
+class WebRouterUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    on: bool

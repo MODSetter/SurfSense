@@ -1,9 +1,8 @@
-"""The web search tool: the user's SearXNG server's results, as Add from the web searches;
-off while the user has named none."""
+"""The web search tool: the results of the search the user chose, their SearXNG server or
+WebRouter, as Add from the web searches; off while they chose neither."""
 
 import asyncio
 from typing import Any
-from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
@@ -11,12 +10,13 @@ from modules.agent.tool_endpoint.tool import Tool, ToolCallError
 from modules.agent.tool_endpoint.turn_scope import TurnScope
 from modules.agent.tool_endpoint.web_reach import require_hosts
 from modules.documents.web_sources.link_consent import WEB_SEARCH
-from modules.documents.web_sources.web_search.search_rows import MAX_PAGES
-from modules.documents.web_sources.web_search.search_server import search_server
+from modules.documents.web_sources.web_search.chosen_search import (
+    MAX_PAGES,
+    chosen_search,
+)
 from modules.documents.web_sources.web_search.searxng import (
     SearchFailedError,
     SearchUnreachableError,
-    searxng_page,
 )
 
 TOOL_NAME = "search_web"
@@ -26,7 +26,7 @@ MAX_QUERY = 500
 LISTING: dict[str, Any] = {
     "name": TOOL_NAME,
     "description": (
-        "Search the web through a SearXNG server, for what the user's sources do "
+        "Search the web, for what the user's sources do "
         "not hold, such as recent facts. Returns each result's title, link and "
         "snippet. Read a result with surfsense_read_web_page, or a YouTube video's "
         "words with surfsense_read_youtube_transcript, before relying on it."
@@ -60,25 +60,26 @@ def _search(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> st
         or not 1 <= page <= MAX_PAGES
     ):
         raise ToolCallError(f"page is a number from 1 to {MAX_PAGES}.")
-    server = search_server(session)
-    if server is None:
+    search = chosen_search(session)
+    if search is None:
         raise ToolCallError(
-            "Web search is off: the user has added no SearXNG server in Settings > "
-            "Network. Answer without searching, or read a link the user gives with "
-            "surfsense_read_web_page."
+            "Web search is off: the user has added no SearXNG server and not turned "
+            "on WebRouter in Settings > Network. Answer without searching, or read a "
+            "link the user gives with surfsense_read_web_page."
         )
-    host = urlsplit(server).hostname or server
-    require_hosts(session, [host], WEB_SEARCH)
+    require_hosts(session, search.hosts, WEB_SEARCH)
+    if page > search.pages:
+        return f"No more results for {query!r}."
     try:
-        found = asyncio.run(searxng_page(server, query, page - 1))
+        found = asyncio.run(search.page(query, page - 1))
     except SearchUnreachableError as error:
         raise ToolCallError(
-            f"The search server at {host} could not be reached. Answer without the "
+            f"The search at {search.name} could not be reached. Answer without the "
             "web, or try again later."
         ) from error
     except SearchFailedError as error:
         raise ToolCallError(
-            f"The search server at {host} answered without searching. Answer "
+            f"The search at {search.name} answered without searching. Answer "
             "without the web, or try again later."
         ) from error
     if not found:
@@ -88,7 +89,7 @@ def _search(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> st
         lines.append(f"{number}. {result.title or result.url}\n   {result.url}")
         if result.description:
             lines.append(f"   {result.description}")
-    if page < MAX_PAGES:
+    if page < search.pages:
         lines.append(f"Call surfsense_{TOOL_NAME} again with page {page + 1} for more.")
     return "\n".join(lines)
 

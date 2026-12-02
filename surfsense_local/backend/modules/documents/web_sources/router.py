@@ -1,5 +1,3 @@
-from urllib.parse import urlsplit
-
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -13,7 +11,7 @@ from modules.documents.web_sources.background_pull.pending_sources import (
 from modules.documents.web_sources.background_pull.pull_task import pull_web_source
 from modules.documents.web_sources.link_consent import (
     refused_link_hosts,
-    refused_search_host,
+    refused_search_hosts,
 )
 from modules.documents.web_sources.links import routed
 from modules.documents.web_sources.rows.result_rows import result_row
@@ -25,8 +23,11 @@ from modules.documents.web_sources.schemas import (
     WebResults,
     WebSearch,
 )
+from modules.documents.web_sources.web_search.chosen_search import (
+    ChosenSearch,
+    chosen_search,
+)
 from modules.documents.web_sources.web_search.search_rows import search_rows
-from modules.documents.web_sources.web_search.search_server import search_server
 from modules.documents.web_sources.web_search.searxng import (
     SearchFailedError,
     SearchUnreachableError,
@@ -52,34 +53,38 @@ async def search_web(
 ) -> WebResults:
     """POST, so the app asks the network question: a search is the user's own action."""
 
-    def allowed_server(s: Session) -> tuple[str | None, EgressDeniedError | None]:
-        server = search_server(s)
-        if server is None:
+    def allowed_search(
+        s: Session,
+    ) -> tuple[ChosenSearch | None, EgressDeniedError | None]:
+        search = chosen_search(s)
+        if search is None:
             return None, None
-        refusal = refused_search_host(s, server)
-        if refusal is None and (destination := host_destination(server)):
-            record_last_call(s, destination)
-        return server, refusal
+        refusal = refused_search_hosts(s, search.hosts)
+        if refusal is None:
+            for host in search.hosts:
+                if destination := host_destination(f"https://{host}"):
+                    record_last_call(s, destination)
+        return search, refusal
 
     # Committed before raising, so a refused host stays listed in Settings > Network.
-    server, refusal = await transact(session, allowed_server)
+    search, refusal = await transact(session, allowed_search)
     if refusal is not None:
         raise refusal
-    if server is None:
+    if search is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             {
                 "code": SEARCH_SERVER_NONE,
-                "message": "Web search is off until a SearXNG server is added in "
-                "Settings > Network.",
+                "message": "Web search is off until a SearXNG server is added, or "
+                "WebRouter is turned on, in Settings > Network.",
             },
         )
     try:
-        return await search_rows(server, payload.query, payload.source, payload.page)
+        return await search_rows(search, payload.query, payload.source, payload.page)
     except SearchUnreachableError as error:
-        raise _search_refusal("search_unreachable", server) from error
+        raise _search_refusal("search_unreachable", search.name) from error
     except SearchFailedError as error:
-        raise _search_refusal("search_failed", server) from error
+        raise _search_refusal("search_failed", search.name) from error
 
 
 # No server is named, so nothing was sent; links pasted in still open.
@@ -91,12 +96,12 @@ _SEARCH_REFUSALS = {
 }
 
 
-def _search_refusal(code: str, server: str) -> HTTPException:
+def _search_refusal(code: str, name: str) -> HTTPException:
     return HTTPException(
         status.HTTP_502_BAD_GATEWAY,
         {
             "code": code,
-            "host": urlsplit(server).hostname,
+            "host": name,
             "message": _SEARCH_REFUSALS[code],
         },
     )

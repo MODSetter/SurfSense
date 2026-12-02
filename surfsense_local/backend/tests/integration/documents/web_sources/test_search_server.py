@@ -14,7 +14,7 @@ async def test_no_server_is_named_until_the_user_names_one(
     """There is no default server, so a fresh install searches nowhere."""
     read = await client.get(SERVER)
 
-    assert read.json() == {"url": None}
+    assert read.json() == {"url": None, "webrouter": False}
 
 
 async def test_a_firms_own_server_is_kept_without_its_trailing_slash(

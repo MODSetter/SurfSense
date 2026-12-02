@@ -3,11 +3,14 @@ from fastapi import APIRouter
 from api.dependencies import SessionDep
 from modules.documents.web_sources.web_search.search_server import (
     choose_search_server,
+    choose_webrouter,
     search_server,
+    webrouter_on,
 )
 from modules.documents.web_sources.web_search.server_schemas import (
     SearchServerRead,
     SearchServerUpdate,
+    WebRouterUpdate,
 )
 
 router = APIRouter(prefix="/web-search", tags=["documents"])
@@ -19,7 +22,7 @@ router = APIRouter(prefix="/web-search", tags=["documents"])
     summary="The SearXNG server Add from the web searches with",
 )
 def read_search_server(session: SessionDep) -> SearchServerRead:
-    return SearchServerRead(url=search_server(session))
+    return SearchServerRead(url=search_server(session), webrouter=webrouter_on(session))
 
 
 @router.put(
@@ -32,5 +35,17 @@ def update_search_server(
 ) -> SearchServerRead:
     """Contacts nothing: the first search asks about the new server's host."""
     choose_search_server(session, payload.url)
+    session.commit()
+    return read_search_server(session)
+
+
+@router.put(
+    "/webrouter",
+    response_model=SearchServerRead,
+    summary="Search with WebRouter while no SearXNG server is named, or stop",
+)
+def update_webrouter(payload: WebRouterUpdate, session: SessionDep) -> SearchServerRead:
+    """Contacts nothing: the first search asks about WebRouter's hosts."""
+    choose_webrouter(session, payload.on)
     session.commit()
     return read_search_server(session)

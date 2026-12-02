@@ -282,3 +282,34 @@ async def test_a_link_that_is_no_video_is_sent_to_the_page_tool(
 
     assert is_error
     assert "surfsense_read_web_page" in text
+
+
+async def test_with_webrouter_on_a_search_has_one_page(
+    tools: ToolEndpoint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WebRouter takes no page offset, so the model is not offered page 2."""
+    from modules.documents.web_sources.web_search import chosen_search
+    from modules.documents.web_sources.web_search.searxng import Found
+    from modules.documents.web_sources.web_search.webrouter_search import (
+        WEBROUTER_HOSTS,
+    )
+
+    async def page(query: str, number: int) -> list[Found]:
+        return [Found("https://tides.example/explained", "Tide tables", None)]
+
+    monkeypatch.setattr(chosen_search, "webrouter_page", page)
+    workspace_id = await tools.workspace()
+    await tools.client.put("/web-search/webrouter", json={"on": True})
+    await allow(tools, *WEBROUTER_HOSTS)
+
+    text, is_error = await tools.call(workspace_id, "search_web", {"query": "tides"})
+    later, _ = await tools.call(
+        workspace_id, "search_web", {"query": "tides", "page": 2}
+    )
+
+    assert not is_error, text
+    assert text == (
+        "Page 1 of the results for 'tides':\n"
+        "1. Tide tables\n   https://tides.example/explained"
+    )
+    assert later == "No more results for 'tides'."
