@@ -198,10 +198,10 @@ def test_a_schema_that_says_how_open_it_is_keeps_its_answer() -> None:
 @pytest.mark.parametrize(
     ("model", "expected"),
     [
-        ("claude-opus-5-5", ModelRules("adaptive", False, 128_000)),
+        ("claude-opus-5-5", ModelRules("adaptive", False, 128_000, 1_000_000)),
         # Lists a toggle and effort levels: adaptive, not the deprecated budget.
-        ("claude-sonnet-5", ModelRules("adaptive", False, 128_000)),
-        ("claude-haiku-4-5", ModelRules("budget", True, 64_000)),
+        ("claude-sonnet-5", ModelRules("adaptive", False, 128_000, 1_000_000)),
+        ("claude-haiku-4-5", ModelRules("budget", True, 64_000, 200_000)),
     ],
 )
 def test_the_shipped_manifest_states_each_models_rules(
@@ -215,4 +215,4 @@ def test_the_shipped_manifest_states_each_models_rules(
 
 def test_a_model_newer_than_the_manifest_is_asked_as_the_newest_are() -> None:
     """An id the manifest lacks is a newer model, not an older one."""
-    assert rules_from(None) == ModelRules("adaptive", False, None)
+    assert rules_from(None) == ModelRules("adaptive", False, None, None)

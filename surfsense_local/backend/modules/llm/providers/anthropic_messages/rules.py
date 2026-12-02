@@ -24,6 +24,8 @@ class ModelRules:
     sampling: bool = False
     # The most tokens one reply may ask for, or None when nothing says.
     output_limit: int | None = None
+    # The window, for when the API's own model card cannot be read.
+    context: int | None = None
 
 
 # A model the manifest does not carry is newer than the manifest, and every
@@ -39,6 +41,7 @@ def rules_from(model: RemoteModel | None) -> ModelRules:
         thinking=_thinking(model),
         sampling=model.temperature is True,
         output_limit=model.output_limit,
+        context=model.context,
     )
 
 
