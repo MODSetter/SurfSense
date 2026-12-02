@@ -27,12 +27,20 @@ def _page_text(data: bytes) -> str:
         raise UnreadableDocumentError("not UTF-8") from error
 
 
+def _markdown_text(data: bytes) -> str:
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise UnreadableDocumentError("not UTF-8") from error
+
+
 _TEXT: dict[str, Callable[[bytes], str]] = {
     "pdf": pdf_text,
     "docx": word_text,
     "pptx": deck_text,
     "xlsx": workbook_summary,
     "html": _page_text,
+    "summary": _markdown_text,
 }
 
 

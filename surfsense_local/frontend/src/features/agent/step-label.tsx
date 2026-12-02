@@ -182,6 +182,39 @@ export function stepLabel(
       }
       break
     }
+    case "surfsense_save_markdown": {
+      const made = step.artifact
+      if (made) {
+        return (made.created ?? made.version === 1)
+          ? intl.formatMessage(
+              {
+                id: "agent_steps_save_markdown_created_label",
+                defaultMessage: "Created <doc>{title}</doc> v{version, number}",
+              },
+              { title: made.title, version: made.version, doc: documentTitle }
+            )
+          : intl.formatMessage(
+              {
+                id: "agent_steps_save_markdown_updated_label",
+                defaultMessage:
+                  "Updated <doc>{title}</doc> to v{version, number}",
+              },
+              { title: made.title, version: made.version, doc: documentTitle }
+            )
+      }
+      // Running, refused or failed: the title it was asked for.
+      const title = text(input.title)
+      if (title) {
+        return intl.formatMessage(
+          {
+            id: "agent_steps_save_markdown_label",
+            defaultMessage: "Saved the Markdown document <doc>{title}</doc>",
+          },
+          { title, doc: documentTitle }
+        )
+      }
+      break
+    }
     case "surfsense_make_image": {
       const made = step.artifact
       if (made) {

@@ -61,6 +61,8 @@ DATA_SKILL = "surfsense-data"
 PDF_SKILL = "surfsense-pdf"
 # How to write a web page and keep it with surfsense_save_page (ADR 0066).
 HTML_SKILL = "surfsense-html"
+# How to write a Markdown document and keep it with surfsense_save_markdown.
+MARKDOWN_SKILL = "surfsense-markdown"
 # How to draw a picture, or a set such as a comic, and bind a set into a PDF.
 PICTURES_SKILL = "surfsense-pictures"
 SKILLS = (
@@ -69,6 +71,7 @@ SKILLS = (
     DATA_SKILL,
     PDF_SKILL,
     HTML_SKILL,
+    MARKDOWN_SKILL,
     PICTURES_SKILL,
 )
 
