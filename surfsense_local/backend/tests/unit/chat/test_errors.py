@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from modules.chat.errors import ChatErrorKind, classify_chat_error
+from modules.llm.providers.anthropic_messages import RefusalError
 from modules.llm.providers.openai_compatible.chat import (
     OpenAICompatibleChatProvider,
     StreamedError,
@@ -245,3 +246,15 @@ def test_a_host_turned_off_during_a_reply_says_where_to_allow_it() -> None:
 
     assert kind is ChatErrorKind.EGRESS_DISABLED
     assert "Settings > Network" in message
+
+
+def test_a_request_claude_declined_says_so_and_names_the_category() -> None:
+    """A refusal has no status to sort by, and a retry is declined again."""
+    named = classify_chat_error(RefusalError("cyber"), "openai_compatible")
+    bare = classify_chat_error(RefusalError(), "openai_compatible")
+
+    assert named == (
+        ChatErrorKind.PROVIDER_REFUSED,
+        "the model declined to answer (category: cyber)",
+    )
+    assert bare == (ChatErrorKind.PROVIDER_REFUSED, "the model declined to answer")
