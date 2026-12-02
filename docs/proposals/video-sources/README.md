@@ -61,9 +61,12 @@ which covers the picker, drag-and-drop, folder upload and the composer menu.
 ### Ingest
 
 `markdown_for` returns `""` for `video/*` before the recording and Docling
-branches. The rest of the pipeline then chunks nothing and marks the row ready,
-so the original file stays the only file in its document directory and
-`openOriginal` works unchanged.
+branches. Like every file, ingest first needs an active embedding index:
+`_ingest` calls `require_active_index` before parsing, so with none it raises
+`EmbeddingNotChosenError`, the generic failure handler marks the row `failed`,
+and the video branch never runs. Video does not bypass that check. With an index,
+the pipeline chunks nothing and marks the row ready, so the original file stays
+the only file in its document directory and `openOriginal` works unchanged.
 
 `can_hold_figures` also excludes `video/`, so the figures pass never hands a
 video to Docling.
