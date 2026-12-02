@@ -40,6 +40,7 @@ def _document(
     *,
     kind: DocumentType = DocumentType.NOTE,
     status: DocumentStatus = DocumentStatus.READY,
+    mime_type: str | None = None,
 ) -> int:
     document = Document(
         workspace_id=workspace.id,
@@ -48,6 +49,7 @@ def _document(
         status=status,
         content="text",
         folder_id=folder.id if folder else None,
+        document_metadata=({"mime_type": mime_type} if mime_type else None),
     )
     session.add(document)
     session.flush()
@@ -186,3 +188,43 @@ def test_a_folder_being_deleted_leaves_every_scope_at_once(session: Session) -> 
     resolved = resolve_scope(session, workspace.id, SourceScope(all=True))
 
     assert resolved.ids == [kept]
+
+
+def test_a_video_is_never_part_of_every_scope(session: Session) -> None:
+    """A video has no text to ground on, so `all` leaves it out and uncounted."""
+    workspace = _workspace(session)
+    library = ensure_managed_root(session, workspace.id)
+    note = _document(session, workspace, library)
+    _document(
+        session, workspace, library, kind=DocumentType.FILE, mime_type="video/mp4"
+    )
+
+    resolved = resolve_scope(session, workspace.id, SourceScope(all=True))
+
+    assert resolved.ids == [note]
+    assert resolved.counts.model_dump() == {
+        "ready": 1,
+        "indexing": 0,
+        "failed": 0,
+        "removed": 0,
+    }
+
+
+def test_a_named_video_is_filtered_out_not_counted_as_removed(
+    session: Session,
+) -> None:
+    """Naming its id directly reaches chat nothing, and does not look deleted."""
+    workspace = _workspace(session)
+    library = ensure_managed_root(session, workspace.id)
+    note = _document(session, workspace, library)
+    video = _document(
+        session, workspace, library, kind=DocumentType.FILE, mime_type="video/webm"
+    )
+    scope = SourceScope(document_ids=[video, note])
+
+    resolved = resolve_scope(session, workspace.id, scope)
+
+    assert resolved.ids == [note]
+    assert resolved.counts.ready == 1
+    assert resolved.counts.removed == 0
+    assert pruned(scope, resolved).document_ids == [video, note]

@@ -165,6 +165,8 @@ def _resolve_sources(
         if not payload.document_ids:
             raise _no_sources()
         documents = load_selected_sources(session, workspace_id, payload.document_ids)
+        if not documents:
+            raise _no_sources()
         return [doc.id for doc in documents], {}
     resolved = resolve_scope(session, workspace_id, payload.source_scope)
     if not resolved.ids:

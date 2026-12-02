@@ -12,6 +12,7 @@ from modules.documents.models import Document, DocumentType
 from modules.documents.original_file import original_path
 from modules.documents.recordings.kind import is_recording
 from modules.documents.text_files import TEXT_SUFFIXES
+from modules.documents.videos.kind import is_video
 from shared.config import get_storage_settings
 from worker.ingestion.audio.transcript_job import recording_markdown
 from worker.ingestion.docx_style_cache import cached_style_lookups
@@ -38,6 +39,10 @@ def markdown_for(document: Document) -> str:
     if path is None:
         raise FileNotFoundError("the uploaded file is no longer on disk")
 
+    # Nothing reads a video's pictures or sound; the person opens it in their
+    # own player, so its empty text is all ingest has to index.
+    if is_video(document.mime_type):
+        return ""
     # Before Docling, which must never read a recording.
     if is_recording(document.mime_type):
         return recording_markdown(document, path)

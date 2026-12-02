@@ -47,6 +47,17 @@ describe("run sources", () => {
     expect(sourcesReading(sources)).toBe(1)
   })
 
+  it("leaves a video out of the documents to answer from", () => {
+    const withVideo = [
+      ...sources,
+      source(12, "Clip.mp4", { mime_type: "video/mp4" }),
+    ]
+
+    expect(policyChoices(withVideo, 7).map((each) => each.id)).toEqual([
+      2, 3, 9, 11,
+    ])
+  })
+
   it("starts with the sources ticked in the sidebar, except other workbooks", () => {
     const choices = policyChoices(sources, 7)
 

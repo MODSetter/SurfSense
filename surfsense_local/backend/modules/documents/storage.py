@@ -52,10 +52,15 @@ UPLOAD_MIME_BY_SUFFIX = {
     ".flac": "audio/flac",
     ".ogg": "audio/ogg",
     ".oga": "audio/ogg",
+    # Videos the worker stores unread; the person opens them in their player.
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
 }
 SUPPORTED_UPLOAD_SUFFIXES = frozenset(UPLOAD_MIME_BY_SUFFIX)
 
 _AUDIO_SUFFIXES = frozenset({".wav", ".mp3", ".flac", ".ogg", ".oga"})
+_VIDEO_SUFFIXES = frozenset({".mp4", ".mov", ".webm"})
 # An Ogg file's first packet names its codec.
 _VORBIS_HEADER = b"\x01vorbis"
 _OPUS_HEADER = b"OpusHead"
@@ -84,6 +89,8 @@ def validate_upload(path: Path, suffix: str) -> str:
         valid = _is_image(path, suffix)
     elif suffix in _AUDIO_SUFFIXES:
         valid = _is_audio(path, suffix)
+    elif suffix in _VIDEO_SUFFIXES:
+        valid = _is_video(path, suffix)
     else:
         raise ValueError(f"{suffix or 'extensionless files'} are not supported")
 
@@ -175,6 +182,15 @@ def _is_audio(path: Path, suffix: str) -> bool:
     if packet.startswith(_OPUS_HEADER):
         raise ValueError(OPUS_LATER)
     return packet.startswith(_VORBIS_HEADER)
+
+
+def _is_video(path: Path, suffix: str) -> bool:
+    """The container's signature: an ISO base media `ftyp` box or EBML's header."""
+    with path.open("rb") as source:
+        header = source.read(12)
+    if suffix in {".mp4", ".mov"}:
+        return len(header) >= 8 and header[4:8] == b"ftyp"
+    return header.startswith(b"\x1aE\xdf\xa3")
 
 
 def _is_mpeg_audio_frame(header: bytes) -> bool:

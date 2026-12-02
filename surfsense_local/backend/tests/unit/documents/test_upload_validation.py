@@ -45,6 +45,9 @@ def test_the_public_allowlist_is_deliberately_small() -> None:
         ".flac",
         ".ogg",
         ".oga",
+        ".mp4",
+        ".mov",
+        ".webm",
     } == SUPPORTED_UPLOAD_SUFFIXES
 
 
@@ -279,4 +282,42 @@ def test_ogg_opus_is_refused_until_its_decoder_ships(
     upload.write_bytes((AUDIO / "tone-opus.ogg").read_bytes())
 
     with pytest.raises(ValueError, match=r"^Opus support comes in a later update$"):
+        validate_upload(upload, suffix)
+
+
+@pytest.mark.parametrize(
+    ("suffix", "content", "mime"),
+    [
+        (".mp4", b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 16, "video/mp4"),
+        (".mov", b"\x00\x00\x00\x14ftypqt  " + b"\x00" * 16, "video/quicktime"),
+        (".webm", b"\x1aE\xdf\xa3" + b"\x00" * 16, "video/webm"),
+    ],
+)
+def test_videos_are_accepted_by_their_container_signature(
+    tmp_path: Path, suffix: str, content: bytes, mime: str
+) -> None:
+    """The stored file is opened elsewhere; only its container is checked."""
+    upload = tmp_path / f"clip{suffix}"
+    upload.write_bytes(content)
+
+    assert validate_upload(upload, suffix) == mime
+
+
+@pytest.mark.parametrize(
+    ("suffix", "content"),
+    [
+        (".mp4", b"%PDF-1.7"),
+        (".mp4", b"\x00\x00\x00\x18moov" + b"\x00" * 16),
+        (".mov", b""),
+        (".webm", b"\x00\x00\x00\x18ftypmp42"),
+    ],
+)
+def test_bytes_that_are_not_the_video_named_are_refused(
+    tmp_path: Path, suffix: str, content: bytes
+) -> None:
+    """A renamed file never reaches the queue as a video."""
+    upload = tmp_path / f"renamed{suffix}"
+    upload.write_bytes(content)
+
+    with pytest.raises(ValueError, match="file contents do not match"):
         validate_upload(upload, suffix)

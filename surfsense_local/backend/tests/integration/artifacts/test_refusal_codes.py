@@ -124,6 +124,37 @@ async def test_a_job_with_no_source(
     }
 
 
+def _video(engine: Engine, workspace_id: int) -> int:
+    with create_session_factory(engine)() as session:
+        document = Document(
+            workspace_id=workspace_id,
+            title="Clip.mp4",
+            document_type=DocumentType.FILE,
+            status=DocumentStatus.READY,
+            content="",
+            document_metadata={"mime_type": "video/mp4"},
+        )
+        session.add(document)
+        session.commit()
+        return document.id
+
+
+async def test_a_job_whose_only_source_is_a_video(
+    client: AsyncClient, engine: Engine, workspace_id: int
+) -> None:
+    """A video is not a source, so naming only one is choosing nothing."""
+    refused = await client.post(
+        f"/workspaces/{workspace_id}/studio/jobs",
+        json={"format": "summary", "document_ids": [_video(engine, workspace_id)]},
+    )
+
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == {
+        "message": "pick at least one source",
+        "code": "no_sources",
+    }
+
+
 async def test_a_scope_whose_sources_are_all_still_indexing(
     client: AsyncClient, engine: Engine, workspace_id: int
 ) -> None:

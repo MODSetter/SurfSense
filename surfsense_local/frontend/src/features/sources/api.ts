@@ -62,6 +62,10 @@ export const SUPPORTED_SOURCE_EXTENSIONS = [
   ".flac",
   ".ogg",
   ".oga",
+  // Videos, stored and opened in the system player; never read.
+  ".mp4",
+  ".mov",
+  ".webm",
 ] as const
 
 export const SOURCE_FILE_ACCEPT = SUPPORTED_SOURCE_EXTENSIONS.join(",")
@@ -74,6 +78,13 @@ export function isSupportedSourceFile(file: File): boolean {
     dot >= 0 &&
     supportedSourceExtensions.has(file.name.slice(dot).toLowerCase())
   )
+}
+
+/** A video is kept and opened externally, never ticked as a source. */
+export function isVideoDocument(
+  document: Pick<WorkspaceDocument, "mime_type">
+): boolean {
+  return document.mime_type?.startsWith("video/") ?? false
 }
 
 export type UploadOutcome = {

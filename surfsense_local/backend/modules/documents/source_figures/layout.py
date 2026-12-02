@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from modules.documents.storage import UPLOAD_MIME_BY_SUFFIX
+from modules.documents.videos.kind import is_video
 
 FIGURES_FOLDER = "figures"
 INDEX_NAME = "figures.json"
@@ -32,9 +33,9 @@ def figure_png(folder: Path, n: int) -> Path:
 
 def can_hold_figures(original: Path) -> bool:
     """Text uploads carry no pictures; Docling drops an HTML page's linked ones.
-    A recording has none, and the figures pass would hand it to Docling."""
+    A recording has none, and a video is never handed to Docling either."""
     mime = UPLOAD_MIME_BY_SUFFIX.get(original.suffix.lower(), "")
-    return not mime.startswith(("text/", "audio/"))
+    return not mime.startswith(("text/", "audio/")) and not is_video(mime)
 
 
 def read_index(folder: Path) -> list[dict[str, Any]] | None:

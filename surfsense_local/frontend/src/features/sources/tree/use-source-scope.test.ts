@@ -5,12 +5,16 @@ import type { WorkspaceDocument } from "../api"
 import { indexSources } from "./source-index"
 import { useSourceScope } from "./use-source-scope"
 
-function source(id: number, folderId: number | null): WorkspaceDocument {
+function source(
+  id: number,
+  folderId: number | null,
+  mimeType: string | null = null
+): WorkspaceDocument {
   return {
     id,
     title: `source ${id}`,
     document_type: "FILE",
-    mime_type: null,
+    mime_type: mimeType,
     status: "ready",
     error_message: null,
     created_at: "2026-10-04T00:00:00Z",
@@ -74,5 +78,28 @@ describe("useSourceScope", () => {
     const { result } = scopeFor(1)
 
     expect(result.current.includedDocumentIds).toEqual([])
+  })
+
+  it("leaves a video out of the ticked sources, however it is ticked", () => {
+    const documents = [...DOCUMENTS, source(40, 2, "video/mp4")]
+    const videoIndex = indexSources(
+      [
+        { id: 1, parent_id: null, name: "Library" },
+        { id: 2, parent_id: 1, name: "Research" },
+      ],
+      documents
+    )
+    const { result } = renderHook(() =>
+      useSourceScope(3, videoIndex, documents)
+    )
+
+    act(() => result.current.setDocumentIncluded(40, true))
+    expect(result.current.includedDocumentIds).toEqual([])
+
+    act(() => result.current.setFolderIncluded(2, true))
+    expect(result.current.includedDocumentIds).toEqual([20])
+
+    act(() => result.current.toggleAllIncluded())
+    expect(result.current.includedDocumentIds).toEqual([10, 20])
   })
 })

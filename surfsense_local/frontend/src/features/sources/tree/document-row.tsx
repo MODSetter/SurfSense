@@ -14,6 +14,7 @@ import {
   RefreshCwIcon,
   SquareDashedMousePointerIcon,
   Trash2Icon,
+  Video01Icon,
   ViewIcon,
 } from "@/components/ui/icons"
 
@@ -38,7 +39,7 @@ import { useModifierHeld } from "@/hooks/use-modifier-held"
 import { intl } from "@/i18n/intl"
 import { cn } from "@/lib/utils"
 
-import type { WorkspaceDocument } from "../api"
+import { isVideoDocument, type WorkspaceDocument } from "../api"
 import { downloadsOriginals } from "../download-original"
 import type { TranscriptionPace } from "../transcription/pace"
 import { RecordingLine } from "../transcription/recording-line"
@@ -97,6 +98,9 @@ export const DocumentRow = memo(function DocumentRow({
     !awaiting
   const processing = document.status === "processing"
   const openable = ready && document.document_type === "FILE"
+  const video = isVideoDocument(document)
+  // A video is opened, never ticked: it would ground nothing.
+  const selectable = ready && !video
   const previewable = getFileViewer(document.mime_type) !== null
   // In Docker opening means downloading, which only the menu offers.
   const titleActionable = previewable || (openable && !downloadsOriginals())
@@ -155,7 +159,10 @@ export const DocumentRow = memo(function DocumentRow({
           <li
             {...treeItemProps(
               { rowKey, level, setSize, posInSet, tabbable },
-              { label: document.title, checked: ready ? selected : undefined },
+              {
+                label: document.title,
+                checked: selectable ? selected : undefined,
+              },
               events
             )}
             ref={ref}
@@ -175,7 +182,12 @@ export const DocumentRow = memo(function DocumentRow({
             {/* The row's own height, with a recording's line below it. */}
             <div className="flex h-7.5 min-w-0 items-center gap-1.5">
               <span className="relative flex size-7 shrink-0 items-center justify-center">
-                {ready ? (
+                {video && ready ? (
+                  <Video01Icon
+                    aria-hidden
+                    className="size-4.5 text-muted-foreground"
+                  />
+                ) : selectable ? (
                   <Checkbox
                     checked={selected}
                     aria-label={intl.formatMessage(
@@ -362,7 +374,7 @@ export const DocumentRow = memo(function DocumentRow({
                         </DropdownMenuItem>
                       </>
                     ) : null}
-                    {ready ? (
+                    {selectable ? (
                       <DropdownMenuItem
                         onClick={() => onSelectedChange(!selected)}
                       >

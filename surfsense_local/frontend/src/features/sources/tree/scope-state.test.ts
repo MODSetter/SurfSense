@@ -10,12 +10,16 @@ import {
 } from "./scope-state"
 import { indexSources } from "./source-index"
 
-function source(id: number, folderId: number): WorkspaceDocument {
+function source(
+  id: number,
+  folderId: number,
+  mimeType: string | null = null
+): WorkspaceDocument {
   return {
     id,
     title: `source ${id}`,
     document_type: "FILE",
-    mime_type: null,
+    mime_type: mimeType,
     status: "ready",
     error_message: null,
     created_at: "2026-10-04T00:00:00Z",
@@ -145,5 +149,55 @@ describe("source scope ticks", () => {
 
     expect(whole.documents.size).toBe(0)
     expect(scopeOf(whole, index).document_ids).toEqual([])
+  })
+})
+
+describe("a video in the tree", () => {
+  // 2024 holds a regular source and a video; the video grounds nothing.
+  const videoIndex = indexSources(
+    [
+      { id: 1, parent_id: null, name: "Library" },
+      { id: 2, parent_id: 1, name: "Research" },
+      { id: 3, parent_id: 2, name: "2024" },
+    ],
+    [source(10, 1), source(20, 2), source(30, 3), source(40, 3, "video/mp4")]
+  )
+  const notSelectable = new Set([40])
+
+  it("is never included, even when a saved tick names it", () => {
+    const marks = {
+      all: true,
+      folders: new Map<number, boolean>(),
+      documents: new Map([[40, true]]),
+    }
+
+    expect(isDocumentIncluded(marks, videoIndex, 40, notSelectable)).toBe(false)
+  })
+
+  it("never makes its folder or the top level mixed", () => {
+    const marks = {
+      all: true,
+      folders: new Map<number, boolean>(),
+      documents: new Map([[40, false]]),
+    }
+
+    const ticks = ticksOf(marks, videoIndex, notSelectable)
+    expect(ticks.get(3)).toBe("checked")
+    expect(ticks.get(-1)).toBe("checked")
+  })
+
+  it("is not marked by a request of its own", () => {
+    const marks = everySource(false)
+
+    expect(
+      markIncluded(
+        marks,
+        videoIndex,
+        { kind: "document", id: 40 },
+        true,
+        notSelectable
+      )
+    ).toBe(marks)
+    expect(isDocumentIncluded(marks, videoIndex, 40, notSelectable)).toBe(false)
   })
 })

@@ -1,4 +1,7 @@
-import type { WorkspaceDocument } from "@/features/sources/api"
+import {
+  isVideoDocument,
+  type WorkspaceDocument,
+} from "@/features/sources/api"
 
 /** Whether a source is a file of the kind a run takes a copy of. */
 export type FileKind = (document: WorkspaceDocument) => boolean
@@ -42,7 +45,10 @@ export function otherReadySources(
   fileId: number | null
 ): WorkspaceDocument[] {
   return documents.filter(
-    (document) => document.status === "ready" && document.id !== fileId
+    (document) =>
+      document.status === "ready" &&
+      document.id !== fileId &&
+      !isVideoDocument(document)
   )
 }
 

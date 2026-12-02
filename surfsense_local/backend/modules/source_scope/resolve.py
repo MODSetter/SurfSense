@@ -85,6 +85,8 @@ def resolve_scope(
             ") OR d.id IN (SELECT value FROM json_each(:document_ids))) "
             "AND d.id NOT IN (SELECT value FROM json_each(:excluded_document_ids)) "
             "AND d.id NOT IN (SELECT value FROM json_each(:exclude_ids)) "
+            "AND COALESCE(json_extract(d.document_metadata, '$.mime_type'), '') "
+            "NOT LIKE 'video/%' "
             "AND (d.folder_id IS NULL OR d.folder_id NOT IN (SELECT id FROM gone)) "
             "ORDER BY d.id"
         ),

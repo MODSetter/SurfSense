@@ -24,6 +24,9 @@ export type ScopeMarks = {
 
 export type Tick = "checked" | "unchecked" | "mixed"
 
+// Sources no tick may name: a video is visible but grounds nothing.
+const NO_DOCUMENTS: ReadonlySet<number> = new Set()
+
 export function everySource(all: boolean): ScopeMarks {
   return { all, folders: new Map(), documents: new Map() }
 }
@@ -39,8 +42,10 @@ function folderMarked(marks: ScopeMarks, index: SourceIndex, key: FolderKey) {
 export function isDocumentIncluded(
   marks: ScopeMarks,
   index: SourceIndex,
-  documentId: number
+  documentId: number,
+  notSelectable: ReadonlySet<number> = NO_DOCUMENTS
 ): boolean {
+  if (notSelectable.has(documentId)) return false
   return (
     marks.documents.get(documentId) ??
     folderMarked(marks, index, index.folderOfDocument.get(documentId) ?? TOP)
@@ -52,8 +57,10 @@ export function markIncluded(
   marks: ScopeMarks,
   index: SourceIndex,
   target: { kind: "folder" | "document"; id: number },
-  included: boolean
+  included: boolean,
+  notSelectable: ReadonlySet<number> = NO_DOCUMENTS
 ): ScopeMarks {
+  if (target.kind === "document" && notSelectable.has(target.id)) return marks
   const folders = new Map(marks.folders)
   const documents = new Map(marks.documents)
   if (target.kind === "document") {
@@ -92,13 +99,15 @@ type Summary = { anyIn: boolean; anyOut: boolean }
 /** Each folder's tick, and the top level's under `TOP`'s key, `-1`. */
 export function ticksOf(
   marks: ScopeMarks,
-  index: SourceIndex
+  index: SourceIndex,
+  notSelectable: ReadonlySet<number> = NO_DOCUMENTS
 ): Map<number, Tick> {
   const ticks = new Map<number, Tick>()
   const visit = (key: FolderKey, included: boolean): Summary => {
     const summary: Summary = { anyIn: false, anyOut: false }
     let empty = true
     for (const document of index.childDocuments.get(key) ?? []) {
+      if (notSelectable.has(document.id)) continue
       empty = false
       if (marks.documents.get(document.id) ?? included) summary.anyIn = true
       else summary.anyOut = true

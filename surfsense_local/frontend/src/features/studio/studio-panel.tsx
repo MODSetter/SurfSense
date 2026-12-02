@@ -23,7 +23,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import type { WorkspaceDocument } from "@/features/sources/api"
+import {
+  isVideoDocument,
+  type WorkspaceDocument,
+} from "@/features/sources/api"
 import { SourceChecklist } from "@/features/sources/source-checklist"
 import type { SourceScope } from "@/features/sources/tree/scope-state"
 import { intl } from "@/i18n/intl"
@@ -158,7 +161,9 @@ function Composer({
   onGenerate: (job: StudioJobCreate) => void
   onSetUpVoices: () => void
 }) {
-  const ready = documents.filter((document) => document.status === "ready")
+  const ready = documents.filter(
+    (document) => document.status === "ready" && !isVideoDocument(document)
+  )
   const selected = new Set(selectedDocumentIds)
   const [prompt, setPrompt] = useState("")
   const [view, setView] = useState<"main" | "sources">("main")

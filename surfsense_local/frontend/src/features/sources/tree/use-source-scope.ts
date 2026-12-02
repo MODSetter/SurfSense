@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import { useStableCallback } from "@/hooks/use-stable-callback"
 
-import type { WorkspaceDocument } from "../api"
+import { isVideoDocument, type WorkspaceDocument } from "../api"
 import { readRememberedTicks, rememberTicks } from "./remembered-ticks"
 import {
   everySource,
@@ -44,16 +44,27 @@ export function useSourceScope(
     rememberTicks(held.workspaceId, held.marks)
   }, [held])
 
+  // A video is visible and openable, but grounds nothing: no tick names it.
+  const notSelectable = useMemo(
+    () =>
+      new Set(
+        documents.flatMap((document) =>
+          isVideoDocument(document) ? [document.id] : []
+        )
+      ),
+    [documents]
+  )
+
   const derived = useMemo(() => {
-    const ticks = ticksOf(marks, index)
+    const ticks = ticksOf(marks, index, notSelectable)
     const includedDocumentIds = documents.flatMap((document) =>
       document.status === "ready" &&
-      isDocumentIncluded(marks, index, document.id)
+      isDocumentIncluded(marks, index, document.id, notSelectable)
         ? [document.id]
         : []
     )
     return { ticks, includedDocumentIds, scope: scopeOf(marks, index) }
-  }, [documents, index, marks])
+  }, [documents, index, marks, notSelectable])
 
   // Stable: they reach every row of the memoized tree.
   const setDocumentIncluded = useStableCallback(
@@ -63,14 +74,21 @@ export function useSourceScope(
           current,
           index,
           { kind: "document", id: documentId },
-          included
+          included,
+          notSelectable
         )
       )
   )
   const setFolderIncluded = useStableCallback(
     (folderId: number, included: boolean) =>
       setMarks((current) =>
-        markIncluded(current, index, { kind: "folder", id: folderId }, included)
+        markIncluded(
+          current,
+          index,
+          { kind: "folder", id: folderId },
+          included,
+          notSelectable
+        )
       )
   )
   const toggleAllIncluded = useStableCallback(() =>

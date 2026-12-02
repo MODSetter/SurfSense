@@ -43,13 +43,17 @@ A file dropped onto a folder in the panel goes into that folder.
 | Text | `.md`, `.markdown`, `.txt`, `.text` |
 | Images | `.png`, `.jpg`, `.jpeg`, `.tif`, `.tiff`, `.bmp`, `.webp` |
 | Recordings | `.wav`, `.mp3`, `.flac`, `.ogg` (Ogg Vorbis), `.oga` |
+| Videos | `.mp4`, `.mov`, `.webm` |
 
 The file's contents must match its extension. Older Office formats (`.doc`, `.ppt`, `.xls`) are not read: save them in the newer format first.
 
+A video is stored as it is and opens in your system player. SurfSense does not read a video, so it isn't searchable, and chat and Studio cannot answer from it.
+
 <Callout type="info">
   A MOBI or AZW3 book with DRM, and a KFX book (Amazon's newer format, often
-  saved as `.azw3`), are refused when you upload them. Ogg Opus, M4A, AAC and
-  WebM recordings are not supported yet.
+  saved as `.azw3`), are refused when you upload them. Ogg Opus, M4A and AAC
+  recordings are not supported yet; a `.webm` file is supported as a video,
+  not as a recording.
 </Callout>
 
 ## How files are read

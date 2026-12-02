@@ -90,4 +90,20 @@ describe("source checklist", () => {
 
     expect(checked("Backups.pdf")).toBe("false")
   })
+
+  it("omits a video: it has nothing to read", () => {
+    render(
+      <SourceChecklist
+        documents={[
+          ...DOCUMENTS,
+          { ...document(5, "clip.mp4"), mime_type: "video/mp4" },
+        ]}
+        isChecked={() => false}
+        onToggle={() => {}}
+      />
+    )
+
+    expect(screen.queryByText("clip.mp4")).toBeNull()
+    expect(screen.getByText("Security policy.pdf")).toBeTruthy()
+  })
 })

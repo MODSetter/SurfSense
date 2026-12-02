@@ -92,6 +92,38 @@ describe("what `@` can name", () => {
     expect(listed).toEqual([])
   })
 
+  it("leaves out a video, and counts only what a turn could read", () => {
+    const listed = items(
+      [
+        source(3, "Plan.pdf", { folder_id: 2 }),
+        source(4, "clip.mp4", {
+          folder_id: 2,
+          mime_type: "video/mp4",
+        }),
+      ],
+      [folder(1, "Library", null), folder(2, "Contracts")]
+    )
+
+    expect(listed.map(({ id, description }) => ({ id, description }))).toEqual([
+      { id: "folder:2", description: "1 file" },
+      { id: "document:3", description: "Contracts" },
+    ])
+  })
+
+  it("leaves out a folder holding only a video", () => {
+    const listed = items(
+      [
+        source(4, "clip.mp4", {
+          folder_id: 2,
+          mime_type: "video/mp4",
+        }),
+      ],
+      [folder(1, "Library", null), folder(2, "Contracts")]
+    )
+
+    expect(listed).toEqual([])
+  })
+
   it("names a document once, by its newest ready version's document", () => {
     const version = (number: number) => ({ root_id: 1, number })
     const listed = items([], undefined, [

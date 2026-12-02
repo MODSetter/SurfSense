@@ -11,6 +11,7 @@ from modules.embedding.bundled import BGE
 from modules.workspaces.models import Workspace
 from shared.config import get_storage_settings
 from shared.db import create_session_factory
+from shared.queue import ingest_queue
 from worker.ingestion import run
 
 pytestmark = [pytest.mark.integration, pytest.mark.image]
@@ -155,6 +156,37 @@ def test_an_uploaded_file_is_read_from_disk(session: Session, stub_model: None) 
     assert document.content == NOTE
     # The text lives in the row; a copy on disk would be a second truth.
     assert [path.name for path in folder.iterdir()] == ["notes.md"]
+
+
+def test_a_video_becomes_ready_with_no_text_and_no_figures_job(
+    session: Session, stub_model: None
+) -> None:
+    """The app stores and opens a video; nothing reads it, so nothing is indexed."""
+    workspace = Workspace(name="Saturn")
+    session.add(workspace)
+    session.flush()
+    document = Document(
+        workspace_id=workspace.id,
+        title="launch.mp4",
+        document_type=DocumentType.FILE,
+        dedup_key="video",
+        document_metadata={"suffix": ".mp4", "mime_type": "video/mp4"},
+    )
+    session.add(document)
+    session.commit()
+
+    folder = get_storage_settings().document_dir(workspace.id, document.id)
+    folder.mkdir(parents=True)
+    (folder / "launch.mp4").write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 16)
+
+    run(document.id)
+
+    session.expire_all()
+    assert document.status is DocumentStatus.READY
+    assert document.content == ""
+    assert session.scalar(text("SELECT count(*) FROM chunks")) == 0
+    assert [path.name for path in folder.iterdir()] == ["launch.mp4"]
+    assert [(task.name, task.args) for task in ingest_queue.pending()] == []
 
 
 def test_a_second_run_replaces_the_first_ones_chunks(

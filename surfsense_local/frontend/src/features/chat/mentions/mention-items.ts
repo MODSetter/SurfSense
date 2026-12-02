@@ -1,7 +1,7 @@
 import type { TriggerItem } from "@assistant-ui/react"
 
 import { intl } from "@/i18n/intl"
-import type { WorkspaceDocument } from "@/features/sources/api"
+import { isVideoDocument, type WorkspaceDocument } from "@/features/sources/api"
 import {
   documentsUnder,
   type SourceIndex,
@@ -24,11 +24,12 @@ export const MENTION_GROUPS = ["source", "artifact"] as const
  *  a chip rebuilt from text alone still knows its icon. */
 export const mentionGroupOf = (type: string) => type.split("-")[0]
 
-const isReady = (document: WorkspaceDocument) => document.status === "ready"
-
 function folderItems({ index }: Mentionables): TriggerItem[] {
   return [...index.folders.values()].flatMap((folder) => {
-    const count = documentsUnder(index, folder.id).filter(isReady).length
+    // Only what a turn could read: a ready video has nothing to read.
+    const count = documentsUnder(index, folder.id).filter(
+      (document) => document.status === "ready" && !isVideoDocument(document)
+    ).length
     if (count === 0) return []
     return {
       id: `folder:${folder.id}`,
@@ -46,15 +47,19 @@ function folderItems({ index }: Mentionables): TriggerItem[] {
 }
 
 function fileItems({ documents, index }: Mentionables): TriggerItem[] {
-  return documents.filter(isReady).map((document) => {
-    const folder = index.folders.get(document.folder_id ?? -1)?.name
-    return {
-      id: `document:${document.id}`,
-      type: "source",
-      label: document.title,
-      ...(folder === undefined ? {} : { description: folder }),
-    }
-  })
+  return documents
+    .filter(
+      (document) => document.status === "ready" && !isVideoDocument(document)
+    )
+    .map((document) => {
+      const folder = index.folders.get(document.folder_id ?? -1)?.name
+      return {
+        id: `document:${document.id}`,
+        type: "source",
+        label: document.title,
+        ...(folder === undefined ? {} : { description: folder }),
+      }
+    })
 }
 
 function artifactItems({ artifacts }: Mentionables): TriggerItem[] {
