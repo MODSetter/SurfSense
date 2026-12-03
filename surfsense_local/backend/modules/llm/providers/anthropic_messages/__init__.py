@@ -1,4 +1,7 @@
-from modules.llm.providers.anthropic_messages.errors import RefusalError
+from modules.llm.providers.anthropic_messages.errors import (
+    RefusalError,
+    StreamedApiError,
+)
 from modules.llm.providers.anthropic_messages.provider import (
     AnthropicMessagesProvider,
     api_root,
@@ -10,6 +13,7 @@ __all__ = [
     "AnthropicMessagesProvider",
     "ModelRules",
     "RefusalError",
+    "StreamedApiError",
     "api_root",
     "messages_request",
     "rules_from",

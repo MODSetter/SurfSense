@@ -14,6 +14,7 @@ import pytest
 from modules.llm.providers.anthropic_messages import (
     AnthropicMessagesProvider,
     ModelRules,
+    StreamedApiError,
     messages_request,
 )
 from modules.llm.providers.anthropic_messages.counting import TokenCounts
@@ -147,6 +148,45 @@ async def test_an_overloaded_api_is_waited_out_before_the_reply_starts() -> None
 
     assert reply == ["ok"]
     assert pauses.waits == [3.0]
+
+
+def _overloaded() -> dict:
+    return {
+        "type": "error",
+        "error": {"type": "overloaded_error", "message": "Overloaded"},
+    }
+
+
+async def test_an_overload_sent_before_any_text_is_waited_out() -> None:
+    """The status was already 200, but nothing has been said, so it is sent again."""
+    api = Api(
+        httpx.Response(200, text=sse(started(), _overloaded())),
+        httpx.Response(200, text=answer("ok")),
+    )
+    pauses = Pauses()
+
+    reply = [
+        c async for c in _provider(api, pause=pauses).chat("claude-opus-5-5", TURNS)
+    ]
+
+    assert reply == ["ok"]
+    assert len(api.seen) == 2
+    assert pauses.waits == [1.0]
+
+
+async def test_an_overload_after_text_has_streamed_is_the_replys_failure() -> None:
+    """Sending it again would say the start of the answer twice."""
+    api = Api(httpx.Response(200, text=sse(started(), text("Hi"), _overloaded())))
+    pauses = Pauses()
+    said: list[str] = []
+
+    with pytest.raises(StreamedApiError, match="Overloaded"):
+        async for piece in _provider(api, pause=pauses).chat("claude-opus-5-5", TURNS):
+            said.append(piece)
+
+    assert said == ["Hi"]
+    assert len(api.seen) == 1
+    assert pauses.waits == []
 
 
 async def test_a_rate_limit_that_does_not_pass_is_the_replys_failure() -> None:

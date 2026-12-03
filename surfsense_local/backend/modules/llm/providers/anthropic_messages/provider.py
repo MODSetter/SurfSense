@@ -5,7 +5,7 @@ import httpx
 
 from modules.llm.connections.key_headers import key_headers
 from modules.llm.providers.anthropic_messages.counting import COUNTS, TokenCounts
-from modules.llm.providers.anthropic_messages.errors import refused
+from modules.llm.providers.anthropic_messages.errors import StreamedApiError, refused
 from modules.llm.providers.anthropic_messages.request import messages_request
 from modules.llm.providers.anthropic_messages.rules import UNKNOWN, ModelRules
 from modules.llm.providers.anthropic_messages.stream import deltas
@@ -26,6 +26,8 @@ from modules.llm.providers.types import Delta, Message, Model
 
 # 529 is Anthropic's own "overloaded", as brief as the 5xx the others send.
 _RETRYABLE = RETRYABLE_STATUSES | {529}
+# The same failures as an `error` event, once the status is already 200.
+_RETRYABLE_EVENTS = frozenset({"overloaded_error", "rate_limit_error", "api_error"})
 
 
 def api_root(base_url: str) -> str:
@@ -198,11 +200,23 @@ class AnthropicMessagesProvider:
                 client.stream("POST", f"{self._root}/messages", json=body) as reply,
             ):
                 if reply.status_code < 400:
-                    async for delta in deltas(reply):
-                        yield delta
-                    return
-                if reply.status_code not in _RETRYABLE or retries >= MAX_RETRIES:
-                    raise await refused(reply)
-                wait = retry_wait(reply, retries)
+                    began = False
+                    try:
+                        async for delta in deltas(reply):
+                            began = True
+                            yield delta
+                        return
+                    except StreamedApiError as failure:
+                        if (
+                            began
+                            or failure.kind not in _RETRYABLE_EVENTS
+                            or retries >= MAX_RETRIES
+                        ):
+                            raise
+                    wait = retry_wait(reply, retries)
+                else:
+                    if reply.status_code not in _RETRYABLE or retries >= MAX_RETRIES:
+                        raise await refused(reply)
+                    wait = retry_wait(reply, retries)
             retries += 1
             await self._pause(wait)

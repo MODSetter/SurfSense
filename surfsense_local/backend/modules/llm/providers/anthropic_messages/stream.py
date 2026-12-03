@@ -11,8 +11,12 @@ from collections.abc import AsyncIterator
 
 import httpx
 
-from modules.llm.providers.anthropic_messages.errors import RefusalError, error_message
-from modules.llm.providers.openai_compatible.chat import StreamedError
+from modules.llm.providers.anthropic_messages.errors import (
+    RefusalError,
+    StreamedApiError,
+    error_kind,
+    error_message,
+)
 from modules.llm.providers.prompt_reuse import log_reuse
 from modules.llm.providers.sse_lines import sse_lines
 from modules.llm.providers.types import Delta
@@ -60,7 +64,8 @@ async def deltas(reply: httpx.Response) -> AsyncIterator[Delta]:
         elif kind == "error":
             # Past the first event the status is already 200, so an overloaded
             # API says so here.
-            raise StreamedError(error_message(event.get("error")))
+            error = event.get("error")
+            raise StreamedApiError(error_message(error), kind=error_kind(error))
     raise httpx.RemoteProtocolError("the reply ended before the model finished it")
 
 

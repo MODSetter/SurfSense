@@ -4,6 +4,8 @@ import json
 
 import httpx
 
+from modules.llm.providers.openai_compatible.chat import StreamedError
+
 MAX_ERROR_CHARS = 400
 
 
@@ -19,6 +21,24 @@ class RefusalError(Exception):
         self.category = category
         about = f" ({category})" if category else ""
         super().__init__(f"the model declined this request{about}")
+
+
+class StreamedApiError(StreamedError):
+    """An `error` event sent after the reply began, with the API's type for it.
+
+    `kind` is the error object's `type` ("overloaded_error", ...), or None when
+    it gave none.
+    """
+
+    def __init__(self, message: str, *, kind: str | None = None) -> None:
+        super().__init__(message)
+        self.kind = kind
+
+
+def error_kind(error: object) -> str | None:
+    """The `type` of an API error object, if it names one."""
+    kind = error.get("type") if isinstance(error, dict) else None
+    return kind if isinstance(kind, str) else None
 
 
 async def refused(reply: httpx.Response) -> httpx.HTTPStatusError:

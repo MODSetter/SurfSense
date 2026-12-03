@@ -4,7 +4,7 @@ import httpx
 
 from modules.egress.service import EgressDeniedError
 from modules.llm.connections.console_refusals import PROVIDER_REFUSED, refusal_words
-from modules.llm.providers.anthropic_messages import RefusalError
+from modules.llm.providers.anthropic_messages import RefusalError, StreamedApiError
 from modules.llm.providers.openai_compatible.chat import StreamedError
 from modules.llm.providers.openai_responses import PlanLimitError, SignInRequiredError
 from modules.llm.subscriptions.claude.errors import (
@@ -118,6 +118,14 @@ _CACHE_FULL = (
 )
 
 
+# An API error event's type, as the status it stands for would be sorted.
+_STREAMED_KINDS = {
+    "overloaded_error": ChatErrorKind.PROVIDER_UNAVAILABLE,
+    "api_error": ChatErrorKind.PROVIDER_UNAVAILABLE,
+    "rate_limit_error": ChatErrorKind.PROVIDER_RATE_LIMITED,
+}
+
+
 def classify_chat_error(exc: Exception, provider: str) -> tuple[ChatErrorKind, str]:
     """Sort a generation failure into a kind, with the plain-language text to show.
 
@@ -172,6 +180,10 @@ def classify_chat_error(exc: Exception, provider: str) -> tuple[ChatErrorKind, s
             )
         else:
             kind = ChatErrorKind.PROVIDER_UNAVAILABLE
+        return kind, _MESSAGES[kind]
+    # Anthropic's busy and rate-limited replies, sent as an event after a 200.
+    if isinstance(exc, StreamedApiError) and exc.kind in _STREAMED_KINDS:
+        kind = _STREAMED_KINDS[exc.kind]
         return kind, _MESSAGES[kind]
     # The same overflow reaches a reply already streaming as an error chunk.
     if (

@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from modules.chat.errors import ChatErrorKind, classify_chat_error
-from modules.llm.providers.anthropic_messages import RefusalError
+from modules.llm.providers.anthropic_messages import RefusalError, StreamedApiError
 from modules.llm.providers.openai_compatible.chat import (
     OpenAICompatibleChatProvider,
     StreamedError,
@@ -258,3 +258,29 @@ def test_a_request_claude_declined_says_so_and_names_the_category() -> None:
         "the model declined to answer (category: cyber)",
     )
     assert bare == (ChatErrorKind.PROVIDER_REFUSED, "the model declined to answer")
+
+
+@pytest.mark.parametrize(
+    ("said", "expected"),
+    [
+        ("overloaded_error", ChatErrorKind.PROVIDER_UNAVAILABLE),
+        ("api_error", ChatErrorKind.PROVIDER_UNAVAILABLE),
+        ("rate_limit_error", ChatErrorKind.PROVIDER_RATE_LIMITED),
+    ],
+)
+def test_an_api_error_sent_mid_stream_is_sorted_as_its_status_would_be(
+    said: str, expected: ChatErrorKind
+) -> None:
+    """The same failure reads the same whether it came as a status or an event."""
+    kind, _ = classify_chat_error(StreamedApiError("busy", kind=said), "anthropic")
+
+    assert kind is expected
+
+
+def test_an_api_error_event_of_another_kind_stays_unknown() -> None:
+    """Only the kinds that have a status twin are sorted."""
+    kind, _ = classify_chat_error(
+        StreamedApiError("bad", kind="invalid_request_error"), "anthropic"
+    )
+
+    assert kind is ChatErrorKind.UNKNOWN

@@ -112,8 +112,11 @@ async def test_an_error_sent_mid_stream_is_raised_with_its_words() -> None:
         },
     )
 
-    with pytest.raises(StreamedError, match="Overloaded"):
+    with pytest.raises(StreamedError, match="Overloaded") as raised:
         await _read(body)
+
+    # The API's own word for it, so a caller can tell busy from broken.
+    assert raised.value.kind == "overloaded_error"
 
 
 async def test_what_the_prompt_reused_is_logged_once_the_reply_ends(
