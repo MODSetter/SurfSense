@@ -175,7 +175,7 @@ export function stepLabel(
         return intl.formatMessage(
           {
             id: "agent_steps_save_page_label",
-            defaultMessage: "Saved the web page <doc>{title}</doc>",
+            defaultMessage: "Asked to save the web page <doc>{title}</doc>",
           },
           { title, doc: documentTitle }
         )
@@ -208,7 +208,8 @@ export function stepLabel(
         return intl.formatMessage(
           {
             id: "agent_steps_save_markdown_label",
-            defaultMessage: "Saved the Markdown document <doc>{title}</doc>",
+            defaultMessage:
+              "Asked to save the Markdown document <doc>{title}</doc>",
           },
           { title, doc: documentTitle }
         )

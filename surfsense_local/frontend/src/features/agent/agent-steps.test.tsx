@@ -154,8 +154,8 @@ describe("agent steps", () => {
       />
     )
 
-    expect(screen.getByText(/Saved the web page/).textContent).toBe(
-      "Saved the web page Q3 revenue"
+    expect(screen.getByText(/Asked to save the web page/).textContent).toBe(
+      "Asked to save the web page Q3 revenue"
     )
   })
 
@@ -197,9 +197,9 @@ describe("agent steps", () => {
       />
     )
 
-    expect(screen.getByText(/Saved the Markdown document/).textContent).toBe(
-      "Saved the Markdown document Q3 notes"
-    )
+    expect(
+      screen.getByText(/Asked to save the Markdown document/).textContent
+    ).toBe("Asked to save the Markdown document Q3 notes")
   })
 
   it("opens the picture a make_image step made", async () => {
