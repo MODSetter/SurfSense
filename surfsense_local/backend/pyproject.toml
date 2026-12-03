@@ -84,7 +84,7 @@ dependencies = [
     # (worker/ingestion/scan_ocr). Not ocrmac: Docling would then switch its own OCR.
     "pyobjc-framework-Quartz>=12.2.2; sys_platform == 'darwin'",
     "pyobjc-framework-Vision>=12.2.2; sys_platform == 'darwin'",
-    "webrouter>=0.17.0,<0.18",
+    "webrouter==0.17.0",
 ]
 
 [dependency-groups]

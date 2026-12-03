@@ -3703,7 +3703,7 @@ requires-dist = [
     { name = "torchvision", marker = "sys_platform == 'linux'", specifier = ">=0.17", index = "https://download.pytorch.org/whl/cpu" },
     { name = "trafilatura", specifier = ">=2.3.1" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34.0" },
-    { name = "webrouter", specifier = ">=0.17.0,<0.18" },
+    { name = "webrouter", specifier = "==0.17.0" },
     { name = "xlsxwriter", specifier = ">=3.2.9" },
     { name = "youtube-transcript-api", specifier = ">=1.2.4" },
 ]
