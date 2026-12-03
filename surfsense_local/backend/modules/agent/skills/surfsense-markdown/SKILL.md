@@ -23,7 +23,7 @@ You write the document yourself, as one `.md` file under `outputs/`, and keep it
 
 ## Saving
 
-`surfsense_save_markdown` waits until the document is ready, then returns `Rendered artifact <id>, version <n>: <title>`, its opening text, and its working file.
+`surfsense_save_markdown` waits up to a minute for the document to be ready, then returns `Rendered artifact <id>, version <n>: <title>`, its opening text, and its working file. If Studio is still busy it returns `Queued artifact …` instead: tell the user it will appear in Studio when ready, and do not save it again.
 
 ## Editing one you made
 
