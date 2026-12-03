@@ -8,16 +8,18 @@ from sqlalchemy.orm import Session
 
 from modules.agent.tool_endpoint.tool import Tool, ToolCallError
 from modules.agent.tool_endpoint.turn_scope import TurnScope
-from modules.agent.tool_endpoint.web_reach import require_hosts
+from modules.agent.tool_endpoint.web_reach import refused_text, require_hosts
 from modules.documents.web_sources.link_consent import WEB_SEARCH
 from modules.documents.web_sources.web_search.chosen_search import (
     MAX_PAGES,
     chosen_search,
 )
+from modules.documents.web_sources.web_search.host_reach import reach_host
 from modules.documents.web_sources.web_search.searxng import (
     SearchFailedError,
     SearchUnreachableError,
 )
+from modules.egress.service import EgressDeniedError
 
 TOOL_NAME = "search_web"
 # As long as the dialog's box takes.
@@ -67,11 +69,23 @@ def _search(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> st
             "on WebRouter in Settings > Network. Answer without searching, or read a "
             "link the user gives with surfsense_read_web_page."
         )
-    require_hosts(session, search.hosts, WEB_SEARCH)
+    require_hosts(session, search.hosts, WEB_SEARCH, calling=False)
     if page > search.pages:
         return f"No more results for {query!r}."
+
+    def reach_now(host: str) -> EgressDeniedError | None:
+        refusal = reach_host(session, host)
+        session.commit()
+        return refusal
+
+    async def reach(host: str) -> EgressDeniedError | None:
+        # Off the search's event loop, where no SQLite transaction may open.
+        return await asyncio.to_thread(reach_now, host)
+
     try:
-        found = asyncio.run(search.page(query, page - 1))
+        found = asyncio.run(search.page(query, page - 1, reach))
+    except EgressDeniedError as error:
+        raise ToolCallError(refused_text(error.hosts)) from error
     except SearchUnreachableError as error:
         raise ToolCallError(
             f"The search at {search.name} could not be reached. Answer without the "

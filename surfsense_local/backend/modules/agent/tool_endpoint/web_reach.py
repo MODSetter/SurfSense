@@ -17,12 +17,17 @@ from modules.plugins.installed.plugin_hosts import refused_hosts
 REFUSED = "Not allowed in Settings > Network yet: "
 
 
-def require_hosts(session: Session, hosts: list[str], purpose: str) -> None:
-    """Raises ToolCallError naming each host still to allow; stamps the others as called."""
+def require_hosts(
+    session: Session, hosts: list[str], purpose: str, *, calling: bool = True
+) -> None:
+    """Raises ToolCallError naming each host still to allow; stamps the others as called,
+    unless `calling` is False: the caller stamps each host when it calls it."""
     refusal = refused_hosts(session, hosts, purpose=purpose)
     if refusal is not None:
         session.commit()
         raise ToolCallError(refused_text(refusal.hosts))
+    if not calling:
+        return
     for host in hosts:
         if (destination := host_destination(f"https://{host}")) is not None:
             record_last_call(session, destination)

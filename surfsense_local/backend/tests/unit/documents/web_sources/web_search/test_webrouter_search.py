@@ -25,6 +25,7 @@ from modules.documents.web_sources.web_search.searxng import (
     SearchUnreachableError,
 )
 from modules.documents.web_sources.web_search.webrouter_search import webrouter_page
+from modules.egress.service import EgressDeniedError
 
 pytestmark = pytest.mark.unit
 
@@ -42,8 +43,10 @@ class Response:
 
 
 class StandInRouter:
-    def __init__(self, answer: Response | Exception) -> None:
-        self.answer = answer
+    """Each vendor's answer by name; a vendor not named finds nothing."""
+
+    def __init__(self, answers: dict[str, Response | Exception]) -> None:
+        self.answers = answers
         self.built: list[dict[str, Any]] = []
         self.searched: list[tuple[str, dict[str, Any]]] = []
 
@@ -59,18 +62,42 @@ class StandInRouter:
 
     async def search(self, query: str, **options: Any) -> Response:
         self.searched.append((query, options))
-        if isinstance(self.answer, Exception):
-            raise self.answer
-        return self.answer
+        answer = self.answers.get(options["provider"], Response([]))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    @property
+    def vendors(self) -> list[str]:
+        return [options["provider"] for _, options in self.searched]
 
 
 def routed(
-    monkeypatch: pytest.MonkeyPatch, answer: Response | Exception
+    monkeypatch: pytest.MonkeyPatch, answers: dict[str, Response | Exception]
 ) -> StandInRouter:
-    """WebRouter answering with `answer`: the router, to read what it was asked."""
-    router = StandInRouter(answer)
+    """WebRouter's vendors answering with `answers`: the router, to read what it was asked."""
+    router = StandInRouter(answers)
     monkeypatch.setattr(webrouter_search, "AsyncWebRouter", router)
     return router
+
+
+class Reached:
+    """The per-host check, allowing every host but `refused`; the hosts it was asked about."""
+
+    def __init__(self, *refused: str) -> None:
+        self.refused = set(refused)
+        self.asked: list[str] = []
+
+    async def __call__(self, host: str) -> EgressDeniedError | None:
+        self.asked.append(host)
+        if host in self.refused:
+            return EgressDeniedError(f"host:{host}")
+        return None
+
+
+NAMES = [name for name, _, _ in webrouter_search.KEYLESS_CHAIN]
+TIDES = Response([Result("https://tides.example/")])
+THROTTLED = ProviderError("nimble", "throttled", kind="rate_limit")
 
 
 async def test_results_become_rows_each_link_once_in_order(
@@ -79,21 +106,23 @@ async def test_results_become_rows_each_link_once_in_order(
     """Collapsed whitespace, an empty text as none, a non-web link dropped."""
     routed(
         monkeypatch,
-        Response(
-            [
-                Result(
-                    "https://tides.example/explained",
-                    "Tide  tables",
-                    "How\ntides work.",
-                ),
-                Result("ftp://tides.example/table.txt", "A file server"),
-                Result("https://tides.example/explained", "Tide tables again"),
-                Result("https://tides.example/moon", "", "   "),
-            ]
-        ),
+        {
+            "nimble": Response(
+                [
+                    Result(
+                        "https://tides.example/explained",
+                        "Tide  tables",
+                        "How\ntides work.",
+                    ),
+                    Result("ftp://tides.example/table.txt", "A file server"),
+                    Result("https://tides.example/explained", "Tide tables again"),
+                    Result("https://tides.example/moon", "", "   "),
+                ]
+            )
+        },
     )
 
-    found = await webrouter_page("tides", 0)
+    found = await webrouter_page("tides", 0, Reached())
 
     assert found == [
         Found("https://tides.example/explained", "Tide tables", "How tides work."),
@@ -105,9 +134,9 @@ async def test_keys_in_the_environment_are_not_used(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A key set for another tool must not be billed by a search the user never tied to it."""
-    router = routed(monkeypatch, Response([]))
+    router = routed(monkeypatch, {"nimble": TIDES})
 
-    await webrouter_page("tides", 0)
+    await webrouter_page("tides", 0, Reached())
 
     [built] = router.built
     assert built["use_environment"] is False
@@ -117,32 +146,65 @@ async def test_keys_in_the_environment_are_not_used(
     assert options["data_apis"] is False
 
 
-async def test_only_the_vendors_the_user_was_asked_about_are_tried(
+async def test_only_the_vendors_the_user_was_asked_about_are_tried_in_order(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The chain is SurfSense's, whole: a vendor a later WebRouter adds is never asked."""
-    router = routed(monkeypatch, Response([]))
+    router = routed(monkeypatch, {})
+    reached = Reached()
 
-    await webrouter_page("tides", 0)
+    assert await webrouter_page("tides", 0, reached) == []
 
-    [built] = router.built
-    chain = built["provider_config"]["auto"]["chain"]
-    assert [name for name, _ in chain] == [
-        "nimble",
-        "tavily",
-        "you-mcp",
-        "exa-mcp",
-        "parallel-mcp",
-        "keenable",
-    ]
+    assert router.vendors == NAMES
+    assert reached.asked == list(webrouter_search.WEBROUTER_HOSTS)
 
 
-def test_webrouter_tries_exactly_that_chain() -> None:
-    """A member renamed or dropped in WebRouter fails here, not in a user's search."""
+async def test_the_first_vendor_with_results_answers_and_no_later_one_is_sent_anything(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nor checked, so Settings stamps no call to it."""
+    router = routed(monkeypatch, {"nimble": THROTTLED, "tavily": TIDES})
+    reached = Reached()
+
+    found = await webrouter_page("tides", 0, reached)
+
+    assert found == [Found("https://tides.example/", None, None)]
+    assert router.vendors == ["nimble", "tavily"]
+    assert reached.asked == ["sdk.nimbleway.com", "api.tavily.com"]
+
+
+async def test_a_host_turned_off_during_the_search_is_sent_no_query(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Checked right before each vendor, fallback included: the next allowed one answers."""
+    router = routed(monkeypatch, {"nimble": THROTTLED, "you-mcp": TIDES})
+
+    found = await webrouter_page("tides", 0, Reached("api.tavily.com"))
+
+    assert found == [Found("https://tides.example/", None, None)]
+    assert router.vendors == ["nimble", "you-mcp"]
+
+
+async def test_every_host_turned_off_asks_again_and_sends_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The consent question comes back, naming each host."""
+    router = routed(monkeypatch, {})
+
+    with pytest.raises(EgressDeniedError) as refusal:
+        await webrouter_page("tides", 0, Reached(*webrouter_search.WEBROUTER_HOSTS))
+
+    assert refusal.value.hosts == list(webrouter_search.WEBROUTER_HOSTS)
+    assert refusal.value.purpose == "web_search"
+    assert router.searched == []
+
+
+def test_webrouter_knows_every_vendor_in_the_chain() -> None:
+    """A vendor renamed or dropped in WebRouter fails here, not in a user's search."""
     router = AsyncWebRouter(**webrouter_search.router_options())
 
-    names = tuple(name for name, _, _ in webrouter_search.KEYLESS_CHAIN)
-    assert router.get_provider("auto").members == names
+    for name in NAMES:
+        assert router.get_provider(name).name == name
 
 
 def test_the_hosts_asked_about_are_the_hosts_webrouter_calls() -> None:
@@ -167,38 +229,36 @@ async def test_a_page_after_the_first_is_empty_and_sends_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """WebRouter takes no page offset."""
-    router = routed(monkeypatch, Response([Result("https://tides.example/")]))
+    router = routed(monkeypatch, {"nimble": TIDES})
 
-    assert await webrouter_page("tides", 1) == []
+    assert await webrouter_page("tides", 1, Reached()) == []
     assert router.searched == []
 
 
 @pytest.mark.parametrize(
     "failure",
     [
-        ProviderError("auto", "no backend host is reachable", kind="unreachable"),
-        ProviderError("auto", "proxy refused", kind="network_blocked"),
+        ProviderError("nimble", "no backend host is reachable", kind="unreachable"),
+        ProviderError("nimble", "proxy refused", kind="network_blocked"),
         ProviderError("nimble", "timed out", kind="timeout"),
-        DeadlineExceededError("auto", 30.0),
+        DeadlineExceededError("nimble", 30.0),
     ],
 )
-async def test_no_backend_reached_is_an_unreachable_search(
+async def test_no_vendor_reached_is_an_unreachable_search(
     monkeypatch: pytest.MonkeyPatch, failure: Exception
 ) -> None:
     """Not reached, so the dialog says to check the connection rather than the server."""
-    routed(monkeypatch, failure)
+    routed(monkeypatch, dict.fromkeys(NAMES, failure))
 
     with pytest.raises(SearchUnreachableError):
-        await webrouter_page("tides", 0)
+        await webrouter_page("tides", 0, Reached())
 
 
-async def test_a_backend_that_answered_with_no_search_is_a_failed_search(
+async def test_a_vendor_that_answered_with_no_search_is_a_failed_search(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Rate-limited everywhere, say: the hosts were reached."""
-    routed(
-        monkeypatch, ProviderError("auto", "every backend throttled", kind="rate_limit")
-    )
+    routed(monkeypatch, dict.fromkeys(NAMES, THROTTLED))
 
     with pytest.raises(SearchFailedError):
-        await webrouter_page("tides", 0)
+        await webrouter_page("tides", 0, Reached())

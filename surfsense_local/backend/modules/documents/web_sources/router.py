@@ -27,13 +27,13 @@ from modules.documents.web_sources.web_search.chosen_search import (
     ChosenSearch,
     chosen_search,
 )
+from modules.documents.web_sources.web_search.host_reach import reach_host
 from modules.documents.web_sources.web_search.search_rows import search_rows
 from modules.documents.web_sources.web_search.searxng import (
     SearchFailedError,
     SearchUnreachableError,
 )
-from modules.egress.last_calls import record_last_call
-from modules.egress.service import EgressDeniedError, host_destination
+from modules.egress.service import EgressDeniedError
 from modules.embedding.dependencies import EMBEDDER_CHOSEN
 from modules.events.dependencies import EventBrokerDep
 from modules.workspaces.dependencies import WorkspaceDep
@@ -59,12 +59,8 @@ async def search_web(
         search = chosen_search(s)
         if search is None:
             return None, None
-        refusal = refused_search_hosts(s, search.hosts)
-        if refusal is None:
-            for host in search.hosts:
-                if destination := host_destination(f"https://{host}"):
-                    record_last_call(s, destination)
-        return search, refusal
+        # Stamped as called one by one, as the search reaches each.
+        return search, refused_search_hosts(s, search.hosts)
 
     # Committed before raising, so a refused host stays listed in Settings > Network.
     search, refusal = await transact(session, allowed_search)
@@ -80,7 +76,13 @@ async def search_web(
             },
         )
     try:
-        return await search_rows(search, payload.query, payload.source, payload.page)
+        return await search_rows(
+            search,
+            payload.query,
+            payload.source,
+            payload.page,
+            lambda host: transact(session, reach_host, host),
+        )
     except SearchUnreachableError as error:
         raise _search_refusal("search_unreachable", search.name) from error
     except SearchFailedError as error:

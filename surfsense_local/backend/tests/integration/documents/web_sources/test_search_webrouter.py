@@ -5,8 +5,10 @@ WebRouter's own page is stood in for, so no vendor is called.
 
 import pytest
 from httpx import AsyncClient
+from web_router import ProviderError
 
 from modules.documents.web_sources.web_search import chosen_search
+from modules.documents.web_sources.web_search.host_reach import Reach
 from modules.documents.web_sources.web_search.searxng import (
     Found,
     SearchUnreachableError,
@@ -14,6 +16,13 @@ from modules.documents.web_sources.web_search.searxng import (
 from modules.documents.web_sources.web_search.webrouter_search import WEBROUTER_HOSTS
 from tests.integration.documents.web_sources.conftest import SearchServer, allow
 from tests.integration.documents.web_sources.stand_in_site import found, results
+from tests.integration.documents.web_sources.stand_in_webrouter import (
+    Response,
+    Result,
+    last_calls,
+    turn_off,
+    vendors,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -30,7 +39,7 @@ def webrouter_answers(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
     """WebRouter's page, standing in for the vendors; the searches it was asked."""
     asked: list[tuple[str, int]] = []
 
-    async def page(query: str, number: int) -> list[Found]:
+    async def page(query: str, number: int, reach: Reach) -> list[Found]:
         asked.append((query, number))
         return [
             Found("https://tides.example/explained", "Tide tables", "How tides work."),
@@ -125,7 +134,7 @@ async def test_no_vendor_reached_names_webrouter(
 ) -> None:
     """The dialog names WebRouter where it would name a server's host."""
 
-    async def page(query: str, number: int) -> list[Found]:
+    async def page(query: str, number: int, reach: Reach) -> list[Found]:
         raise SearchUnreachableError("no backend host is reachable")
 
     monkeypatch.setattr(chosen_search, "webrouter_page", page)
@@ -137,3 +146,52 @@ async def test_no_vendor_reached_names_webrouter(
     assert searched.status_code == 502
     assert searched.json()["detail"]["code"] == "search_unreachable"
     assert searched.json()["detail"]["host"] == "WebRouter"
+
+
+async def test_a_vendor_turned_off_during_the_search_receives_no_query(
+    client: AsyncClient, workspace_id: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Tavily turned off while Nimble is still answering: when Nimble fails, the search
+    skips Tavily and the next allowed vendor answers."""
+
+    async def nimble_fails_after_tavily_is_turned_off() -> Exception:
+        await turn_off(client, "api.tavily.com")
+        return ProviderError("nimble", "throttled", kind="rate_limit")
+
+    stand_in = vendors(
+        monkeypatch,
+        {
+            "nimble": nimble_fails_after_tavily_is_turned_off,
+            "tavily": Response([Result("https://tides.example/tavily")]),
+            "you-mcp": Response([Result("https://tides.example/you")]),
+        },
+    )
+    await client.put(SETTING, json={"on": True})
+    await allow(client, *WEBROUTER_HOSTS)
+
+    searched = await client.post(search_url(workspace_id), json={"query": "tides"})
+
+    assert searched.status_code == 200, searched.text
+    assert [row["url"] for row in searched.json()["results"]] == [
+        "https://tides.example/you"
+    ]
+    assert stand_in.asked == ["nimble", "you-mcp"]
+
+
+async def test_only_the_vendor_that_answered_is_stamped_as_called(
+    client: AsyncClient, workspace_id: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nimble answers at once, so the other five show no new call in Settings."""
+    vendors(monkeypatch, {"nimble": Response([Result("https://tides.example/")])})
+    await client.put(SETTING, json={"on": True})
+    await allow(client, *WEBROUTER_HOSTS)
+    before = await last_calls(client)
+
+    searched = await client.post(search_url(workspace_id), json={"query": "tides"})
+
+    assert searched.status_code == 200, searched.text
+    after = await last_calls(client)
+    assert after["sdk.nimbleway.com"] is not None
+    assert after["sdk.nimbleway.com"] != before["sdk.nimbleway.com"]
+    for host in WEBROUTER_HOSTS[1:]:
+        assert after[host] == before[host]

@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
+from modules.documents.web_sources.web_search.host_reach import Reach
 from modules.documents.web_sources.web_search.search_server import (
     search_server,
     webrouter_on,
@@ -32,14 +33,23 @@ class ChosenSearch:
     # Every host one search may reach, asked about in one question (ADR 0060).
     hosts: list[str]
     pages: int
-    page: Callable[[str, int], Awaitable[list[Found]]]
+    # Takes the query, the page from 0, and the check each host passes just before it is sent anything.
+    page: Callable[[str, int, Reach], Awaitable[list[Found]]]
 
 
 def chosen_search(session: Session) -> ChosenSearch | None:
     """None while search is off: nothing is sent anywhere."""
     if (server := search_server(session)) is not None:
         host = urlsplit(server).hostname or server
-        return ChosenSearch(host, [host], MAX_PAGES, partial(searxng_page, server))
+        return ChosenSearch(host, [host], MAX_PAGES, partial(_searxng, server, host))
     if webrouter_on(session):
         return ChosenSearch(WEBROUTER, list(WEBROUTER_HOSTS), 1, webrouter_page)
     return None
+
+
+async def _searxng(
+    server: str, host: str, query: str, page: int, reach: Reach
+) -> list[Found]:
+    if (refusal := await reach(host)) is not None:
+        raise refusal
+    return await searxng_page(server, query, page)
