@@ -1,3 +1,4 @@
+import asyncio
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, status
@@ -31,6 +32,12 @@ from modules.documents.web_sources.web_search.searxng import (
     SearchFailedError,
     SearchUnreachableError,
 )
+from modules.documents.web_sources.youtube_reading.playlist import (
+    PlaylistReadError,
+    playlist_id,
+    read_playlist,
+)
+from modules.documents.web_sources.youtube_reading.video_links import YOUTUBE_HOST
 from modules.egress.last_calls import record_last_call
 from modules.egress.service import EgressDeniedError, host_destination
 from modules.embedding.dependencies import EMBEDDER_CHOSEN
@@ -107,10 +114,45 @@ def _search_refusal(code: str, server: str) -> HTTPException:
     response_model=WebResults,
     summary="Pasted links as rows to add",
 )
-async def open_web_links(payload: WebLinksOpen, workspace: WorkspaceDep) -> WebResults:
-    """Each a row titled by itself, with no call: a preview would cost as much as the pull."""
+async def open_web_links(
+    payload: WebLinksOpen, workspace: WorkspaceDep, session: SessionDep
+) -> WebResults:
+    """Links are local rows, except a playlist is expanded from YouTube."""
     urls = list(dict.fromkeys(payload.urls))
-    return WebResults(results=[result_row(url, None, None) for url in urls], more=False)
+    playlist_urls = [url for url in urls if playlist_id(url) is not None]
+    if playlist_urls:
+        def allowed(s: Session) -> EgressDeniedError | None:
+            refusal = refused_link_hosts(s, playlist_urls)
+            if refusal is None and (destination := host_destination(YOUTUBE_HOST)):
+                record_last_call(s, destination)
+            return refusal
+
+        refusal = await transact(session, allowed)
+        if refusal is not None:
+            raise refusal
+    results = [result_row(url, None, None) for url in urls if playlist_id(url) is None]
+    seen = {result.url for result in results}
+    more = False
+    for url in playlist_urls:
+        try:
+            videos, playlist_more = await asyncio.to_thread(
+                read_playlist, url, page=payload.page, reach=lambda _: None
+            )
+            more = more or playlist_more
+        except PlaylistReadError as error:
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY,
+                {
+                    "code": "youtube_playlist_unreadable",
+                    "host": YOUTUBE_HOST,
+                    "message": "the YouTube playlist could not be read",
+                },
+            ) from error
+        for video in videos:
+            if video.url not in seen:
+                results.append(result_row(video.url, video.title, None))
+                seen.add(video.url)
+    return WebResults(results=results, more=more)
 
 
 @router.post(
