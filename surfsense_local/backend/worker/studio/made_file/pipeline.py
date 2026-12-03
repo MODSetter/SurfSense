@@ -44,6 +44,10 @@ _TEXT: dict[str, Callable[[bytes], str]] = {
 }
 
 
+# The script formats name themselves; the two the agent writes outright do not.
+_NAMES = {**FORMAT_NAMES, "html": "web page", "summary": "Markdown document"}
+
+
 class MadeFileUnreadableError(RuntimeError):
     """The kept file is missing or does not open as its format."""
 
@@ -53,7 +57,7 @@ def built(artifact: Artifact, title: str) -> Built:
     primary = next(
         (f for f in artifact.files if f.role is ArtifactFileRole.PRIMARY), None
     )
-    name = FORMAT_NAMES.get(artifact.format, artifact.format)
+    name = _NAMES.get(artifact.format, artifact.format)
     if primary is None:
         raise MadeFileUnreadableError("The kept file is missing.")
     path = get_storage_settings().data_dir / primary.storage_key
