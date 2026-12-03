@@ -202,6 +202,10 @@ def test_a_schema_that_says_how_open_it_is_keeps_its_answer() -> None:
         # Lists a toggle and effort levels: adaptive, not the deprecated budget.
         ("claude-sonnet-5", ModelRules("adaptive", False, 128_000, 1_000_000)),
         ("claude-haiku-4-5", ModelRules("budget", True, 64_000, 200_000)),
+        # Lists effort and a budget, and refuses adaptive thinking: budget.
+        ("claude-opus-4-5", ModelRules("budget", True, 64_000, 200_000)),
+        # Lists the same pair, so it is asked the same way; it takes both.
+        ("claude-opus-4-6", ModelRules("budget", True, 128_000, 1_000_000)),
     ],
 )
 def test_the_shipped_manifest_states_each_models_rules(

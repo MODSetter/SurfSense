@@ -11,7 +11,7 @@ from typing import Literal
 from modules.llm.catalog.remote.manifest.schema import RemoteModel
 
 # How a model is asked to show its thinking. `adaptive` models decide their own
-# depth; `budget` models (Haiku 4.5 and older) take a token count; `none` do
+# depth; `budget` models (the 4.6 line and older) take a token count; `none` do
 # not think at all.
 Thinking = Literal["adaptive", "budget", "none"]
 
@@ -49,9 +49,10 @@ def _thinking(model: RemoteModel) -> Thinking:
     if model.reasoning is False:
         return "none"
     kinds = {option.get("type") for option in model.reasoning_options or []}
-    # A model listing both takes adaptive: the budget is its deprecated form.
-    if "effort" in kinds or "toggle" in kinds:
-        return "adaptive"
+    # A listed budget wins: the manifest gives Opus 4.5, which refuses adaptive,
+    # the same options as the 4.6 models, which take a budget as well.
     if "budget_tokens" in kinds:
         return "budget"
+    if "effort" in kinds or "toggle" in kinds:
+        return "adaptive"
     return "adaptive" if model.reasoning else "none"
