@@ -63,7 +63,9 @@ def read_playlist(
         unique = list({video.video_id: video for video in videos}.values())
         page_videos = unique[:PAGE_SIZE]
         # The UI only allows up to MAX_PAGES pages to be loaded.
-        more = page + 1 < MAX_PAGES and len(unique) == PAGE_SIZE and continuation is not None
+        # An available continuation token is authoritative even when unavailable
+        # entries or deduplication make this page shorter than PAGE_SIZE.
+        more = page + 1 < MAX_PAGES and continuation is not None
         return page_videos, more
 
 

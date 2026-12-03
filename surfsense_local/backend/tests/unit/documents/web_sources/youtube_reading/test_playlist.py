@@ -103,6 +103,44 @@ def test_read_playlist_rejects_html_without_playlist_data(
         )
 
 
+def test_read_playlist_stops_offering_more_at_the_last_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A token on page four cannot produce an unsupported page five request."""
+    class Session(_Session):
+        html = _html([("abcdefghijk", "First")], continuation="next")
+
+    monkeypatch.setattr(playlist.requests, "Session", Session)
+
+    _, more = playlist.read_playlist(
+        "https://www.youtube.com/playlist?list=PL1",
+        page=playlist.MAX_PAGES - 1,
+        reach=lambda _: None,
+    )
+
+    assert more is False
+
+
+def test_read_playlist_continuation_token_keeps_short_pages_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unavailable or duplicate entries cannot hide a real next page."""
+    class Session(_Session):
+        html = _html([("abcdefghijk", "First")], continuation="next")
+
+    monkeypatch.setattr(playlist.requests, "Session", Session)
+
+    videos, more = playlist.read_playlist(
+        "https://www.youtube.com/playlist?list=PL1",
+        page=0,
+        reach=lambda _: None,
+    )
+
+    assert len(videos) == 1
+    assert len(videos) < playlist.PAGE_SIZE
+    assert more is True
+
+
 def test_read_playlist_uses_a_bounded_continuation_page(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -186,7 +224,8 @@ def test_read_playlist_uses_the_video_continuation_before_related_playlists(
 
     assert [video.video_id for video in videos] == ["lmnopqrstuv"]
     assert Session.token == "video-token"
-    assert more is False
+    # Available continuation tokens keep pagination open on short pages.
+    assert more is True
 
 
 @pytest.mark.parametrize(
