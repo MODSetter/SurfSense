@@ -26,9 +26,10 @@ from modules.workspaces.models import Workspace
 INSTRUCTIONS_CHARS = 2000
 
 # Office files and PDFs are scripts the agent renders, and a web page it writes
-# itself (ADR 0066), and so is a Markdown document: Studio's draft keeps none to edit. A picture has its own tool,
-# since a draft hands the agent nothing to look at or place; so does a comic, whose
-# pages the agent draws and checks before it binds them.
+# itself (ADR 0066), and so is a Markdown document: Studio's draft keeps none to
+# edit. A picture has its own tool, since a draft hands the agent nothing to look
+# at or place; so does a comic, whose pages the agent draws and checks before it
+# binds them.
 _KEYS = [
     fmt.key
     for fmt in FORMATS
