@@ -135,8 +135,17 @@ async def open_web_links(
     more = False
     for url in playlist_urls:
         try:
+            def reach(host: str) -> None:
+                # Ensure the consent check covers every host playlist reads reach,
+                # including www.youtube.com on continuation requests.
+                nonlocal refusal
+                refused = refused_link_hosts(session, [f"https://{host}/"])
+                if refused is not None:
+                    refusal = refused
+                    raise refused
+
             videos, playlist_more = await asyncio.to_thread(
-                read_playlist, url, page=payload.page, reach=lambda _: None
+                read_playlist, url, page=payload.page, reach=reach
             )
             more = more or playlist_more
         except PlaylistReadError as error:
