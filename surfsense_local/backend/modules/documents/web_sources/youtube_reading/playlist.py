@@ -61,7 +61,10 @@ def read_playlist(
             data = _continue(session, api_key, context, continuation)
             videos, continuation = _videos(data)
         unique = list({video.video_id: video for video in videos}.values())
-        return unique[:PAGE_SIZE], len(unique) == PAGE_SIZE and continuation is not None
+        page_videos = unique[:PAGE_SIZE]
+        # The UI only allows up to MAX_PAGES pages to be loaded.
+        more = page + 1 < MAX_PAGES and len(unique) == PAGE_SIZE and continuation is not None
+        return page_videos, more
 
 
 def _get(session: requests.Session, url: str) -> str:

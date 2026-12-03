@@ -123,7 +123,7 @@ async def open_web_links(
     if playlist_urls:
         def allowed(s: Session) -> EgressDeniedError | None:
             refusal = refused_link_hosts(s, playlist_urls)
-            if refusal is None and (destination := host_destination(YOUTUBE_HOST)):
+            if refusal is None and (destination := host_destination(f"https://{YOUTUBE_HOST}/")):
                 record_last_call(s, destination)
             return refusal
 
