@@ -39,6 +39,33 @@ def test_with_no_track_of_youtubes_own_the_first_persons_track_is_kept() -> None
     assert chosen.language_code == "es"
 
 
+def test_with_no_track_of_youtubes_own_the_creators_default_is_kept() -> None:
+    """The list's order is YouTube's, not the video's; the default is the creator's pick."""
+    chosen = chosen_track([track("ar"), track("en")], default_language="en")
+
+    assert chosen is not None
+    assert chosen.language_code == "en"
+
+
+def test_a_default_with_no_track_in_its_language_is_passed_over() -> None:
+    """A default the list does not carry says nothing."""
+    chosen = chosen_track([track("ar"), track("en")], default_language="fr")
+
+    assert chosen is not None
+    assert chosen.language_code == "ar"
+
+
+def test_youtubes_own_track_outranks_the_default() -> None:
+    """The spoken language decides; a default subtitle may be a translation."""
+    chosen = chosen_track(
+        [track("en"), track("fr", generated=True), track("fr-FR")],
+        default_language="en",
+    )
+
+    assert chosen is not None
+    assert chosen.language_code == "fr-FR"
+
+
 def test_a_video_without_tracks_has_none() -> None:
     """No captions at all."""
     assert chosen_track([]) is None

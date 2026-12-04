@@ -282,6 +282,39 @@ async def test_a_video_becomes_its_spoken_languages_transcript_with_its_facts(
     ]
 
 
+async def test_a_video_without_youtubes_own_track_keeps_the_creators_default(
+    client: AsyncClient, workspace_id: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not the first track YouTube lists: its order says nothing about the video."""
+    youtube = CannedYouTube(
+        monkeypatch,
+        {
+            VIDEO_ID: Video(
+                title="Why tides",
+                channel="Sea School",
+                seconds=60,
+                description="",
+                tracks=(
+                    Track("ar", "Arabic", False, ("القمر يجذب",)),
+                    Track("en", "English", False, ("The moon pulls",)),
+                ),
+                default_track="en",
+            )
+        },
+    )
+    await allow(client, "www.youtube.com")
+    document_id = await added(client, workspace_id, f"https://youtu.be/{VIDEO_ID}")
+
+    await pulled(document_id)
+
+    note = await source(client, workspace_id, document_id)
+    assert note["status"] == "pending", note["error_message"]
+    assert "- **Transcript:** English\n" in note["content"]
+    assert [url for url in youtube.asked if "/api/timedtext" in url] == [
+        f"https://www.youtube.com/api/timedtext?v={VIDEO_ID}&lang=en"
+    ]
+
+
 async def test_a_video_without_captions_fails_and_says_so(
     client: AsyncClient, workspace_id: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
