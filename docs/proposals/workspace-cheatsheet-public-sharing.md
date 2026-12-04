@@ -1,0 +1,163 @@
+---
+status: proposed
+---
+
+# Share an AWS Exam Prep cheatsheet and public workspace view
+
+## What
+
+Add an opt-in, read-only public link for one **SurfSense Studio artifact**, backed by a reproducible **AWS Exam Prep cheatsheet**. The user should not have to publish the whole workspace, its sources, chats, or other artifacts.
+
+Suggested workspace name: **AWS Exam Prep**. Suggested cheatsheet title: **AWS Exam Prep Cheatsheet**. The currently recovered Comic is only a short **AI Practitioner** example and is not an AWS cheatsheet.
+
+## Why
+
+SurfSense is local-first, but its current `workspaces` schema has no visibility field and its `artifacts` schema has no public-sharing grant. The workspace can be renamed, but that does not create a shareable URL. Public links are currently available only in the self-hosted legacy web stack, which shares a **chat snapshot**, not the entire workspace.
+
+The goal is a finished artifact link suitable for embedding in a blog post, plus a separate, explicitly selected public workspace view if desired. NotebookLM's public-notebook experience is a useful comparison, but SurfSense should make the narrower artifact-sharing boundary explicit.
+
+## Requirements
+
+### Cheatsheet artifact
+
+- A reusable recipe can generate an AWS exam-prep cheatsheet from selected, ready sources.
+- Content is source-grounded and separates **AWS facts**, **personal notes**, and **not-yet-verified material**.
+- Generated output excludes unrelated AI Practitioner-only images, failed artifacts, processing rows, raw source-only pages, and unrelated app output.
+- The user can curate which sources and generated output are included. A short “not for certification-grade advice” or “check current AWS documentation” notice is appropriate where useful.
+
+### Separate public scopes
+
+1. **Public artifact link** — shares exactly one immutable artifact version; no workspace sources or chats are implied.
+2. **Public workspace view** — separately opts in to selected ready sources and/or artifacts, with no model access, editing, or mutation.
+
+Do not infer either scope from a public artifact link.
+
+### Public artifact behavior
+
+- Revocable, unguessable share token; no secret is reused as the token.
+- Revocation takes effect before new reads; already-served content cannot be recalled.
+- Public view is read-only and does not expose workspace IDs, local paths, source URLs, prompts, metadata, or artifact IDs that reveal unrelated content.
+- Only selected artifact files are reachable through share-scoped endpoints; no access to `/workspaces/{id}/...`, `/artifacts/{id}/...`, or source-original endpoints is granted.
+- Public artifacts should require no SurfSense account; local app state should never be mutated by public reads.
+- Sharing off by default. Expired links are possible but not required in v1.
+
+### Local-first boundary
+
+SurfSense runs on `127.0.0.1`. A blog-embedded public link therefore requires either:
+
+1. an explicitly hosted SurfSense instance, or
+2. a separate, deliberate exported static artifact/public site.
+
+A local-only link is not publicly reachable from another device and must never be presented as if it were. Public sharing must not silently upload workspace content. No automatic sync, cloud service, or network egress is part of this proposal.
+
+### NotebookLM comparison, not contract
+
+Current NotebookLM public-notebook documentation says a viewer can inspect sources, ask questions, and view owner/editor-generated outputs, while not being able to edit source content. Some source types require a Google account. That is **not** SurfSense's current contract. SurfSense may offer the narrower artifact-only scope above and a separately selected public workspace view; it does not automatically grant chat generation.
+
+## Current state
+
+- `surfsense_local/backend/modules/workspaces/` stores workspace name and timestamps; no visibility or public-token field.
+- `surfsense_local/backend/modules/artifacts/` stores artifact files and status; no public-sharing grant.
+- Current artifact routes are `/artifacts/{artifact_id}/...`, not share-scoped `/public/...`.
+- The packaged app exposes no public `/public/{token}` route.
+- `docs/architecture/workspaces.md`, `docs/architecture/artifacts.md`, and `docs/architecture/egress.md` do not describe public sharing.
+- The local workspace is named **AWS Exam Prep**.
+- The recovered Comic artifact 6 is named **Training Data vs. Trained Model**, is `ready`, and has a one-page PDF; it is an AI Practitioner artifact, not an AWS cheatsheet.
+- The source `certified-ai-practitioner` source folder contains AWS Certified AI Practitioner source material. A broader AWS syllabus and sources for Cloud Practitioner and other AWS exams are not present yet.
+- Legacy SurfSense has a separate `surfsense_web` public-chat implementation using immutable snapshots and `/api/v1/public/{share_token}` routes. That implementation shares chat snapshots and selected artifacts, **not** a workspace or source tree. The hosted service closure does not make it part of `surfsense_local`.
+
+## Scope
+
+### In scope
+
+- Share/Unshare public read-only artifact UI and a copyable link.
+- Revocable share token and share-scoped public read API.
+- One immutable artifact version and its selected public files.
+- Explicitly selected public workspace view, if implemented separately.
+- AWS Exam Prep cheatsheet recipe and curated source set.
+- Tests for consent, token revocation, scope isolation, invalid/expired token, repeated public reads, and no source/chat leakage.
+- Architecture and user documentation updates in the same change.
+
+### Out of scope
+
+- Chat sharing, chat snapshots, or public question answering.
+- Public editing, comments, cloning, model calls, source uploads, or automatic syncing.
+- A hosted SurfSense service or public relay.
+- Importing Apple Notes, cleaning the user's blog, or deciding which user-authored links are relevant.
+- Publishing the separate Comic **#2475**.
+- Reusing PR **#2496** for this feature.
+
+## DRY design
+
+Keep one artifact/version/file model and one artifact renderer/viewer. Add a small share-token lookup layer and a public read-only adapter; do not create a second artifact type or a parallel public cheatsheet renderer.
+
+For a hosted implementation, reuse the public snapshot approach from legacy `surfsense_web`, but explicitly narrow it to artifacts. A hosted public-workspace mode must not imply legacy chat sharing. The AWS cheatsheet uses the existing Studio artifact pipeline and sources; it is not a separate public-content database.
+
+## Edge cases
+
+- Missing, malformed, revoked, expired, or already-used-once token returns `404`, without revealing whether workspace/artifact exists.
+- Public reads never return `source_url`, source-original file URLs, local paths, `document_metadata`, raw source scope, `opencode_session_id`, `claude_session_id`, `cloud_id`, or private chat data.
+- Artifact file role validation, MIME handling, safe filename handling, storage-key rejection, range requests, missing-file behavior, and `Cache-Control` are tested.
+- Public routes do not accept workspace IDs, document IDs, source names, chat thread IDs, or model parameters.
+- Revocation is idempotent. Re-sharing creates a fresh token; stale tokens cannot be replayed.
+- Concurrent reads are safe; sharing state changes atomically.
+- Unrelated artifacts, sources, notes, artifact metadata, and processing/failed outputs are never included.
+- Repeated public reads do not create or mutate local workspace state.
+- Local-only mode must clearly say that external viewers cannot reach the URL; hosted/public mode requires explicit confirmation and separate network policy.
+- A failed source does not silently disappear from the cheatsheet; generation reports incomplete coverage or excludes it visibly.
+- `404`/`410` behavior and security headers are defined.
+
+## Decisions
+
+1. **Artifact sharing first.** A public link to one Studio artifact is a different and smaller feature than public workspace sharing.
+2. **Workspace sharing separate.** A public workspace view must explicitly select visible sources/artifacts and remain read-only.
+3. **Not NotebookLM parity by default.** Current NotebookLM behavior is research context; SurfSense's local-first boundary and narrower share scope are authoritative for this proposal.
+4. **No implicit egress.** Local app content is not uploaded merely because a public link is displayed.
+5. **Curate generated content.** Unrelated Comic outputs and non-informative images are excluded from the AWS cheatsheet.
+6. **Use existing abstractions.** No second public cheatsheet pipeline.
+
+## Alternatives considered
+
+- **Share entire workspace:** rejected for v1 because sources, chats, artifacts, and local-only data have different privacy boundaries.
+- **Use artifact ID as public token:** rejected because IDs are enumerable and are not revocable secrets.
+- **Static export only:** supported as a deployment choice, not a replacement for an in-app share feature.
+- **Copy legacy public-chat implementation wholesale:** rejected because legacy shares chats, not SurfSense workspaces, and has different storage/runtime assumptions.
+- **Manual blog curation only:** insufficient because it does not provide a revocable in-app link or repeatable sharing contract.
+
+## Seams
+
+- Workspace persistence: add public-sharing state separately from workspace identity.
+- Artifact persistence: add sharing state to an immutable artifact version, not artifact content.
+- Public router: share-scoped read-only API; no authenticated mutation on public routes.
+- UI: one artifact **Share** action plus copy/revoke; optional workspace **Share view** flow.
+- Public viewer: reuse existing artifact renderer.
+- Cheatsheet generation: reuse existing Studio artifact creation and source selection.
+
+## Implementation order
+
+1. **Proposal only.** No production behavior changes in this PR.
+2. Add a failing test for public read isolation, then share-token creation/revocation.
+3. Add schema/migration and service-layer share operations.
+4. Add share-scoped public routes for selected artifact files.
+5. Add UI share/copy/revoke and local-only/hosted explanation.
+6. Build the AWS Exam Prep cheatsheet recipe and curated output.
+7. Update `docs/architecture/workspaces.md`, `docs/architecture/artifacts.md`, `docs/architecture/egress.md`, and user docs.
+8. Run full backend/frontend tests, migration tests, security review, docs checks, and packaged-app smoke test.
+
+## Verification
+
+- Shared artifact opens without login in a clean browser profile.
+- Revoked token stops working; unrelated artifact/source/workspace data remains inaccessible.
+- Public read does not create sources, messages, jobs, or workspace changes.
+- Local-only links are not misrepresented as remotely accessible.
+- Cheatsheet contains only selected, source-grounded AWS content.
+- Existing artifact and workspace tests remain green.
+
+## Sources checked
+
+- SurfSense `docs/architecture/workspaces.md`, `docs/architecture/artifacts.md`, `docs/architecture/egress.md`, and `docs/architecture/legacy.md`.
+- Current `surfsense_local` workspace/artifact schemas and packaged app API.
+- Legacy `surfsense_web/components/new-chat/chat-share-button.tsx`, `surfsense_web/components/public-chat-snapshots/public-chat-snapshots-manager.tsx`, `surfsense_backend/app/routes/public_chat_routes.py`, `surfsense_backend/app/services/public_chat_service.py`, and `surfsense_web/lib/chat/thread-persistence.ts`.
+- Current NotebookLM public-notebook documentation: <https://support.google.com/notebooklm/answer/16322204>.
+- NotebookLM public/shared artifact behavior, used as comparison only: <https://notebooklm.link/en/blog/notebooklm-share-notebook-2026> and <https://blog.google/innovation-and-ai/models-and-research/google-labs/notebooklm-public-notebooks>.
+- SurfSense legacy public-sharing announcement: <https://www.reddit.com/r/SurfSense/comments/1r1s3ki/surfsense_v0013_public_sharing_image_generation>.
