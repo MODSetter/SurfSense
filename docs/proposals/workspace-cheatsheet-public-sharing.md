@@ -60,11 +60,11 @@ Current NotebookLM public-notebook documentation says a viewer can inspect sourc
 - `surfsense_local/backend/modules/artifacts/` stores artifact files and status; no public-sharing grant.
 - Current artifact routes are `/artifacts/{artifact_id}/...`, not share-scoped `/public/...`.
 - The packaged app exposes no public `/public/{token}` route.
-- `docs/architecture/workspaces.md`, `docs/architecture/artifacts.md`, and `docs/architecture/egress.md` do not describe public sharing.
+- `docs/architecture/studio.md`, `docs/architecture/data-model.md`, and `docs/architecture/egress.md` do not describe public sharing.
 - The local workspace is named **AWS Exam Prep**.
 - The recovered Comic artifact 6 is named **Training Data vs. Trained Model**, is `ready`, and has a one-page PDF; it is an AI Practitioner artifact, not an AWS cheatsheet.
 - The source `certified-ai-practitioner` source folder contains AWS Certified AI Practitioner source material. A broader AWS syllabus and sources for Cloud Practitioner and other AWS exams are not present yet.
-- Legacy SurfSense has a separate `surfsense_web` public-chat implementation using immutable snapshots and `/api/v1/public/{share_token}` routes. That implementation shares chat snapshots and selected artifacts, **not** a workspace or source tree. The hosted service closure does not make it part of `surfsense_local`.
+- Legacy SurfSense has a separate `surfsense_web` public-chat implementation using immutable snapshots and `/api/v1/public/{share_token}` routes. That implementation shares chat snapshots and selected artifacts, **not** a workspace or source tree. The hosted service closure does not make it part of `surfsense_local`. Legacy reference: `MODSetter/SurfSense@legacy`, commit `1ce80fb624e842ec708c8ad07797666f660e0744`.
 
 ## Scope
 
@@ -95,7 +95,7 @@ For a hosted implementation, reuse the public snapshot approach from legacy `sur
 
 ## Edge cases
 
-- Missing, malformed, revoked, expired, or already-used-once token returns `404`, without revealing whether workspace/artifact exists.
+- Missing, malformed, revoked, or expired token returns `404`, without revealing whether workspace/artifact exists. A valid token can be used repeatedly until revoked or expired.
 - Public reads never return `source_url`, source-original file URLs, local paths, `document_metadata`, raw source scope, `opencode_session_id`, `claude_session_id`, `cloud_id`, or private chat data.
 - Artifact file role validation, MIME handling, safe filename handling, storage-key rejection, range requests, missing-file behavior, and `Cache-Control` are tested.
 - Public routes do not accept workspace IDs, document IDs, source names, chat thread IDs, or model parameters.
@@ -141,7 +141,7 @@ For a hosted implementation, reuse the public snapshot approach from legacy `sur
 4. Add share-scoped public routes for selected artifact files.
 5. Add UI share/copy/revoke and local-only/hosted explanation.
 6. Build the AWS Exam Prep cheatsheet recipe and curated output.
-7. Update `docs/architecture/workspaces.md`, `docs/architecture/artifacts.md`, `docs/architecture/egress.md`, and user docs.
+7. Update `docs/architecture/studio.md`, `docs/architecture/data-model.md`, `docs/architecture/egress.md`, and user docs.
 8. Run full backend/frontend tests, migration tests, security review, docs checks, and packaged-app smoke test.
 
 ## Verification
@@ -155,7 +155,7 @@ For a hosted implementation, reuse the public snapshot approach from legacy `sur
 
 ## Sources checked
 
-- SurfSense `docs/architecture/workspaces.md`, `docs/architecture/artifacts.md`, `docs/architecture/egress.md`, and `docs/architecture/legacy.md`.
+- SurfSense `docs/architecture/studio.md`, `docs/architecture/data-model.md`, `docs/architecture/egress.md`, and `docs/architecture/legacy.md`.
 - Current `surfsense_local` workspace/artifact schemas and packaged app API.
 - Legacy `surfsense_web/components/new-chat/chat-share-button.tsx`, `surfsense_web/components/public-chat-snapshots/public-chat-snapshots-manager.tsx`, `surfsense_backend/app/routes/public_chat_routes.py`, `surfsense_backend/app/services/public_chat_service.py`, and `surfsense_web/lib/chat/thread-persistence.ts`.
 - Current NotebookLM public-notebook documentation: <https://support.google.com/notebooklm/answer/16322204>.
