@@ -136,11 +136,11 @@ def _body(artifact: Artifact, token: str) -> str:
             parts.append(_markdown(artifact, content))
         return "".join(parts)
     if fmt == "flashcards" and primary is not None:
-        rendered = _flashcards(artifact, primary)
+        rendered = _flashcards(primary)
         if rendered is not None:
             return rendered
     if fmt == "quiz" and primary is not None:
-        rendered = _quiz(artifact, primary)
+        rendered = _quiz(primary)
         if rendered is not None:
             return rendered
 
@@ -208,8 +208,8 @@ def _download(artifact: Artifact, token: str, file) -> str:
     return f"<p class='actions'><a href='{url}?download=1'>Download {title}</a></p>"
 
 
-def _flashcards(artifact: Artifact, file) -> str | None:
-    deck = _json_file(artifact, file)
+def _flashcards(file) -> str | None:
+    deck = _json_file(file)
     cards = deck.get("cards") if isinstance(deck, dict) else None
     if not isinstance(cards, list):
         return None
@@ -229,8 +229,8 @@ def _flashcards(artifact: Artifact, file) -> str | None:
     return f"<ol class='cards'>{''.join(items)}</ol>"
 
 
-def _quiz(artifact: Artifact, file) -> str | None:
-    quiz = _json_file(artifact, file)
+def _quiz(file) -> str | None:
+    quiz = _json_file(file)
     questions = quiz.get("questions") if isinstance(quiz, dict) else None
     if not isinstance(questions, list):
         return None
@@ -264,7 +264,7 @@ def _quiz(artifact: Artifact, file) -> str | None:
     return f"<ol class='quiz'>{''.join(items)}</ol>"
 
 
-def _json_file(artifact: Artifact, file) -> object | None:
+def _json_file(file) -> object | None:
     path = get_storage_settings().data_dir / file.storage_key
     try:
         with path.open() as handle:
