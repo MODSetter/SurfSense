@@ -27,6 +27,8 @@ from modules.agent.tool_endpoint.router import router as agent_tools_router
 from modules.artifacts.image_edits.router import router as image_edit_router
 from modules.artifacts.podcast.router import router as podcast_router
 from modules.artifacts.router import router as artifacts_router
+from modules.artifacts.sharing.public_router import router as public_sharing_router
+from modules.artifacts.sharing.router import router as sharing_router
 from modules.artifacts.studio_documents.router import router as refine_router
 from modules.chat.interrupted_turns import settle_interrupted_turns
 from modules.chat.router import router as chat_router
@@ -284,6 +286,8 @@ def create_app() -> FastAPI:
     app.include_router(chat_runs_router)
     app.include_router(source_scope_router)
     app.include_router(artifacts_router)
+    app.include_router(sharing_router)
+    app.include_router(public_sharing_router)
     app.include_router(podcast_router)
     app.include_router(refine_router)
     app.include_router(image_edit_router)

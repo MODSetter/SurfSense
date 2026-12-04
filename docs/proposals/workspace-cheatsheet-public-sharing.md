@@ -1,8 +1,10 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Public artifact sharing for AWS Exam Prep
+
+**Shipped in `0037` and the Studio panel.** One artifact, one revocable token, no login and no account: `/notebook/<token>` is a server-rendered read-only page, `/public/notebooks/<token>` is the same copy as JSON, and `/public/notebooks/<token>/files/<role>` serves that artifact's files. A share is pinned to its artifact `generation`, so a regenerate makes the old link `404`; re-sharing rotates the token; stopping sharing is idempotent. The public workspace view below was not built and remains a separate proposal. The architecture lives in [`studio.md`](../architecture/studio.md#public-links) and [`data-model.md`](../architecture/data-model.md#artifact_shares).
 
 ## What
 
@@ -40,7 +42,7 @@ Do not infer either scope from a public artifact link.
 - Only selected artifact files are reachable through share-scoped endpoints; no access to `/workspaces/{id}/...`, `/artifacts/{id}/...`, or source-original endpoints is granted.
 - Public artifacts should require no SurfSense account; local app state should never be mutated by public reads.
 - Sharing selected sources is independent of artifact sharing and must not be implied.
-- Sharing off by default. Expired links are possible but not required in v1.
+- Sharing off by default. Expiry is optional per link; a link past its `expires_at` answers `404`.
 
 ### Local-first boundary
 
@@ -63,13 +65,13 @@ A local-only link is not publicly reachable from another device and must never b
 
 ## Current state
 
-- `surfsense_local/backend/modules/workspaces/` stores workspace name and timestamps; no visibility or public-token field.
-- `surfsense_local/backend/modules/artifacts/` stores artifact files and status; no public-sharing grant.
-- Current artifact routes are `/artifacts/{artifact_id}/...`, not share-scoped `/public/...`.
-- The packaged app exposes no public `/public/{token}` route.
-- `docs/architecture/studio.md`, `docs/architecture/data-model.md`, and `docs/architecture/egress.md` do not describe public sharing.
+- `artifact_shares` (revision `0037`) holds one optional link per artifact: a unique 32-byte token, the artifact `generation` it was made from, `expires_at`, `revoked_at` and timestamps.
+- `/artifacts/{artifact_id}/share` creates, rotates or stops the link; `/notebook/{token}`, `/public/notebooks/{token}` and `/public/notebooks/{token}/files/{role}` read it without a session.
+- The public page is server-rendered HTML with no script; the JSON carries only `title`, `format`, `content`, file `role`/`mime_type`/`size_bytes` and `shared_at`.
+- The Studio artifact header has a **Share** action with **Copy link**, **Replace link** and **Stop sharing**, and warns when the address is loopback.
+- `docs/architecture/studio.md`, `docs/architecture/data-model.md` and `docs/architecture/egress.md` describe the behavior.
 - The local workspace is named **AWS Exam Prep**.
-- The recovered Comic artifact 6 is named **Training Data vs. Trained Model**, is `ready`, and has a one-page PDF; it is an AI Practitioner artifact, not an AWS Cheat Sheet.
+- The Comic artifact 6 was named **Training Data vs. Trained Model**, was `ready` with a one-page PDF, and was an AI Practitioner artifact, not an AWS Cheat Sheet; it and the unrelated image artifact were deleted during the workspace cleanup.
 - The source `certified-ai-practitioner` source folder contains AWS Certified AI Practitioner source material. A broader AWS syllabus and sources for Cloud Practitioner and other AWS exams are not present yet.
 - Legacy SurfSense has a separate `surfsense_web` public-chat implementation using immutable snapshots and `/api/v1/public/{share_token}` routes. That implementation shares chat snapshots and selected artifacts, **not** a workspace or source tree. The hosted service closure does not make it part of `surfsense_local`. Legacy reference: `MODSetter/SurfSense@legacy`, commit `1ce80fb624e842ec708c8ad07797666f660e0744`.
 
@@ -143,14 +145,14 @@ For a hosted implementation, reuse the public snapshot approach from legacy `sur
 
 ## Implementation order
 
-1. **Proposal only.** No production behavior changes in this PR.
-2. Add a failing test for public read isolation, then share-token creation/revocation.
-3. Add schema/migration and service-layer share operations.
-4. Add share-scoped public routes for selected artifact files.
-5. Add UI share/copy/revoke and local-only/hosted explanation.
-6. Build the AWS Exam Prep Cheat Sheet recipe and curated output.
-7. Update `docs/architecture/studio.md`, `docs/architecture/data-model.md`, `docs/architecture/egress.md`, and user docs.
-8. Run full backend/frontend tests, migration tests, security review, docs checks, and packaged-app smoke test.
+1. Proposal reviewed as a docs-only PR.
+2. Failing tests for public read isolation, then share-token creation and revocation.
+3. `0037` schema and the service-layer share operations.
+4. Share-scoped public routes for the page, the JSON and the artifact's files.
+5. Studio **Share** UI with copy, replace and stop, and the loopback warning.
+6. AWS Exam Prep Cheat Sheet generated from the ready AI Practitioner sources.
+7. `docs/architecture/studio.md`, `docs/architecture/data-model.md`, `docs/architecture/egress.md` and user docs updated.
+8. Backend and frontend tests, migration drift, Ruff, docs check and a live read of the public page.
 
 ## Verification
 

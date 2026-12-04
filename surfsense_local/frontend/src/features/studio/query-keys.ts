@@ -8,4 +8,6 @@ export const studioKeys = {
   openArtifacts: () => [...studioKeys.all, "artifact"] as const,
   artifact: (artifactId: number) =>
     [...studioKeys.openArtifacts(), artifactId] as const,
+  share: (artifactId: number) =>
+    [...studioKeys.artifact(artifactId), "share"] as const,
 }
