@@ -72,6 +72,7 @@ export function SourcePreviewPanel({
             sizeBytes={null}
             title={document.title}
             actionsContainer={actionsContainer}
+            onOpen={onOpen}
           />
         </div>
       </div>
