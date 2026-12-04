@@ -265,11 +265,13 @@ def _quiz(artifact: Artifact, file) -> str | None:
 
 
 def _json_file(artifact: Artifact, file) -> object | None:
-    if file.size_bytes > MAX_STRUCTURED_BYTES:
-        return None
     path = get_storage_settings().data_dir / file.storage_key
     try:
-        return json.loads(path.read_text())
+        with path.open() as handle:
+            raw = handle.read(MAX_STRUCTURED_BYTES + 1)
+        if len(raw) > MAX_STRUCTURED_BYTES:
+            return None
+        return json.loads(raw)
     except (OSError, ValueError):
         return None
 

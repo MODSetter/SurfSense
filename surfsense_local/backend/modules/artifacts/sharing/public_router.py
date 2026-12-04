@@ -19,8 +19,13 @@ from shared.config import get_storage_settings
 router = APIRouter(tags=["public"])
 
 # Revocation must win over a cache, and a capability URL must not linger in a
-# shared proxy.
-_NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+# shared proxy or leak through a Referer.
+_NO_STORE = {
+    "Cache-Control": "no-store",
+    "Pragma": "no-cache",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+}
 
 
 @router.get(
@@ -84,7 +89,7 @@ def notebook_file(
         filename=filename,
         media_type=mime_type,
         content_disposition_type=disposition,
-        headers={**_NO_STORE, "X-Content-Type-Options": "nosniff"},
+        headers=_NO_STORE,
     )
 
 

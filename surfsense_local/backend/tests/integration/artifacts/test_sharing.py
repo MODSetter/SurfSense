@@ -167,6 +167,7 @@ async def test_the_public_body_carries_no_private_identity(
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
+    assert response.headers["referrer-policy"] == "no-referrer"
     body = response.json()
     assert set(body) == {"title", "format", "content", "files", "shared_at"}
     assert body["title"] == "AWS AIF-C01 Cheat Sheet"
