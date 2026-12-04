@@ -33,12 +33,24 @@ def _unspoken_choice(
     if default is not None:
         return default
     for tag in preferred:
-        # The user's region first, then any track in the language.
         same = [t for t in written if _language(t.language_code) == _language(tag)]
-        exact = next((t for t in same if t.language_code.lower() == tag.lower()), None)
-        if exact or same:
-            return exact or same[0]
+        if same:
+            return _regional(
+                same, [p for p in preferred if _language(p) == _language(tag)]
+            )
     return next(iter(written), None)
+
+
+def _regional(same: list[Transcript], tags: list[str]) -> Transcript:
+    """Every region the user lists for the language, in their order, before list order.
+
+    A base-only app choice ("de") must not hide the OS's region ("de-CH") behind it.
+    """
+    for tag in tags:
+        exact = next((t for t in same if t.language_code.lower() == tag.lower()), None)
+        if exact is not None:
+            return exact
+    return same[0]
 
 
 def _language(code: str) -> str:

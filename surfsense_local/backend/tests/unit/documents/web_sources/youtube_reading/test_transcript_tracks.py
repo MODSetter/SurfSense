@@ -75,6 +75,26 @@ def test_a_users_language_takes_its_regions_track_over_another_regions() -> None
     assert portugal is not None and portugal.language_code == "pt-PT"
 
 
+def test_a_region_listed_later_in_the_same_language_beats_list_order() -> None:
+    """A base-only app choice ("de") does not hide the OS's region ("de-CH")."""
+    chosen = chosen_track(
+        [track("de-DE"), track("de-CH"), track("fr")], preferred=["de", "de-CH"]
+    )
+
+    assert chosen is not None
+    assert chosen.language_code == "de-CH"
+
+
+def test_an_exact_match_for_an_earlier_tag_keeps_its_rank() -> None:
+    """The earlier tag's own region wins over a later one's in the same language."""
+    chosen = chosen_track(
+        [track("de-CH"), track("de-DE")], preferred=["de-DE", "de-CH"]
+    )
+
+    assert chosen is not None
+    assert chosen.language_code == "de-DE"
+
+
 def test_the_creators_default_outranks_the_users_languages() -> None:
     """The creator's pick says which track is the video's own."""
     chosen = chosen_track(
