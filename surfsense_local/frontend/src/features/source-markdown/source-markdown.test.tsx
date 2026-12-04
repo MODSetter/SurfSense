@@ -64,4 +64,12 @@ describe("a source's markdown", () => {
     expect(screen.getByText("Week 3")).toBeTruthy()
     expect(screen.getByText("Body")).toBeTruthy()
   })
+
+  it("offers to copy a code block, not to download it as a second file", () => {
+    render(<SourceMarkdown markdown={"```julia\nprintln(42)\n```"} />)
+    expect(screen.queryByRole("button", { name: "Download file" })).toBeNull()
+    expect(
+      screen.getAllByRole("button", { name: /copy/i }).length
+    ).toBeGreaterThan(0)
+  })
 })

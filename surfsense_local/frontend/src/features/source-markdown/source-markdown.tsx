@@ -7,6 +7,7 @@ import {
 } from "@/features/studio/viewers/streamdown-config"
 
 import { splitFrontMatter } from "./front-matter"
+import { SOURCE_CONTROLS } from "./source-controls"
 import { FrontMatterBlock } from "./front-matter-block"
 import { SOURCE_REHYPE_PLUGINS } from "./source-rehype-plugins"
 
@@ -22,6 +23,7 @@ export function SourceMarkdown({ markdown }: { markdown: string }) {
       {frontMatter ? <FrontMatterBlock entries={frontMatter} /> : null}
       <Streamdown
         mode="static"
+        controls={SOURCE_CONTROLS}
         plugins={streamdownPlugins}
         rehypePlugins={SOURCE_REHYPE_PLUGINS}
         linkSafety={STREAMDOWN_LINK_SAFETY}
