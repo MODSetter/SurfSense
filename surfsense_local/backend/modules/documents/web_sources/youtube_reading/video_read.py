@@ -38,6 +38,8 @@ from modules.documents.web_sources.youtube_reading.video_links import (
     YOUTUBE_HOST,
     video_id,
 )
+from modules.user_languages import preferred_languages
+from shared.config import get_storage_settings
 
 # The library sends without a timeout, and a stalled connection would hold the
 # worker's thread with no cancel reaching it.
@@ -107,7 +109,11 @@ def _transcript(
     try:
         tracks = YouTubeTranscriptApi(http_client=session).list(video)
         # Listing fetched the player's answer, so the session now holds its default.
-        track = chosen_track(tracks, session.default_language)
+        track = chosen_track(
+            tracks,
+            session.default_language,
+            preferred_languages(get_storage_settings().shell_settings_dir),
+        )
         if track is None:
             raise ReadFailedError(Why.NO_TRANSCRIPT)
         return track, track.fetch()

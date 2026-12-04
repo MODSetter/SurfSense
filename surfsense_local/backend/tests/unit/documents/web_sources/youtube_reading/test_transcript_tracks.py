@@ -55,6 +55,46 @@ def test_a_default_with_no_track_in_its_language_is_passed_over() -> None:
     assert chosen.language_code == "ar"
 
 
+def test_with_no_default_the_users_languages_decide_in_their_order() -> None:
+    """The first language the user reads that has a track; the list's order is passed over."""
+    chosen = chosen_track(
+        [track("ar"), track("de"), track("fr")], preferred=["it", "fr", "de"]
+    )
+
+    assert chosen is not None
+    assert chosen.language_code == "fr"
+
+
+def test_a_users_language_takes_its_regions_track_over_another_regions() -> None:
+    """`pt-BR` reads Brazil's track first, and Portugal's when there is no other."""
+    tracks = [track("ar"), track("pt-PT"), track("pt-BR")]
+    brazil = chosen_track(tracks, preferred=["pt-BR"])
+    portugal = chosen_track(tracks[:2], preferred=["pt-BR"])
+
+    assert brazil is not None and brazil.language_code == "pt-BR"
+    assert portugal is not None and portugal.language_code == "pt-PT"
+
+
+def test_the_creators_default_outranks_the_users_languages() -> None:
+    """The creator's pick says which track is the video's own."""
+    chosen = chosen_track(
+        [track("ar"), track("en"), track("fr")],
+        default_language="en",
+        preferred=["fr"],
+    )
+
+    assert chosen is not None
+    assert chosen.language_code == "en"
+
+
+def test_youtubes_own_track_outranks_the_users_languages() -> None:
+    """A written track in a language the user reads is a translation of what was said."""
+    chosen = chosen_track([track("ja", generated=True), track("en")], preferred=["en"])
+
+    assert chosen is not None
+    assert chosen.language_code == "ja"
+
+
 def test_youtubes_own_track_outranks_the_default() -> None:
     """The spoken language decides; a default subtitle may be a translation."""
     chosen = chosen_track(
