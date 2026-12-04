@@ -330,7 +330,7 @@ async def test_a_comic_page_is_shared_through_its_comic(
 async def test_the_public_file_route_serves_only_this_artifacts_roles(
     client: AsyncClient, make_artifact
 ) -> None:
-    """The file route reaches this artifact's roles only."""
+    """A token reaches its own artifact's file, never another artifact's."""
     shared_id = make_artifact(
         files=(
             (
@@ -352,7 +352,9 @@ async def test_the_public_file_route_serves_only_this_artifacts_roles(
         )
     )
     state = await share(client, shared_id)
+    other_state = await share(client, other_id)
     base = f"/public/notebooks/{state['token']}/files"
+    other_base = f"/public/notebooks/{other_state['token']}/files"
 
     served = await client.get(f"{base}/primary")
 
@@ -361,9 +363,8 @@ async def test_the_public_file_route_serves_only_this_artifacts_roles(
     assert served.headers["content-type"] == "application/pdf"
     assert served.headers["cache-control"] == "no-store"
     assert (await client.get(f"{base}/preview")).status_code == 404
-    assert (
-        await client.get(f"/public/notebooks/{other_id}/files/primary")
-    ).status_code == 404
+    assert (await client.get(f"{other_base}/primary")).content == IMAGE
+    assert (await client.get(f"{other_base}/preview")).status_code == 404
 
 
 async def test_an_html_artifact_is_a_download_never_inline_markup(
