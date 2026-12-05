@@ -31,7 +31,7 @@ def _write(tools: ToolEndpoint, workspace_id: int, name: str, body: str | bytes)
     if isinstance(body, bytes):
         path.write_bytes(body)
     else:
-        path.write_text(body, encoding="utf-8")
+        path.write_text(body, encoding="utf-8", newline="")
     return f"outputs/{name}"
 
 
