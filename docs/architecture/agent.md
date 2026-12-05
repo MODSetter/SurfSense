@@ -224,7 +224,7 @@ The step links the version in the thread as a render's does (`surfsense_save_pag
 
 ### Markdown the agent writes
 
-[`save_markdown.py`](../../surfsense_local/backend/modules/agent/tool_endpoint/save_markdown.py) keeps a `.md` file the agent wrote as Studio's `summary` format, labelled Markdown, the way `save_page` keeps a page:
+[`save_markdown.py`](../../surfsense_local/backend/modules/agent/tool_endpoint/save_markdown.py) keeps a `.md` file the agent wrote as Studio's `summary` format, labelled Markdown, the way `save_page` keeps a page ([ADR 0096](../adr/0096-markdown-documents-are-text-the-agent-writes.md)):
 
 1. **Checks** the path as `save_page` does, but for `.md` or `.markdown`. The file must be at most 1 MB, UTF-8 and not blank. Each refusal names the fix and is not a failed run.
 2. **Refuses a second document under a title** the thread already saved, as a render's does.
@@ -395,7 +395,7 @@ A document script is another matter: it runs in the Studio worker's runner, whic
 
 - The measured levels that set a new chat's default are screening runs on remote hosts, so every model served from this computer starts Basic (Q&A) until the user picks Agentic ([model capabilities](model-capabilities.md#known-gaps)).
 - The model endpoint neither simplifies tool schemas to what llama.cpp's grammar takes nor turns a tool call a model writes as text into a real one, so small local models stall where a remote one would not.
-- A file the agent writes to `outputs/` with its own tools does not become an artifact; only `surfsense_render_document`, `surfsense_revise_document`, `surfsense_convert_document`, `surfsense_make_image` and the PDF tools make one. An analysis's tables and charts stay in `outputs/analysis/` too, outside Studio, until a document places them.
+- A file the agent writes to `outputs/` with its own tools does not become an artifact unless it saves it with `surfsense_save_page` or `surfsense_save_markdown`; otherwise only `surfsense_render_document`, `surfsense_revise_document`, `surfsense_convert_document`, `surfsense_make_image`, `surfsense_bind_comic` and the PDF tools make one. An analysis's tables and charts stay in `outputs/analysis/` too, outside Studio, until a document places them.
 - An analysis waits on the Studio worker's four threads. Behind four long Studio jobs it is dropped after 60 seconds unstarted, and the call waits out its 190 seconds before saying so.
 - A local chat model's step waiting out a whole local picture through the agent's model endpoint is not measured. A render that waits on a picture finishes after its turn, so no one looks at its pages.
 - A waiting render that fails does not count toward renders' three-failure stop.
