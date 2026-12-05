@@ -11,6 +11,7 @@ from modules.agent.tool_endpoint.registration import SERVER
 from modules.agent.tool_endpoint.rendered_label import TOOL_NAME, rendered_artifact
 from modules.agent.tool_endpoint.revise_document import TOOL_NAME as REVISE_TOOL
 from modules.agent.tool_endpoint.run_job import TOOL_NAME as RUN_JOB_TOOL
+from modules.agent.tool_endpoint.save_markdown import TOOL_NAME as SAVE_MARKDOWN_TOOL
 from modules.agent.tool_endpoint.save_page import TOOL_NAME as SAVE_PAGE_TOOL
 from modules.agent.tool_endpoint.search_web import TOOL_NAME as SEARCH_WEB_TOOL
 from modules.agent.tool_endpoint.web_reach import refused_hosts_in
@@ -31,6 +32,8 @@ REVISE_STEP = f"{SERVER}_{REVISE_TOOL}"
 CONVERT_STEP = f"{SERVER}_{CONVERT_TOOL}"
 # A saved page's result opens as a render's does.
 SAVE_PAGE_STEP = f"{SERVER}_{SAVE_PAGE_TOOL}"
+# So does a saved Markdown document's.
+SAVE_MARKDOWN_STEP = f"{SERVER}_{SAVE_MARKDOWN_TOOL}"
 # So does a picture's.
 MAKE_IMAGE_STEP = f"{SERVER}_{MAKE_IMAGE_TOOL}"
 # And a bound comic's.
@@ -43,6 +46,7 @@ VERSION_STEPS = (
     REVISE_STEP,
     CONVERT_STEP,
     SAVE_PAGE_STEP,
+    SAVE_MARKDOWN_STEP,
     MAKE_IMAGE_STEP,
     BIND_COMIC_STEP,
     RUN_JOB_STEP,

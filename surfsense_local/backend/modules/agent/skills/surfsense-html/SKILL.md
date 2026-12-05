@@ -44,6 +44,8 @@ Call `surfsense_save_page` with `path` (such as `outputs/q3-report.html`) and `t
 - the outside resources the viewer will block, if the page names any;
 - up to four screenshots: the page at 1,280 px wide, top to bottom, 1,000 px each, with reduced motion on.
 
+If Studio is still busy after a minute it returns `Queued artifact …` instead, with no screenshots: tell the user the page will appear in Studio when ready, and do not save it again.
+
 Look at every screenshot before you answer. Fix what is wrong: text that overflows or overlaps, a chart that did not draw, colours that do not read, an empty area where something should be. Then save again with `artifact_id`. When a page needs script to show anything at all, check the screenshot shows it: a page that is blank until it animates is broken under reduced motion.
 
 ## Editing a page you made

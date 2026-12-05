@@ -9,11 +9,13 @@ from modules.agent.thread_folder.layout import SOURCES
 from modules.agent.tool_endpoint.refusal_sentence import refusal_sentence
 from modules.agent.tool_endpoint.registration import SERVER
 from modules.agent.tool_endpoint.rendered_label import TOOL_NAME as RENDER_TOOL
+from modules.agent.tool_endpoint.save_markdown import TOOL_NAME as SAVE_MARKDOWN_TOOL
 from modules.agent.tool_endpoint.save_page import TOOL_NAME as SAVE_TOOL
 from modules.agent.tool_endpoint.tool import Tool, ToolCallError
 from modules.agent.tool_endpoint.turn_scope import TurnScope
 from modules.artifacts.formats import FORMATS, FORMATS_BY_KEY
 from modules.artifacts.image_edits.editable import EDITABLE_FORMATS
+from modules.artifacts.markdown_documents.saved_markdown import MARKDOWN_FORMAT
 from modules.artifacts.schemas import StudioJobCreate
 from modules.artifacts.script_documents.spec import DOCUMENT_FORMATS
 from modules.artifacts.service import create_artifact_job
@@ -24,13 +26,15 @@ from modules.workspaces.models import Workspace
 INSTRUCTIONS_CHARS = 2000
 
 # Office files and PDFs are scripts the agent renders, and a web page it writes
-# itself (ADR 0066): Studio's draft keeps none to edit. A picture has its own tool,
-# since a draft hands the agent nothing to look at or place; so does a comic, whose
-# pages the agent draws and checks before it binds them.
+# itself (ADR 0066), and so is a Markdown document: Studio's draft keeps none to
+# edit. A picture has its own tool, since a draft hands the agent nothing to look
+# at or place; so does a comic, whose pages the agent draws and checks before it
+# binds them.
 _KEYS = [
     fmt.key
     for fmt in FORMATS
-    if fmt.key not in (*DOCUMENT_FORMATS, "html", *EDITABLE_FORMATS, "comic")
+    if fmt.key
+    not in (*DOCUMENT_FORMATS, "html", MARKDOWN_FORMAT, *EDITABLE_FORMATS, "comic")
 ]
 
 # Written out flat, and the same on every turn, so a local model's prompt cache holds.
@@ -82,6 +86,11 @@ def start(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> str:
         raise ToolCallError(
             f"Write a web page yourself and keep it with {SERVER}_{SAVE_TOOL}, "
             "after loading the surfsense-html skill."
+        )
+    if key == MARKDOWN_FORMAT:
+        raise ToolCallError(
+            "Write a Markdown document yourself and keep it with "
+            f"{SERVER}_{SAVE_MARKDOWN_TOOL}, after loading the surfsense-markdown skill."
         )
     fmt = FORMATS_BY_KEY.get(key) if key in _KEYS else None
     if fmt is None:

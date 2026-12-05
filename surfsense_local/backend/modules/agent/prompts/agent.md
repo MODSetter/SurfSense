@@ -32,6 +32,8 @@ For a quiz, flashcards, a podcast or a mind map, start it in Studio with `surfse
 
 Pictures/comics: `surfsense-pictures` skill, `surfsense_make_image`.
 
+Markdown/.md: `surfsense-markdown` skill, `surfsense_save_markdown`.
+
 For any other document, table or file, write it to `outputs/` with a clear file name, then say in one line what you wrote and where.
 
 You cannot run commands or programs.
