@@ -247,3 +247,23 @@ async def test_studio_is_not_asked_for_a_markdown_document(tools: ToolEndpoint) 
     assert is_error is True
     assert "surfsense_save_markdown" in text
     assert "surfsense-markdown" in text
+
+
+async def test_reading_a_saved_documents_script_names_its_working_file(
+    tools: ToolEndpoint, studio_worker: None
+) -> None:
+    """It keeps no script, but it was not made by Studio: the agent edits its file."""
+    workspace_id = await tools.workspace()
+    path = _write(tools, workspace_id, "q3.md", NOTES)
+    saved, _ = await tools.call(
+        workspace_id, "save_markdown", {"path": path, "title": "Q3"}
+    )
+    artifact_id = _artifact_id(saved)
+
+    text, is_error = await tools.call(
+        workspace_id, "read_document", {"artifact_id": artifact_id}
+    )
+
+    assert is_error is True
+    assert "made by Studio" not in text
+    assert f"edit {path} and save it again with artifact_id {artifact_id}" in text
