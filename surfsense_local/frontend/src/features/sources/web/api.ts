@@ -43,16 +43,21 @@ export function searchWeb(
   )
 }
 
-export async function openWebLinks(
+export function openWebLinks(
   workspaceId: number,
   urls: string[],
+  page: number,
   signal?: AbortSignal
-): Promise<WebResult[]> {
-  const opened = await requestJson<WebResults>(
+): Promise<WebResults> {
+  return requestJson<WebResults>(
     `/workspaces/${workspaceId}/documents/web/open`,
-    { method: "POST", headers: json, body: JSON.stringify({ urls }), signal }
+    {
+      method: "POST",
+      headers: json,
+      body: JSON.stringify({ urls, page }),
+      signal,
+    }
   )
-  return opened.results
 }
 
 export function addWebLinks(

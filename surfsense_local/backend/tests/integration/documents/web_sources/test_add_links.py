@@ -1,6 +1,7 @@
 import pytest
 from httpx import AsyncClient
 
+from modules.documents.web_sources.youtube_reading.playlist import PlaylistVideo
 from shared.queue import ingest_queue, plugins_queue
 from tests.integration.documents.web_sources.conftest import allow
 
@@ -147,6 +148,49 @@ async def test_pasted_links_open_as_rows_without_reading_them(
                 "site": "youtu.be",
                 "puller": "youtube",
             },
+        ],
+        "more": False,
+    }
+
+
+async def test_a_public_playlist_opens_as_video_rows(
+    client: AsyncClient,
+    workspace_id: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Playlist rows are ordinary video links, not a second source type."""
+    await allow(client, "www.youtube.com")
+    monkeypatch.setattr(
+        "modules.documents.web_sources.router.read_playlist",
+        lambda *_args, **_kwargs: (
+            [
+                PlaylistVideo("dQw4w9WgXcQ", "Tides"),
+                PlaylistVideo("dQw4w9WgXcQ", "Tides again"),
+            ],
+            False,
+        ),
+    )
+
+    opened = await client.post(
+        f"/workspaces/{workspace_id}/documents/web/open",
+        json={
+            "urls": [
+                "https://www.youtube.com/playlist?list=PL1",
+                "https://www.youtube.com/playlist?list=PL2",
+            ]
+        },
+    )
+
+    assert opened.status_code == 200, opened.text
+    assert opened.json() == {
+        "results": [
+            {
+                "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "title": "Tides",
+                "description": None,
+                "site": "www.youtube.com",
+                "puller": "youtube",
+            }
         ],
         "more": False,
     }

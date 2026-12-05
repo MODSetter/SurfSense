@@ -10,7 +10,6 @@ import {
   openWebLinks,
   searchWeb,
   type WebLinksOutcome,
-  type WebResult,
   type WebResults,
 } from "./api"
 
@@ -22,7 +21,11 @@ export type WebSources = {
     page: number,
     signal?: AbortSignal
   ) => Promise<WebResults>
-  open: (urls: string[], signal?: AbortSignal) => Promise<WebResult[]>
+  open: (
+    urls: string[],
+    page: number,
+    signal?: AbortSignal
+  ) => Promise<WebResults>
   add: (urls: string[]) => Promise<WebLinksOutcome>
 }
 
@@ -34,8 +37,9 @@ export function useWebSources(
     (query: string, source: string, page: number, signal?: AbortSignal) =>
       searchWeb(workspaceId, query, source, page, signal)
   )
-  const open = useStableCallback((urls: string[], signal?: AbortSignal) =>
-    openWebLinks(workspaceId, urls, signal)
+  const open = useStableCallback(
+    (urls: string[], page: number, signal?: AbortSignal) =>
+      openWebLinks(workspaceId, urls, page, signal)
   )
   const add = useStableCallback(async (urls: string[]) => {
     const outcome = await addWebLinks(workspaceId, urls)
