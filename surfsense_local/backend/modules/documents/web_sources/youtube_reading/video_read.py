@@ -28,6 +28,9 @@ from modules.documents.web_sources.pullers.read_failure import ReadFailedError, 
 from modules.documents.web_sources.source_text.source_markdown import (
     source_markdown,
 )
+from modules.documents.web_sources.youtube_reading.default_caption import (
+    default_caption_language,
+)
 from modules.documents.web_sources.youtube_reading.transcript_tracks import (
     chosen_track,
 )
@@ -35,11 +38,13 @@ from modules.documents.web_sources.youtube_reading.video_links import (
     YOUTUBE_HOST,
     video_id,
 )
+from modules.user_languages import preferred_languages
+from shared.config import get_storage_settings
 
 # The library sends without a timeout, and a stalled connection would hold the
 # worker's thread with no cancel reaching it.
 TIMEOUT = (10, 30)
-# Its answer carries the video's title, channel and description.
+# Its answer carries the video's title, channel, description and default track.
 _PLAYER_PATH = "/youtubei/v1/player"
 
 
@@ -51,6 +56,7 @@ class _YouTubeOnly(requests.Session):
     def __init__(self) -> None:
         super().__init__()
         self.details: dict[str, Any] = {}
+        self.default_language: str | None = None
         self.hooks["response"].append(self._keep_details)
 
     def request(self, method: str | bytes, url: str | bytes, **kwargs: Any):
@@ -67,7 +73,9 @@ class _YouTubeOnly(requests.Session):
     def _keep_details(self, response: requests.Response, *_: Any, **__: Any) -> None:
         if response.ok and urlsplit(response.url).path == _PLAYER_PATH:
             with suppress(ValueError, AttributeError):
-                self.details = response.json().get("videoDetails") or {}
+                player = response.json()
+                self.details = player.get("videoDetails") or {}
+                self.default_language = default_caption_language(player)
 
 
 def read_video(url: str, reach: HostCheck) -> Pulled:
@@ -96,10 +104,16 @@ def read_video(url: str, reach: HostCheck) -> Pulled:
 
 
 def _transcript(
-    session: requests.Session, video: str
+    session: _YouTubeOnly, video: str
 ) -> tuple[Transcript, FetchedTranscript]:
     try:
-        track = chosen_track(YouTubeTranscriptApi(http_client=session).list(video))
+        tracks = YouTubeTranscriptApi(http_client=session).list(video)
+        # Listing fetched the player's answer, so the session now holds its default.
+        track = chosen_track(
+            tracks,
+            session.default_language,
+            lambda: preferred_languages(get_storage_settings().shell_settings_dir),
+        )
         if track is None:
             raise ReadFailedError(Why.NO_TRANSCRIPT)
         return track, track.fetch()

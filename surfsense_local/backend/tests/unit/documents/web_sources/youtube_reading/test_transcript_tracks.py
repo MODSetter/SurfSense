@@ -39,6 +39,105 @@ def test_with_no_track_of_youtubes_own_the_first_persons_track_is_kept() -> None
     assert chosen.language_code == "es"
 
 
+def test_with_no_track_of_youtubes_own_the_creators_default_is_kept() -> None:
+    """The list's order is YouTube's, not the video's; the default is the creator's pick."""
+    chosen = chosen_track([track("ar"), track("en")], default_language="en")
+
+    assert chosen is not None
+    assert chosen.language_code == "en"
+
+
+def test_a_default_with_no_track_in_its_language_is_passed_over() -> None:
+    """A default the list does not carry says nothing."""
+    chosen = chosen_track([track("ar"), track("en")], default_language="fr")
+
+    assert chosen is not None
+    assert chosen.language_code == "ar"
+
+
+def test_with_no_default_the_users_languages_decide_in_their_order() -> None:
+    """The first language the user reads that has a track; the list's order is passed over."""
+    chosen = chosen_track(
+        [track("ar"), track("de"), track("fr")], preferred=lambda: ["it", "fr", "de"]
+    )
+
+    assert chosen is not None
+    assert chosen.language_code == "fr"
+
+
+def test_a_users_language_takes_its_regions_track_over_another_regions() -> None:
+    """`pt-BR` reads Brazil's track first, and Portugal's when there is no other."""
+    tracks = [track("ar"), track("pt-PT"), track("pt-BR")]
+    brazil = chosen_track(tracks, preferred=lambda: ["pt-BR"])
+    portugal = chosen_track(tracks[:2], preferred=lambda: ["pt-BR"])
+
+    assert brazil is not None and brazil.language_code == "pt-BR"
+    assert portugal is not None and portugal.language_code == "pt-PT"
+
+
+def test_a_region_listed_later_in_the_same_language_beats_list_order() -> None:
+    """A base-only app choice ("de") does not hide the OS's region ("de-CH")."""
+    chosen = chosen_track(
+        [track("de-DE"), track("de-CH"), track("fr")], preferred=lambda: ["de", "de-CH"]
+    )
+
+    assert chosen is not None
+    assert chosen.language_code == "de-CH"
+
+
+def test_an_exact_match_for_an_earlier_tag_keeps_its_rank() -> None:
+    """The earlier tag's own region wins over a later one's in the same language."""
+    chosen = chosen_track(
+        [track("de-CH"), track("de-DE")], preferred=lambda: ["de-DE", "de-CH"]
+    )
+
+    assert chosen is not None
+    assert chosen.language_code == "de-DE"
+
+
+def test_the_creators_default_outranks_the_users_languages() -> None:
+    """The creator's pick says which track is the video's own."""
+    chosen = chosen_track(
+        [track("ar"), track("en"), track("fr")],
+        default_language="en",
+        preferred=lambda: ["fr"],
+    )
+
+    assert chosen is not None
+    assert chosen.language_code == "en"
+
+
+def test_youtubes_own_track_outranks_the_users_languages() -> None:
+    """A written track in a language the user reads is a translation of what was said."""
+    chosen = chosen_track(
+        [track("ja", generated=True), track("en")], preferred=lambda: ["en"]
+    )
+
+    assert chosen is not None
+    assert chosen.language_code == "ja"
+
+
+def test_youtubes_own_track_outranks_the_default() -> None:
+    """The spoken language decides; a default subtitle may be a translation."""
+    chosen = chosen_track(
+        [track("en"), track("fr", generated=True), track("fr-FR")],
+        default_language="en",
+    )
+
+    assert chosen is not None
+    assert chosen.language_code == "fr-FR"
+
+
+def test_the_users_languages_are_not_read_when_something_else_decides() -> None:
+    """Reading them can spawn a process on macOS; a generated track or a default needs none."""
+
+    def unread() -> list[str]:
+        raise AssertionError("the user's languages were read")
+
+    assert chosen_track([track("ja", generated=True)], preferred=unread) is not None
+    assert chosen_track([track("en")], default_language="en", preferred=unread)
+
+
 def test_a_video_without_tracks_has_none() -> None:
     """No captions at all."""
     assert chosen_track([]) is None
