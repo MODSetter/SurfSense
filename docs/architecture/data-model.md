@@ -138,6 +138,21 @@ An artifact's searchable body is a `Document` with `document_type = ARTIFACT`; `
 
 `artifacts` has no status column; its status is its document's. `artifact_files` keeps one immutable blob per role: `role` (`primary` or `preview`), `storage_key` (the path relative to the data directory), `original_filename`, `mime_type`, `size_bytes` (`CHECK > 0`) and `checksum_sha256`, unique on `(artifact_id, role)` and on `storage_key`. There is no `storage_backend` column, since there is one backend. See [`studio.md`](studio.md).
 
+### `artifact_shares`
+
+One revocable public link per artifact, from `0037`.
+
+| Column | Notes |
+|---|---|
+| `artifact_id` | foreign key, unique and cascading: one share per artifact |
+| `token` | unique, 32 random bytes as URL-safe text; the only public address |
+| `generation` | the artifact `generation` the link was made from; a regenerate makes it stale, so the link answers `404` |
+| `expires_at` | nullable; a link past it answers `404` |
+| `revoked_at` | nullable; stopping sharing sets it, and the link answers `404` |
+| `created_at`, `updated_at` | timestamps |
+
+The public read joins the share to its artifact and refuses when the row is missing, revoked, expired or at another generation. See [`studio.md`](studio.md#public-links).
+
 ### `provider_connections`, `selected_models` and `onboarding_completion`
 
 | Table | Columns | Notes |
@@ -236,6 +251,7 @@ erDiagram
   chat_threads ||--o{ chat_messages : contains
   chat_threads |o--o{ artifacts : "produced, set null"
   artifacts ||--o{ artifact_files : stores
+  artifacts ||--o| artifact_shares : "public link"
   provider_connections |o--o{ selected_models : "selected through"
 
   workspaces {
