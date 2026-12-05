@@ -112,7 +112,7 @@ def _transcript(
         track = chosen_track(
             tracks,
             session.default_language,
-            preferred_languages(get_storage_settings().shell_settings_dir),
+            lambda: preferred_languages(get_storage_settings().shell_settings_dir),
         )
         if track is None:
             raise ReadFailedError(Why.NO_TRANSCRIPT)

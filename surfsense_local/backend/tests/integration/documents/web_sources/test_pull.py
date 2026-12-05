@@ -6,6 +6,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import Engine, update
 
+from modules import user_languages
 from modules.documents.models import Document, DocumentStatus
 from modules.documents.web_sources.background_pull.pull_task import pull_web_source
 from shared.queue import ingest_queue, plugins_queue
@@ -319,9 +320,8 @@ async def test_a_video_without_a_default_keeps_the_track_in_the_users_language(
     client: AsyncClient, workspace_id: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The OS's languages, in the user's order; not the first track YouTube lists, nor English."""
-    for name in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("LANGUAGE", "it:fr")
+    # The seam, not the environment: macOS and Windows read their own lists.
+    monkeypatch.setattr(user_languages, "system_languages", lambda: ["it", "fr"])
     youtube = CannedYouTube(
         monkeypatch,
         {

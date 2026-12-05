@@ -7,7 +7,7 @@ order is YouTube's and says nothing about the video, so it only breaks the last
 tie. Never a translation: the source holds what was said.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 
 from youtube_transcript_api import Transcript
 
@@ -15,8 +15,9 @@ from youtube_transcript_api import Transcript
 def chosen_track(
     tracks: Iterable[Transcript],
     default_language: str | None = None,
-    preferred: Sequence[str] = (),
+    preferred: Callable[[], Sequence[str]] = tuple,
 ) -> Transcript | None:
+    """`preferred` is asked only when the user's languages decide: reading them can spawn a process."""
     tracks = list(tracks)
     generated = next((t for t in tracks if t.is_generated), None)
     written = [t for t in tracks if not t.is_generated]
@@ -27,11 +28,14 @@ def chosen_track(
 
 
 def _unspoken_choice(
-    written: list[Transcript], default_language: str | None, preferred: Sequence[str]
+    written: list[Transcript],
+    default_language: str | None,
+    preferred_languages: Callable[[], Sequence[str]],
 ) -> Transcript | None:
     default = next((t for t in written if t.language_code == default_language), None)
-    if default is not None:
+    if default is not None or not written:
         return default
+    preferred = preferred_languages()
     for tag in preferred:
         same = [t for t in written if _language(t.language_code) == _language(tag)]
         if same:
