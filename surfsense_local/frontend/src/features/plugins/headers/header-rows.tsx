@@ -62,6 +62,7 @@ export function HeaderRows({
               })}
               type={visible ? "text" : "password"}
               autoComplete="off"
+              spellCheck={false}
               value={row.value}
               placeholder={
                 row.name.trim().toLowerCase() === "authorization"

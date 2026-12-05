@@ -55,6 +55,18 @@ describe("HeaderRows value visibility", () => {
     expect(valueInputs()[0]?.getAttribute("type")).toBe("password")
   })
 
+  it("does not let a shown value reach a browser spellchecker", async () => {
+    const user = userEvent.setup()
+    render(
+      <HeaderRows
+        rows={[{ name: "Authorization", value: "Bearer abc" }]}
+        onChange={vi.fn()}
+      />
+    )
+    await user.click(showButtons()[0])
+    expect(valueInputs()[0]?.getAttribute("spellcheck")).toBe("false")
+  })
+
   it("reveals one row without revealing the others", async () => {
     const user = userEvent.setup()
     render(
