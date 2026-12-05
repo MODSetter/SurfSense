@@ -1,6 +1,6 @@
-"""A Console refusal no retry can fix reaches the reader in the Console's own words.
+"""A refusal no retry can fix reaches the reader in the provider's own words.
 
-The bodies are the Console's, as it answered live on 5 Nov 2026.
+The bodies are the Console's, as it answered live on 5 Nov 2026, and Venice's 402.
 """
 
 import json
@@ -39,6 +39,16 @@ FREE_LIMIT = {
 }
 FORBIDDEN = {"error": {"message": "This workspace cannot use this model."}}
 BUSY = {"error": {"type": "rate_limit", "message": "Slow down"}}
+
+# Venice's answer once the account's balance ran out, as it answered live on 5 Dec 2026.
+VENICE = "https://api.venice.ai/api/v1"
+VENICE_CHAT = f"{VENICE}/chat/completions"
+VENICE_NO_FUNDS = {
+    "error": {
+        "message": "Insufficient USD or Diem balance to complete request. "
+        "Visit https://venice.ai/settings/api to add credits."
+    }
+}
 
 
 async def _classified(
@@ -80,20 +90,47 @@ async def test_a_real_rate_limit_still_asks_to_wait() -> None:
     assert kind == ChatErrorKind.PROVIDER_RATE_LIMITED
 
 
-@pytest.mark.parametrize(
-    ("status", "kind"),
-    [
-        (402, ChatErrorKind.PROVIDER_UNAVAILABLE),
-        (429, ChatErrorKind.PROVIDER_RATE_LIMITED),
-    ],
-)
-async def test_another_servers_refusal_is_sorted_as_before(
-    status: int, kind: ChatErrorKind
-) -> None:
-    """Only the Console's wording is known to name the fix."""
-    classified, _ = await _classified(status, FREE_LIMIT, "https://api.openai.com/v1")
+async def test_another_servers_rate_limit_is_sorted_as_before() -> None:
+    """Only the Console's wording is known to make a 429 final."""
+    classified, _ = await _classified(429, FREE_LIMIT, "https://api.openai.com/v1")
 
-    assert classified == kind
+    assert classified == ChatErrorKind.PROVIDER_RATE_LIMITED
+
+
+async def test_chat_shows_what_any_server_says_when_it_wants_payment() -> None:
+    """A 402 is out of funds on every API, so "try again shortly" cannot work."""
+    words = VENICE_NO_FUNDS["error"]["message"]
+
+    assert await _classified(402, VENICE_NO_FUNDS, VENICE) == (
+        ChatErrorKind.PROVIDER_REFUSED,
+        words,
+    )
+
+
+def test_the_agent_gets_any_servers_payment_refusal_in_its_words() -> None:
+    """Without the code the reply ends as `unknown`, whose notice drops the words."""
+    content = json.dumps(VENICE_NO_FUNDS).encode()
+
+    status, relayed = refusal_for(VENICE_CHAT)(402, content)
+    body = json.loads(relayed)
+
+    assert status == 402
+    assert body["error"] == {
+        "message": VENICE_NO_FUNDS["error"]["message"],
+        "code": "provider_refused",
+    }
+    assert error_kind({"response": {"body": relayed.decode()}}) == "provider_refused"
+
+
+def test_the_agent_gets_a_reason_for_a_402_with_no_words() -> None:
+    """Any server's empty 402 still has to say something."""
+    status, content = refusal_for(VENICE_CHAT)(402, b"")
+
+    assert status == 402
+    assert json.loads(content)["error"] == {
+        "message": "the model answered 402",
+        "code": "provider_refused",
+    }
 
 
 def _relayed(status: int, body: dict) -> tuple[int, dict]:

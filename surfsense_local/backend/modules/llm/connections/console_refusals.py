@@ -1,7 +1,10 @@
-"""Refusals from OpenCode's Console that no retry fixes and whose words name the fix.
+"""Refusals that no retry fixes and whose words name the fix.
 
-Its 400s, 402 and 403s say what is missing: funds, a privacy setting, access, a model.
-Its 429 is this kind only for the free limit, since a rate limit does pass with time.
+Any server's 402 is one: Payment Required means the account is out of funds, which
+waiting does not change, and the provider's words say where to add them.
+OpenCode's Console is the one server whose 400s and 403s are known to be this kind
+too. They say what is missing: funds, a privacy setting, access, a model. Its 429 is
+this kind only for the free limit, since a rate limit does pass with time.
 """
 
 import json
@@ -12,13 +15,18 @@ import httpx
 PROVIDER_REFUSED = "provider_refused"
 
 _CONSOLE_HOST = "opencode.ai"
-_ALWAYS_FINAL = frozenset({400, 402, 403})
+_ALWAYS_FINAL = frozenset({400, 403})
+_PAYMENT_REQUIRED = 402
 _RATE_LIMITED = 429
 _FREE_LIMIT = "FreeUsageLimitError"
 _RELAY_PREFIX = "Upstream request failed: "
 
 
 def is_final_refusal(url: str, status_code: int, body: bytes) -> bool:
+    # Not just the Console's: "temporarily unavailable" or a bare Retry sends the
+    # reader into retries that fail the same way until the account is topped up.
+    if status_code == _PAYMENT_REQUIRED:
+        return True
     if urlsplit(url).hostname != _CONSOLE_HOST:
         return False
     if status_code in _ALWAYS_FINAL:
