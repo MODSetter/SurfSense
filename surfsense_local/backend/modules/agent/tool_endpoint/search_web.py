@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from modules.agent.tool_endpoint.tool import Tool, ToolCallError
 from modules.agent.tool_endpoint.turn_scope import TurnScope
 from modules.agent.tool_endpoint.web_reach import refused_text, require_hosts
-from modules.documents.web_sources.link_consent import WEB_SEARCH
 from modules.documents.web_sources.web_search.chosen_search import (
     MAX_PAGES,
     chosen_search,
@@ -69,7 +68,7 @@ def _search(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> st
             "on WebRouter in Settings > Network. Answer without searching, or read a "
             "link the user gives with surfsense_read_web_page."
         )
-    require_hosts(session, search.hosts, WEB_SEARCH, calling=False)
+    require_hosts(session, search.hosts, search.purpose, calling=False)
     if page > search.pages:
         return f"No more results for {query!r}."
 

@@ -44,6 +44,21 @@ def test_a_refused_web_step_names_its_hosts_and_the_question_to_ask(
     }
 
 
+def test_a_search_refused_webrouters_hosts_asks_webrouters_question() -> None:
+    """The agent's search names WebRouter's services, not a SearXNG server."""
+    step = step_of(
+        tool_item(
+            "surfsense_search_web",
+            error=refused_text(["api.tavily.com", "mcp.exa.ai"]),
+        )
+    )
+
+    assert step["refused"] == {
+        "hosts": ["api.tavily.com", "mcp.exa.ai"],
+        "purpose": "webrouter_search",
+    }
+
+
 def test_a_refusal_kept_as_the_results_text_is_read_too() -> None:
     """An engine may keep an error result as text."""
     step = step_of(

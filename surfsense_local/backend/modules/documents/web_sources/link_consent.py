@@ -19,6 +19,8 @@ from modules.plugins.installed.plugin_hosts import refused_hosts
 # What the consent prompt words its question by.
 WEB_PAGE = "web_page"
 WEB_SEARCH = "web_search"
+# WebRouter's hosts are search services, not a SearXNG server, so asked in their own words.
+WEBROUTER_SEARCH = "webrouter_search"
 
 
 def refused_link_hosts(session: Session, urls: list[str]) -> EgressDeniedError | None:
@@ -39,6 +41,6 @@ def refused_pull_hosts(
 
 
 def refused_search_hosts(
-    session: Session, hosts: list[str]
+    session: Session, hosts: list[str], purpose: str = WEB_SEARCH
 ) -> EgressDeniedError | None:
-    return refused_hosts(session, hosts, purpose=WEB_SEARCH)
+    return refused_hosts(session, hosts, purpose=purpose)

@@ -74,7 +74,8 @@ async def test_turned_on_its_hosts_are_asked_about_in_one_question(
     detail = searched.json()["detail"]
     assert detail["code"] == "egress_disabled"
     assert detail["hosts"] == list(WEBROUTER_HOSTS)
-    assert detail["purpose"] == "web_search"
+    # Its own question: these are search services, not a SearXNG server.
+    assert detail["purpose"] == "webrouter_search"
     assert webrouter_answers == []
 
 

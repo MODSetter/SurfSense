@@ -6,22 +6,30 @@ import { render } from "@/test-utils"
 
 import { SearchServerSetting } from "./search-server-setting"
 
-/** The API's search server route, keeping what it was sent. */
+/** The API's search routes, keeping what each was sent. */
 function serving(answer?: (url: string | null) => Response) {
   let url: string | null = null
+  let webrouter = false
   const sent: unknown[] = []
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      expect(String(input)).toBe("/web-search/server")
+      const path = String(input)
+      expect(["/web-search/server", "/web-search/webrouter"]).toContain(path)
       if (init?.method === "PUT") {
-        const body = JSON.parse(String(init.body)) as { url: string | null }
+        const body = JSON.parse(String(init.body)) as {
+          url?: string | null
+          on?: boolean
+        }
         sent.push(body)
-        const refused = answer?.(body.url)
-        if (refused) return refused
-        url = body.url
+        if (path === "/web-search/webrouter") webrouter = Boolean(body.on)
+        else {
+          const refused = answer?.(body.url ?? null)
+          if (refused) return refused
+          url = body.url ?? null
+        }
       }
-      return Response.json({ url })
+      return Response.json({ url, webrouter })
     })
   )
   return sent
@@ -40,7 +48,7 @@ describe("the search server setting", () => {
     const field = await screen.findByRole("textbox", { name: "Web search" })
 
     expect(
-      await screen.findByText(/Search is off until you add one/)
+      await screen.findByText(/Search is off until you choose one/)
     ).toBeTruthy()
     expect((field as HTMLInputElement).value).toBe("")
     expect(field.getAttribute("placeholder")).toBeNull()
@@ -116,5 +124,30 @@ describe("the search server setting", () => {
         "Enter the server’s address, starting with https:// or http://."
       )
     ).toBeNull()
+  })
+
+  it("offers WebRouter, off until the user turns it on", async () => {
+    const sent = serving()
+    const user = userEvent.setup()
+    render(<SearchServerSetting />)
+
+    const toggle = await screen.findByRole("switch", {
+      name: "Search through WebRouter",
+    })
+    expect(toggle.getAttribute("aria-checked")).toBe("false")
+
+    await user.click(toggle)
+
+    await waitFor(() => expect(sent).toEqual([{ on: true }]))
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("switch", { name: "Search through WebRouter" })
+          .getAttribute("aria-checked")
+      ).toBe("true")
+    )
+    expect(
+      screen.getByText(/A server you name is always used instead/)
+    ).toBeTruthy()
   })
 })

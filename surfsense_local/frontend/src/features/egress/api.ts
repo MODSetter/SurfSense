@@ -77,6 +77,8 @@ export function describeDestination(
     (host === CLAUDE_SIGN_IN_HOST && purpose !== "web_page")
   )
     return describeClaudePlan([host, ...also])
+  if (purpose === "webrouter_search")
+    return describeWebRouterSearch(host, [host, ...also])
   const one = describeOne(destination, host, purpose)
   const details = []
   if (also.length)
@@ -114,6 +116,26 @@ export function describeDestination(
       )
     )
   return { ...one, details }
+}
+
+// WebRouter's hosts are search services tried in turn; the body names them all.
+function describeWebRouterSearch(host: string, hosts: string[]): DestinationCopy {
+  return {
+    label: host,
+    title: intl.formatMessage({
+      id: "egress_webrouter_search_prompt_title",
+      defaultMessage: "Allow searching through WebRouter?",
+    }),
+    body: intl.formatMessage(
+      {
+        id: "egress_webrouter_search_prompt_body",
+        defaultMessage:
+          "SurfSense sends what you search for to these search services, one at a time until one answers: {hosts}. Each one it reaches gets your search and your IP address. A search the agent writes can carry words from your chats or files, but nothing else from them is sent. You can turn this off in Settings › Network.",
+      },
+      { hosts: intl.formatList(hosts, { type: "conjunction" }) }
+    ),
+    details: [],
+  }
 }
 
 // Each host's own sentence, since one gets chats and the other only a sign-in.

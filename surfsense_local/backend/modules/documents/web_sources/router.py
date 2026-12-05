@@ -60,7 +60,7 @@ async def search_web(
         if search is None:
             return None, None
         # Stamped as called one by one, as the search reaches each.
-        return search, refused_search_hosts(s, search.hosts)
+        return search, refused_search_hosts(s, search.hosts, search.purpose)
 
     # Committed before raising, so a refused host stays listed in Settings > Network.
     search, refusal = await transact(session, allowed_search)

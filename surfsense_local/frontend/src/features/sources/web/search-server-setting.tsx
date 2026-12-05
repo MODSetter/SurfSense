@@ -3,18 +3,21 @@ import { useId, useState, type SubmitEvent } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import { intl } from "@/i18n/intl"
 import { ApiError } from "@/lib/api"
 
 import {
   chooseSearchServer,
+  chooseWebRouter,
   readSearchServer,
   searchServerQueryKey,
 } from "./search-server-api"
 
-/** Settings › Network: the SearXNG server Add from the web searches with. */
+/** Settings › Network: the SearXNG server Add from the web searches with, or WebRouter. */
 export function SearchServerSetting() {
   const headingId = useId()
+  const webRouterId = useId()
   const queryClient = useQueryClient()
   const server = useQuery({
     queryKey: searchServerQueryKey,
@@ -28,6 +31,10 @@ export function SearchServerSetting() {
       queryClient.setQueryData(searchServerQueryKey, chosen)
       setDraft(null)
     },
+  })
+  const switchWebRouter = useMutation({
+    mutationFn: chooseWebRouter,
+    onSuccess: (chosen) => queryClient.setQueryData(searchServerQueryKey, chosen),
   })
   const saved = server.data?.url ?? ""
   const shown = draft ?? saved
@@ -50,7 +57,7 @@ export function SearchServerSetting() {
           {intl.formatMessage({
             id: "sources_search_server_body",
             defaultMessage:
-              "Add from the web and the agent search through a SearXNG server you name, such as your organization’s or your own. Search is off until you add one; links you paste still open.",
+              "Add from the web and the agent search through a SearXNG server you name, such as your organization’s or your own, or through WebRouter. Search is off until you choose one; links you paste still open.",
           })}
         </p>
       </div>
@@ -96,6 +103,38 @@ export function SearchServerSetting() {
                 id: "sources_search_server_save_error",
                 defaultMessage: "Couldn’t save the search server. Try again.",
               })}
+        </p>
+      ) : null}
+      <div className="flex items-start gap-3">
+        <Switch
+          aria-labelledby={webRouterId}
+          className="mt-0.5"
+          checked={server.data?.webrouter ?? false}
+          disabled={!server.data || switchWebRouter.isPending}
+          onCheckedChange={(on) => switchWebRouter.mutate(on)}
+        />
+        <div className="flex flex-col gap-1">
+          <span id={webRouterId} className="text-sm font-medium">
+            {intl.formatMessage({
+              id: "sources_search_webrouter_label",
+              defaultMessage: "Search through WebRouter",
+            })}
+          </span>
+          <p className="text-sm text-pretty text-muted-foreground">
+            {intl.formatMessage({
+              id: "sources_search_webrouter_body",
+              defaultMessage:
+                "With no server named, searches go through WebRouter to free search services, one at a time until one answers. No key, no server to run. You’re asked before the first search. A server you name is always used instead.",
+            })}
+          </p>
+        </div>
+      </div>
+      {switchWebRouter.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {intl.formatMessage({
+            id: "sources_search_webrouter_save_error",
+            defaultMessage: "Couldn’t change WebRouter search. Try again.",
+          })}
         </p>
       ) : null}
       <p className="text-xs text-pretty text-muted-foreground">

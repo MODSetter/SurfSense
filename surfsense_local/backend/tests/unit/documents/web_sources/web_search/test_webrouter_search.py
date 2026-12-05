@@ -17,6 +17,7 @@ from web_router.constants import (
 )
 from web_router.constants_exa import EXA_MCP_BASE_URL
 from web_router.constants_nimble import NIMBLE_SDK_BASE_URL
+from web_router.registry import get_provider_class
 
 from modules.documents.web_sources.web_search import webrouter_search
 from modules.documents.web_sources.web_search.searxng import (
@@ -24,7 +25,11 @@ from modules.documents.web_sources.web_search.searxng import (
     SearchFailedError,
     SearchUnreachableError,
 )
-from modules.documents.web_sources.web_search.webrouter_search import webrouter_page
+from modules.documents.web_sources.web_search.webrouter_search import (
+    KEYLESS_CHAIN,
+    search_arguments,
+    webrouter_page,
+)
 from modules.egress.service import EgressDeniedError
 
 pytestmark = pytest.mark.unit
@@ -195,7 +200,7 @@ async def test_every_host_turned_off_asks_again_and_sends_nothing(
         await webrouter_page("tides", 0, Reached(*webrouter_search.WEBROUTER_HOSTS))
 
     assert refusal.value.hosts == list(webrouter_search.WEBROUTER_HOSTS)
-    assert refusal.value.purpose == "web_search"
+    assert refusal.value.purpose == "webrouter_search"
     assert router.searched == []
 
 
@@ -262,3 +267,14 @@ async def test_a_vendor_that_answered_with_no_search_is_a_failed_search(
 
     with pytest.raises(SearchFailedError):
         await webrouter_page("tides", 0, Reached())
+
+
+@pytest.mark.parametrize("name", [name for name, _, _ in KEYLESS_CHAIN])
+def test_each_vendor_is_sent_only_what_it_maps(name: str) -> None:
+    """WebRouter refuses an unmapped option before sending anything, so that vendor would never answer."""
+    vendor = get_provider_class(name)
+    arguments = search_arguments(name)
+
+    assert set(arguments) <= vendor.supported_parameters
+    if "search_depth" in arguments:
+        assert arguments["search_depth"] in vendor.depth_levels

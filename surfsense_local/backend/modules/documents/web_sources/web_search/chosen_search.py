@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
+from modules.documents.web_sources.link_consent import WEB_SEARCH, WEBROUTER_SEARCH
 from modules.documents.web_sources.web_search.host_reach import Reach
 from modules.documents.web_sources.web_search.search_server import (
     search_server,
@@ -33,6 +34,8 @@ class ChosenSearch:
     # Every host one search may reach, asked about in one question (ADR 0060).
     hosts: list[str]
     pages: int
+    # The consent question its hosts are asked with.
+    purpose: str
     # Takes the query, the page from 0, and the check each host passes just before it is sent anything.
     page: Callable[[str, int, Reach], Awaitable[list[Found]]]
 
@@ -41,10 +44,19 @@ def chosen_search(session: Session) -> ChosenSearch | None:
     """None while search is off: nothing is sent anywhere."""
     if (server := search_server(session)) is not None:
         host = urlsplit(server).hostname or server
-        return ChosenSearch(host, [host], MAX_PAGES, partial(_searxng, server, host))
+        return ChosenSearch(
+            host, [host], MAX_PAGES, WEB_SEARCH, partial(_searxng, server, host)
+        )
     if webrouter_on(session):
-        return ChosenSearch(WEBROUTER, list(WEBROUTER_HOSTS), 1, webrouter_page)
+        return ChosenSearch(
+            WEBROUTER, list(WEBROUTER_HOSTS), 1, WEBROUTER_SEARCH, webrouter_page
+        )
     return None
+
+
+def search_purpose(hosts: list[str]) -> str:
+    """The question for a search's refused hosts, when only the hosts are known."""
+    return WEBROUTER_SEARCH if set(hosts) <= set(WEBROUTER_HOSTS) else WEB_SEARCH
 
 
 async def _searxng(

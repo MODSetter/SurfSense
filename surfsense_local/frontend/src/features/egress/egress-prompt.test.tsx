@@ -549,6 +549,45 @@ describe("egress prompt", () => {
     expect(dialog.textContent).not.toContain("SurfSense runs this server.")
   })
 
+  it("says a search through WebRouter goes to its search services, not a SearXNG server", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          {
+            detail: {
+              code: "egress_disabled",
+              message: "off",
+              destination: "host:sdk.nimbleway.com",
+              host: "sdk.nimbleway.com",
+              hosts: ["sdk.nimbleway.com", "api.tavily.com", "mcp.exa.ai"],
+              purpose: "webrouter_search",
+            },
+          },
+          { status: 403 }
+        )
+      )
+    )
+    render(<EgressPrompt />)
+
+    void requestVoid("/workspaces/1/documents/web/search", {
+      method: "POST",
+    }).catch(() => {})
+
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Allow searching through WebRouter?",
+    })
+    expect(dialog.textContent).toContain(
+      "sdk.nimbleway.com, api.tavily.com, and mcp.exa.ai"
+    )
+    expect(dialog.textContent).toContain(
+      "A search the agent writes can carry words from your chats or files, but nothing else from them is sent."
+    )
+    expect(dialog.textContent).not.toContain("SearXNG")
+    // The body names every host already.
+    expect(dialog.textContent).not.toContain("Allowing also lets SurfSense reach")
+  })
+
   it("never mentions a license key to a third-party plugin's host", async () => {
     vi.stubGlobal(
       "fetch",

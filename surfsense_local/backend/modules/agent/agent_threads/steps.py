@@ -14,6 +14,7 @@ from modules.agent.tool_endpoint.run_job import TOOL_NAME as RUN_JOB_TOOL
 from modules.agent.tool_endpoint.save_page import TOOL_NAME as SAVE_PAGE_TOOL
 from modules.agent.tool_endpoint.search_web import TOOL_NAME as SEARCH_WEB_TOOL
 from modules.agent.tool_endpoint.web_reach import refused_hosts_in
+from modules.documents.web_sources.web_search.chosen_search import search_purpose
 
 # A shell command or a read can return a whole file; the step keeps the start.
 MAX_OUTPUT_CHARS = 4000
@@ -90,7 +91,10 @@ def step_of(item: dict[str, Any]) -> dict[str, Any]:
         # A refusal is an MCP error result, which an engine may keep as either.
         refused = refused_hosts_in(step.get("error") or step.get("output") or "")
         if refused:
-            step["refused"] = {"hosts": refused, "purpose": WEB_STEPS[step["tool"]]}
+            purpose = WEB_STEPS[step["tool"]]
+            if purpose == "web_search":
+                purpose = search_purpose(refused)
+            step["refused"] = {"hosts": refused, "purpose": purpose}
     return step
 
 

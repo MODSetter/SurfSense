@@ -13,7 +13,7 @@ from web_router import (
     WebRouterError,
 )
 
-from modules.documents.web_sources.link_consent import WEB_SEARCH
+from modules.documents.web_sources.link_consent import WEBROUTER_SEARCH
 from modules.documents.web_sources.web_search.host_reach import Reach
 from modules.documents.web_sources.web_search.searxng import (
     Found,
@@ -39,6 +39,15 @@ RESULTS = 10
 # For the whole search, as long as a SearXNG server is given; one tier answered in 2 to 9 s.
 TIMEOUT_S = 30.0
 _NOT_REACHED = frozenset({"unreachable", "network_blocked", "timeout"})
+# Parallel's MCP maps only a result count; WebRouter refuses it a depth before sending anything.
+_NO_DEPTH = frozenset({"parallel-mcp"})
+
+
+def search_arguments(name: str) -> dict:
+    """What a vendor is asked for: ten results, the fastest depth where it has one."""
+    if name in _NO_DEPTH:
+        return {"max_results": RESULTS}
+    return {"max_results": RESULTS, "search_depth": "lite"}
 
 
 def router_options() -> dict:
@@ -72,10 +81,9 @@ async def webrouter_page(query: str, page: int, reach: Reach) -> list[Found]:
                 response = await router.search(
                     query,
                     provider=name,
-                    max_results=RESULTS,
-                    search_depth="lite",
                     timeout=left,
                     data_apis=False,
+                    **search_arguments(name),
                 )
             except WebRouterError as error:
                 failures.append(error)
@@ -89,7 +97,7 @@ async def webrouter_page(query: str, page: int, reach: Reach) -> list[Found]:
         raise _failed(failures)
     # Every host was turned off after the search was allowed: ask again, as before a search.
     raise EgressDeniedError(
-        f"{HOST_PREFIX}{refused[0]}", hosts=refused, purpose=WEB_SEARCH
+        f"{HOST_PREFIX}{refused[0]}", hosts=refused, purpose=WEBROUTER_SEARCH
     )
 
 
