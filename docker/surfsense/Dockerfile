@@ -2,7 +2,7 @@
 # The desktop app's stack without Electron (docs/architecture/docker.md).
 # Build from the repository root: docker build -f docker/surfsense/Dockerfile .
 
-ARG NODE_IMAGE=node:24.21.0-bookworm-slim
+ARG NODE_IMAGE=node:24.22.3-bookworm-slim
 ARG UBUNTU_IMAGE=ubuntu:24.04
 ARG CADDY_IMAGE=caddy:2.11.7
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.12.23
