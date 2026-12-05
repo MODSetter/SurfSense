@@ -3,7 +3,11 @@ import { Streamdown } from "streamdown"
 import { intl } from "@/i18n/intl"
 
 import type { ArtifactDetail } from "../api"
-import { STREAMDOWN_LINK_SAFETY, streamdownPlugins } from "./streamdown-config"
+import {
+  STREAMDOWN_LINK_SAFETY,
+  streamdownPlugins,
+  UNTRUSTED_REHYPE_PLUGINS,
+} from "./streamdown-config"
 import { VIEWER_PADDING } from "./viewer-layout"
 
 export function SummaryViewer({ artifact }: { artifact: ArtifactDetail }) {
@@ -17,6 +21,8 @@ export function SummaryViewer({ artifact }: { artifact: ArtifactDetail }) {
       <Streamdown
         mode="static"
         plugins={streamdownPlugins}
+        // The agent writes this text and reads untrusted pages: no image loads.
+        rehypePlugins={UNTRUSTED_REHYPE_PLUGINS}
         linkSafety={STREAMDOWN_LINK_SAFETY}
       >
         {artifact.content ||

