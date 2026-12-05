@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { render } from "@/test-utils"
@@ -10,7 +10,7 @@ import {
   revokeArtifactShare,
   type ArtifactShare,
 } from "./api"
-import { ShareButton } from "./share-dialog"
+import { ShareButton, ShareDialog } from "./share-dialog"
 
 vi.mock("./api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./api")>()
@@ -46,8 +46,17 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.clearAllMocks()
 })
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
 
 async function openShare() {
   const user = userEvent.setup()
@@ -70,17 +79,13 @@ describe("the share dialog", () => {
     expect((field as HTMLInputElement).value).toBe(
       "http://localhost:3000/notebook/unguessable-token"
     )
-    expect(
-      screen.getByText(/points to this computer/)
-    ).toBeTruthy()
+    expect(screen.getByText(/points to this computer/)).toBeTruthy()
 
     await user.click(screen.getByRole("button", { name: "Copy link" }))
     expect(writeText).toHaveBeenCalledWith(
       "http://localhost:3000/notebook/unguessable-token"
     )
-    expect(
-      await screen.findByRole("button", { name: "Copied" })
-    ).toBeTruthy()
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy()
 
     await user.click(screen.getByRole("button", { name: "Stop sharing" }))
 
@@ -97,15 +102,11 @@ describe("the share dialog", () => {
     expect(
       await screen.findByRole("textbox", { name: "Public link" })
     ).toBeTruthy()
-    expect(
-      screen.queryByRole("button", { name: "Create link" })
-    ).toBeNull()
+    expect(screen.queryByRole("button", { name: "Create link" })).toBeNull()
 
     await user.click(screen.getByRole("button", { name: "Replace link" }))
 
-    await waitFor(() =>
-      expect(createArtifactShare).toHaveBeenCalledWith(12)
-    )
+    await waitFor(() => expect(createArtifactShare).toHaveBeenCalledWith(12))
   })
 
   it("says why a link could not be created", async () => {
@@ -119,5 +120,76 @@ describe("the share dialog", () => {
     expect(
       await screen.findByText("this artifact is not ready yet")
     ).toBeTruthy()
+  })
+
+  it("offers Retry, not Create link, when the share read fails", async () => {
+    vi.mocked(readArtifactShare).mockRejectedValueOnce(new Error("offline"))
+    const user = await openShare()
+
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Create link" })).toBeNull()
+
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+
+    expect(
+      await screen.findByRole("button", { name: "Create link" })
+    ).toBeTruthy()
+  })
+
+  it("says a link could not be copied and keeps it selectable", async () => {
+    vi.mocked(readArtifactShare).mockResolvedValue(SHARED)
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
+      new Error("denied")
+    )
+    const user = await openShare()
+
+    await user.click(await screen.findByRole("button", { name: "Copy link" }))
+
+    expect(await screen.findByText(/Could not copy the link/)).toBeTruthy()
+    expect(screen.getByRole("textbox", { name: "Public link" })).toBeTruthy()
+  })
+
+  it("drops the copied acknowledgement when the link is replaced", async () => {
+    vi.mocked(readArtifactShare).mockResolvedValue(SHARED)
+    vi.mocked(createArtifactShare).mockResolvedValue({
+      ...SHARED,
+      token: "second-token",
+      path: "/notebook/second-token",
+    })
+    vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
+    const user = await openShare()
+
+    await user.click(await screen.findByRole("button", { name: "Copy link" }))
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy()
+
+    await user.click(screen.getByRole("button", { name: "Replace link" }))
+
+    expect(
+      await screen.findByRole("button", { name: "Copy link" })
+    ).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Copied" })).toBeNull()
+  })
+
+  it("writes a pending link to the artifact it was started for", async () => {
+    const pending = deferred<ArtifactShare>()
+    vi.mocked(createArtifactShare).mockReturnValue(pending.promise)
+    const user = userEvent.setup()
+    const view = render(
+      <ShareDialog artifactId={12} open onOpenChange={() => {}} />
+    )
+
+    await user.click(await screen.findByRole("button", { name: "Create link" }))
+    view.rerender(<ShareDialog artifactId={13} open onOpenChange={() => {}} />)
+    expect(
+      await screen.findByRole("button", { name: /Create link/ })
+    ).toBeTruthy()
+
+    await act(async () => {
+      pending.resolve(SHARED)
+      await pending.promise
+    })
+
+    expect(screen.getByRole("button", { name: /Create link/ })).toBeTruthy()
+    expect(screen.queryByRole("textbox", { name: "Public link" })).toBeNull()
   })
 })

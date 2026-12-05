@@ -48,11 +48,7 @@ export function ShareButton({ artifactId }: { artifactId: number }) {
       >
         <ShareIcon />
       </Button>
-      <ShareDialog
-        artifactId={artifactId}
-        open={open}
-        onOpenChange={setOpen}
-      />
+      <ShareDialog artifactId={artifactId} open={open} onOpenChange={setOpen} />
     </>
   )
 }
@@ -67,25 +63,31 @@ export function ShareDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const queryClient = useQueryClient()
+  const [copyFailedFor, setCopyFailedFor] = useState<string | null>(null)
   const key = studioKeys.share(artifactId)
   const shareQuery = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => readArtifactShare(artifactId, signal),
     enabled: open,
   })
+  // The id travels as a variable: a request that outlives a switch of artifact
+  // must still write the cache entry it was started for.
   const rotate = useMutation({
-    mutationFn: () => createArtifactShare(artifactId),
-    onSuccess: (share) => queryClient.setQueryData(key, share),
+    mutationFn: (id: number) => createArtifactShare(id),
+    onSuccess: (share, id) =>
+      queryClient.setQueryData(studioKeys.share(id), share),
   })
   const stop = useMutation({
-    mutationFn: () => revokeArtifactShare(artifactId),
-    onSuccess: () => queryClient.setQueryData(key, NOT_SHARED),
+    mutationFn: (id: number) => revokeArtifactShare(id),
+    onSuccess: (_, id) =>
+      queryClient.setQueryData(studioKeys.share(id), NOT_SHARED),
   })
   // A refusal from an earlier opening should not greet the next one.
   const handleOpenChange = (next: boolean) => {
     if (!next) {
       rotate.reset()
       stop.reset()
+      setCopyFailedFor(null)
     }
     onOpenChange(next)
   }
@@ -93,7 +95,16 @@ export function ShareDialog({
   const share = shareQuery.data ?? NOT_SHARED
   const link = share.shared && share.path ? artifactShareUrl(share.path) : null
   const { copied, copy } = useCopyToClipboard(link ?? "")
-  const error = rotate.error ?? stop.error ?? shareQuery.error
+  const copyFailed = link !== null && copyFailedFor === link
+  const handleCopy = async () => {
+    setCopyFailedFor(null)
+    try {
+      await copy()
+    } catch {
+      setCopyFailedFor(link)
+    }
+  }
+  const error = rotate.error ?? stop.error
   const busy = rotate.isPending || stop.isPending
   const localOnly = link !== null && isLoopback(link)
 
@@ -142,7 +153,7 @@ export function ShareDialog({
                 />
                 <Button
                   variant="secondary"
-                  onClick={() => void copy()}
+                  onClick={() => void handleCopy()}
                   disabled={busy}
                 >
                   {copied ? (
@@ -161,6 +172,15 @@ export function ShareDialog({
                       })}
                 </Button>
               </div>
+              {copyFailed ? (
+                <p className="text-xs text-destructive">
+                  {intl.formatMessage({
+                    id: "studio_share_copy_error",
+                    defaultMessage:
+                      "Could not copy the link. Select it and copy it yourself.",
+                  })}
+                </p>
+              ) : null}
             </div>
             {localOnly ? (
               <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
@@ -174,7 +194,7 @@ export function ShareDialog({
             <div className="flex flex-wrap justify-between gap-2">
               <Button
                 variant="outline"
-                onClick={() => rotate.mutate()}
+                onClick={() => rotate.mutate(artifactId)}
                 disabled={busy}
               >
                 {rotate.isPending ? <Spinner /> : null}
@@ -185,7 +205,7 @@ export function ShareDialog({
               </Button>
               <Button
                 variant="destructive"
-                onClick={() => stop.mutate()}
+                onClick={() => stop.mutate(artifactId)}
                 disabled={busy}
               >
                 {stop.isPending ? <Spinner /> : null}
@@ -196,13 +216,38 @@ export function ShareDialog({
               </Button>
             </div>
           </div>
+        ) : shareQuery.isError ? (
+          <div className="space-y-3">
+            <p className="text-xs text-destructive">
+              {intl.formatMessage({
+                id: "studio_share_read_error",
+                defaultMessage:
+                  "Could not read the link. Retry so you don’t replace a link that may already exist.",
+              })}
+            </p>
+            <Button
+              variant="secondary"
+              onClick={() => void shareQuery.refetch()}
+              disabled={shareQuery.isFetching}
+            >
+              {shareQuery.isFetching ? <Spinner /> : null}
+              {intl.formatMessage({
+                id: "studio_share_retry_button",
+                defaultMessage: "Retry",
+              })}
+            </Button>
+          </div>
         ) : (
           <Button
             className="w-full"
-            onClick={() => rotate.mutate()}
+            onClick={() => rotate.mutate(artifactId)}
             disabled={busy}
           >
-            {rotate.isPending ? <Spinner /> : <ShareIcon data-icon="inline-start" />}
+            {rotate.isPending ? (
+              <Spinner />
+            ) : (
+              <ShareIcon data-icon="inline-start" />
+            )}
             {intl.formatMessage({
               id: "studio_share_create_button",
               defaultMessage: "Create link",

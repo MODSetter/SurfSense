@@ -284,7 +284,7 @@ Every pipeline returns a `Built`: a `title`, the `markdown` that is always the i
 | `PUT` | `/artifacts/{artifact_id}/quiz-state/{answer\|skip\|retake}` | quiz progress |
 | `PUT` | `/artifacts/{artifact_id}/flashcard-state/{mark\|reset\|order}` | flashcard progress |
 | `GET` | `/artifacts/{artifact_id}/share` | the artifact's public link, or `shared: false` |
-| `POST` | `/artifacts/{artifact_id}/share` | `{expires_in_days?}`; create the link, or rotate it, `409` `artifact_not_ready` or `comic_page_not_shareable` ([public links](#public-links)) |
+| `POST` | `/artifacts/{artifact_id}/share` | `{expires_in_days?}`; create the link, or rotate it. Omitting `expires_in_days` makes a link that does not expire, on creation and on rotation alike; `409` `artifact_not_ready` or `comic_page_not_shareable` ([public links](#public-links)) |
 | `DELETE` | `/artifacts/{artifact_id}/share` | stop the link; `204`, also when it was never shared |
 | `GET` | `/notebook/{token}` | the public page: server-rendered, no script ([public links](#public-links)) |
 | `GET` | `/public/notebooks/{token}` | the same copy as JSON, for a viewer that is not this page |
