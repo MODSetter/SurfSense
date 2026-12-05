@@ -4,6 +4,7 @@ import httpx
 
 from modules.egress.service import EgressDeniedError
 from modules.llm.connections.console_refusals import PROVIDER_REFUSED, refusal_words
+from modules.llm.providers.anthropic_messages import RefusalError, StreamedApiError
 from modules.llm.providers.openai_compatible.chat import StreamedError
 from modules.llm.providers.openai_responses import PlanLimitError, SignInRequiredError
 from modules.llm.subscriptions.claude.errors import (
@@ -117,6 +118,14 @@ _CACHE_FULL = (
 )
 
 
+# An API error event's type, as the status it stands for would be sorted.
+_STREAMED_KINDS = {
+    "overloaded_error": ChatErrorKind.PROVIDER_UNAVAILABLE,
+    "api_error": ChatErrorKind.PROVIDER_UNAVAILABLE,
+    "rate_limit_error": ChatErrorKind.PROVIDER_RATE_LIMITED,
+}
+
+
 def classify_chat_error(exc: Exception, provider: str) -> tuple[ChatErrorKind, str]:
     """Sort a generation failure into a kind, with the plain-language text to show.
 
@@ -146,6 +155,9 @@ def classify_chat_error(exc: Exception, provider: str) -> tuple[ChatErrorKind, s
     if isinstance(exc, PlanLimitError):
         kind = ChatErrorKind.SUBSCRIPTION_LIMIT
         return kind, _MESSAGES[kind]
+    if isinstance(exc, RefusalError):
+        # Sent again it is declined again, so not `unknown`, which invites a retry.
+        return ChatErrorKind.PROVIDER_REFUSED, _declined(exc)
     if isinstance(exc, httpx.HTTPStatusError):
         status_code = exc.response.status_code
         words = refusal_words(exc)
@@ -169,6 +181,10 @@ def classify_chat_error(exc: Exception, provider: str) -> tuple[ChatErrorKind, s
         else:
             kind = ChatErrorKind.PROVIDER_UNAVAILABLE
         return kind, _MESSAGES[kind]
+    # Anthropic's busy and rate-limited replies, sent as an event after a 200.
+    if isinstance(exc, StreamedApiError) and exc.kind in _STREAMED_KINDS:
+        kind = _STREAMED_KINDS[exc.kind]
+        return kind, _MESSAGES[kind]
     # The same overflow reaches a reply already streaming as an error chunk.
     if (
         isinstance(exc, StreamedError)
@@ -182,6 +198,16 @@ def classify_chat_error(exc: Exception, provider: str) -> tuple[ChatErrorKind, s
         message = _NETWORK_MESSAGES.get(provider, _DEFAULT_NETWORK_MESSAGE)
         return ChatErrorKind.NETWORK, message
     return ChatErrorKind.UNKNOWN, _MESSAGES[ChatErrorKind.UNKNOWN]
+
+
+def _declined(refusal: RefusalError) -> str:
+    """The reason shown after "The model provider refused this request:".
+
+    The API names a category, not a sentence, and the category is its own
+    open vocabulary, so it is shown as given.
+    """
+    words = "the model declined to answer"
+    return f"{words} (category: {refusal.category})" if refusal.category else words
 
 
 def _is_context_too_long(response: httpx.Response) -> bool:
