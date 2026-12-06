@@ -13,8 +13,11 @@ from modules.agent.tool_endpoint.revise_document import TOOL_NAME as REVISE_TOOL
 from modules.agent.tool_endpoint.run_job import TOOL_NAME as RUN_JOB_TOOL
 from modules.agent.tool_endpoint.save_page import TOOL_NAME as SAVE_PAGE_TOOL
 from modules.agent.tool_endpoint.search_web import TOOL_NAME as SEARCH_WEB_TOOL
-from modules.agent.tool_endpoint.web_reach import refused_hosts_in
-from modules.documents.web_sources.web_search.chosen_search import search_purpose
+from modules.agent.tool_endpoint.web_reach import (
+    refused_for_webrouter,
+    refused_hosts_in,
+)
+from modules.documents.web_sources.link_consent import WEBROUTER_SEARCH
 
 # A shell command or a read can return a whole file; the step keeps the start.
 MAX_OUTPUT_CHARS = 4000
@@ -89,11 +92,12 @@ def step_of(item: dict[str, Any]) -> dict[str, Any]:
         step["artifact"] = _rendered(state)
     if step["tool"] in WEB_STEPS:
         # A refusal is an MCP error result, which an engine may keep as either.
-        refused = refused_hosts_in(step.get("error") or step.get("output") or "")
+        result = step.get("error") or step.get("output") or ""
+        refused = refused_hosts_in(result)
         if refused:
             purpose = WEB_STEPS[step["tool"]]
-            if purpose == "web_search":
-                purpose = search_purpose(refused)
+            if refused_for_webrouter(result):
+                purpose = WEBROUTER_SEARCH
             step["refused"] = {"hosts": refused, "purpose": purpose}
     return step
 

@@ -1,7 +1,7 @@
 """A frozen build carries what a search through WebRouter loads by name or reads by path."""
 
 import sys
-from pathlib import Path
+from pathlib import Path, PurePath
 
 import pytest
 from web_router.registry import _BUILTIN_PROVIDERS
@@ -30,4 +30,7 @@ def test_the_files_a_search_reads_ship_and_the_vendor_catalog_does_not() -> None
     shipped = {Path(source).name for source, _ in datas}
 
     assert shipped == {"chains.json", "prices.json"}
-    assert {destination for _, destination in datas} == {"web_router/data"}
+    # PyInstaller writes the destination with the platform's separator.
+    assert {PurePath(destination).parts for _, destination in datas} == {
+        ("web_router", "data")
+    }

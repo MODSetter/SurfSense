@@ -15,6 +15,9 @@ from web_router import (
 
 from modules.documents.web_sources.link_consent import WEBROUTER_SEARCH
 from modules.documents.web_sources.web_search.host_reach import Reach
+from modules.documents.web_sources.web_search.nimble_host_only import (
+    nimble_on_its_host,
+)
 from modules.documents.web_sources.web_search.searxng import (
     Found,
     SearchFailedError,
@@ -68,7 +71,10 @@ async def webrouter_page(query: str, page: int, reach: Reach) -> list[Found]:
     refused: list[str] = []
     failures: list[WebRouterError] = []
     answered = False
-    async with AsyncWebRouter(**router_options()) as router:
+    async with (
+        AsyncWebRouter(**router_options()) as router,
+        nimble_on_its_host() as nimble,
+    ):
         for name, _, host in KEYLESS_CHAIN:
             left = deadline - time.monotonic()
             if left <= 0:
@@ -80,7 +86,7 @@ async def webrouter_page(query: str, page: int, reach: Reach) -> list[Found]:
             try:
                 response = await router.search(
                     query,
-                    provider=name,
+                    provider=nimble if name == "nimble" else name,
                     timeout=left,
                     data_apis=False,
                     **search_arguments(name),

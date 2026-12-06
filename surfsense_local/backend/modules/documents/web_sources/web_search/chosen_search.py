@@ -54,11 +54,6 @@ def chosen_search(session: Session) -> ChosenSearch | None:
     return None
 
 
-def search_purpose(hosts: list[str]) -> str:
-    """The question for a search's refused hosts, when only the hosts are known."""
-    return WEBROUTER_SEARCH if set(hosts) <= set(WEBROUTER_HOSTS) else WEB_SEARCH
-
-
 async def _searxng(
     server: str, host: str, query: str, page: int, reach: Reach
 ) -> list[Found]:

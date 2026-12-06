@@ -68,9 +68,10 @@ def _search(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> st
             "on WebRouter in Settings > Network. Answer without searching, or read a "
             "link the user gives with surfsense_read_web_page."
         )
-    require_hosts(session, search.hosts, search.purpose, calling=False)
+    # A page past the last contacts no one, so it asks nothing.
     if page > search.pages:
         return f"No more results for {query!r}."
+    require_hosts(session, search.hosts, search.purpose, calling=False)
 
     def reach_now(host: str) -> EgressDeniedError | None:
         refusal = reach_host(session, host)
@@ -84,7 +85,7 @@ def _search(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> st
     try:
         found = asyncio.run(search.page(query, page - 1, reach))
     except EgressDeniedError as error:
-        raise ToolCallError(refused_text(error.hosts)) from error
+        raise ToolCallError(refused_text(error.hosts, search.purpose)) from error
     except SearchUnreachableError as error:
         raise ToolCallError(
             f"The search at {search.name} could not be reached. Answer without the "

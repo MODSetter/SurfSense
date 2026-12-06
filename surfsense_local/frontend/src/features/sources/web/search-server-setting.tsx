@@ -15,6 +15,10 @@ import {
   turnSearchOff,
 } from "./search-server-api"
 
+// One write at a time: each answers with the whole setting, so a slower earlier one
+// would otherwise show what a later one, such as Turn search off, replaced.
+const settingsWrites = { id: "web-search-settings" }
+
 /** Settings › Network: the SearXNG server Add from the web searches with, or WebRouter. */
 export function SearchServerSetting() {
   const headingId = useId()
@@ -27,6 +31,7 @@ export function SearchServerSetting() {
   // Null until the user types; then the field shows what they typed.
   const [draft, setDraft] = useState<string | null>(null)
   const choose = useMutation({
+    scope: settingsWrites,
     mutationFn: chooseSearchServer,
     onSuccess: (chosen) => {
       queryClient.setQueryData(searchServerQueryKey, chosen)
@@ -34,12 +39,14 @@ export function SearchServerSetting() {
     },
   })
   const switchWebRouter = useMutation({
+    scope: settingsWrites,
     mutationFn: chooseWebRouter,
     onSuccess: (chosen) =>
       queryClient.setQueryData(searchServerQueryKey, chosen),
   })
   // Clearing only the server would leave WebRouter answering in its place.
   const stop = useMutation({
+    scope: settingsWrites,
     mutationFn: turnSearchOff,
     onSuccess: (chosen) => {
       queryClient.setQueryData(searchServerQueryKey, chosen)
@@ -143,7 +150,7 @@ export function SearchServerSetting() {
             {intl.formatMessage({
               id: "sources_search_webrouter_body",
               defaultMessage:
-                "With no server named, searches go through WebRouter to free search services, one at a time until one answers. No key, no server to run. You’re asked before the first search. A server you name is always used instead.",
+                "With no server named, searches go through WebRouter to free search services, one at a time until one returns results. No key, no server to run. You’re asked before searches go to a service you haven’t allowed yet. A server you name is always used instead.",
             })}
           </p>
         </div>

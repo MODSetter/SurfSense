@@ -119,7 +119,10 @@ export function describeDestination(
 }
 
 // WebRouter's hosts are search services tried in turn; the body names them all.
-function describeWebRouterSearch(host: string, hosts: string[]): DestinationCopy {
+function describeWebRouterSearch(
+  host: string,
+  hosts: string[]
+): DestinationCopy {
   return {
     label: host,
     title: intl.formatMessage({
@@ -130,7 +133,7 @@ function describeWebRouterSearch(host: string, hosts: string[]): DestinationCopy
       {
         id: "egress_webrouter_search_prompt_body",
         defaultMessage:
-          "SurfSense sends what you search for to these search services, one at a time until one answers: {hosts}. Each one it reaches gets your search and your IP address. A search the agent writes can carry words from your chats or files, but nothing else from them is sent. You can turn this off in Settings › Network.",
+          "SurfSense sends what you search for to these search services, one at a time until one returns results: {hosts}. Each one it reaches gets your search and your IP address. A search the agent writes can carry words from your chats or files, but nothing else from them is sent. You can turn this off in Settings › Network.",
       },
       { hosts: intl.formatList(hosts, { type: "conjunction" }) }
     ),

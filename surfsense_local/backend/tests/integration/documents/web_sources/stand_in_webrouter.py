@@ -41,8 +41,8 @@ class Vendors:
         return None
 
     async def search(self, query: str, **options: Any) -> Response:
-        self.asked.append(options["provider"])
-        answer = self.answers.get(options["provider"], Response([]))
+        self.asked.append(vendor(options["provider"]))
+        answer = self.answers.get(vendor(options["provider"]), Response([]))
         if callable(answer):
             answer = await answer()
         if isinstance(answer, Exception):
@@ -69,3 +69,8 @@ async def last_calls(client: AsyncClient) -> dict[str, Any]:
     """Each host's last call, as Settings > Network lists it."""
     rows = (await client.get("/egress")).json()
     return {r["destination"].removeprefix("host:"): r["last_call_at"] for r in rows}
+
+
+def vendor(provider: Any) -> str:
+    """A vendor's name, whether it is asked by name or as WebRouter's provider object."""
+    return getattr(provider, "name", provider)

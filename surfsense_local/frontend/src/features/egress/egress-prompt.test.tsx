@@ -585,7 +585,9 @@ describe("egress prompt", () => {
     )
     expect(dialog.textContent).not.toContain("SearXNG")
     // The body names every host already.
-    expect(dialog.textContent).not.toContain("Allowing also lets SurfSense reach")
+    expect(dialog.textContent).not.toContain(
+      "Allowing also lets SurfSense reach"
+    )
   })
 
   it("never mentions a license key to a third-party plugin's host", async () => {

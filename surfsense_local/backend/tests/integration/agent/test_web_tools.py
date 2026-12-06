@@ -315,6 +315,21 @@ async def test_with_webrouter_on_a_search_has_one_page(
     assert later == "No more results for 'tides'."
 
 
+async def test_with_webrouter_on_page_two_asks_nothing_since_it_contacts_nothing(
+    tools: ToolEndpoint,
+) -> None:
+    """No host is allowed yet; a page past the one WebRouter gives reaches no vendor."""
+    workspace_id = await tools.workspace()
+    await tools.client.put("/web-search/webrouter", json={"on": True})
+
+    text, is_error = await tools.call(
+        workspace_id, "search_web", {"query": "tides", "page": 2}
+    )
+
+    assert not is_error, text
+    assert text == "No more results for 'tides'."
+
+
 async def test_with_webrouter_on_a_vendor_turned_off_during_the_search_receives_no_query(
     tools: ToolEndpoint, monkeypatch: pytest.MonkeyPatch
 ) -> None:

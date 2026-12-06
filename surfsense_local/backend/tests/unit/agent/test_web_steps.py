@@ -49,7 +49,7 @@ def test_a_search_refused_webrouters_hosts_asks_webrouters_question() -> None:
     step = step_of(
         tool_item(
             "surfsense_search_web",
-            error=refused_text(["api.tavily.com", "mcp.exa.ai"]),
+            error=refused_text(["api.tavily.com", "mcp.exa.ai"], "webrouter_search"),
         )
     )
 
@@ -57,6 +57,15 @@ def test_a_search_refused_webrouters_hosts_asks_webrouters_question() -> None:
         "hosts": ["api.tavily.com", "mcp.exa.ai"],
         "purpose": "webrouter_search",
     }
+
+
+def test_a_named_server_refused_asks_the_servers_question_whatever_its_host() -> None:
+    """A server the user named at a vendor's host is still their server, not WebRouter."""
+    step = step_of(
+        tool_item("surfsense_search_web", error=refused_text(["api.tavily.com"]))
+    )
+
+    assert step["refused"] == {"hosts": ["api.tavily.com"], "purpose": "web_search"}
 
 
 def test_a_refusal_kept_as_the_results_text_is_read_too() -> None:

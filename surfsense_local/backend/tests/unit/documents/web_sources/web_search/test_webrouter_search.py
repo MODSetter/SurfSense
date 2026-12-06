@@ -17,6 +17,7 @@ from web_router.constants import (
 )
 from web_router.constants_exa import EXA_MCP_BASE_URL
 from web_router.constants_nimble import NIMBLE_SDK_BASE_URL
+from web_router.providers.nimble import NimbleProvider
 from web_router.registry import get_provider_class
 
 from modules.documents.web_sources.web_search import webrouter_search
@@ -67,14 +68,14 @@ class StandInRouter:
 
     async def search(self, query: str, **options: Any) -> Response:
         self.searched.append((query, options))
-        answer = self.answers.get(options["provider"], Response([]))
+        answer = self.answers.get(vendor(options["provider"]), Response([]))
         if isinstance(answer, Exception):
             raise answer
         return answer
 
     @property
     def vendors(self) -> list[str]:
-        return [options["provider"] for _, options in self.searched]
+        return [vendor(options["provider"]) for _, options in self.searched]
 
 
 def routed(
@@ -278,3 +279,20 @@ def test_each_vendor_is_sent_only_what_it_maps(name: str) -> None:
     assert set(arguments) <= vendor.supported_parameters
     if "search_depth" in arguments:
         assert arguments["search_depth"] in vendor.depth_levels
+
+
+async def test_nimble_is_asked_through_the_client_that_follows_no_redirect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """By name, WebRouter would build Nimble's own client, which follows redirects."""
+    router = routed(monkeypatch, {"nimble": TIDES})
+
+    await webrouter_page("tides", 0, Reached())
+
+    ((_, options),) = router.searched
+    assert isinstance(options["provider"], NimbleProvider)
+
+
+def vendor(provider: Any) -> str:
+    """A vendor's name, whether it is asked by name or as WebRouter's provider object."""
+    return getattr(provider, "name", provider)

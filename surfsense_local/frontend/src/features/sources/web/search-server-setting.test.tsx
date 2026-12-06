@@ -179,4 +179,53 @@ describe("the search server setting", () => {
     )
     expect(screen.queryByRole("button", { name: "Turn search off" })).toBeNull()
   })
+
+  it("waits for the WebRouter switch to save before turning search off", async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const sent: unknown[] = []
+    let state = { url: null as string | null, webrouter: false }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input)
+        if (path === "/web-search/webrouter" && init?.method === "PUT") {
+          sent.push("on")
+          await held
+          state = { ...state, webrouter: true }
+        } else if (path === "/web-search/off") {
+          sent.push("off")
+          state = { url: null, webrouter: false }
+        }
+        return Response.json(state)
+      })
+    )
+    const user = userEvent.setup()
+    render(<SearchServerSetting />)
+
+    await user.type(
+      await screen.findByRole("textbox", { name: "Web search" }),
+      "https://search.firm.example"
+    )
+    state = { url: "https://search.firm.example", webrouter: false }
+    await user.click(screen.getByRole("button", { name: "Save" }))
+    await user.click(
+      await screen.findByRole("switch", { name: "Search through WebRouter" })
+    )
+    await user.click(screen.getByRole("button", { name: "Turn search off" }))
+
+    expect(sent).toEqual(["on"])
+    release()
+
+    await waitFor(() => expect(sent).toEqual(["on", "off"]))
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("switch", { name: "Search through WebRouter" })
+          .getAttribute("aria-checked")
+      ).toBe("false")
+    )
+  })
 })

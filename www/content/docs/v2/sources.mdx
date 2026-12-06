@@ -139,7 +139,7 @@ The same ticks apply to chat and Studio. Each message sends the ticks on screen 
 
 - **Search.** Type words to search the web, or choose **YouTube** under the box to find videos.
 - **Paste links.** Paste one or more links, one per line or several on a line.
-- **Add** a result to make it a source, or **Add all**. A link already in Sources says **Already in Sources**. **Show more** loads more results.
+- **Add** a result to make it a source, or **Add all**. A link already in Sources says **Already in Sources**. **Show more** loads more results from a SearXNG server; a search through WebRouter has one page.
 
 What each link becomes:
 
@@ -158,6 +158,6 @@ SurfSense reads each page on your own computer and connection, as your browser w
   site, the source says so, and **Retry** asks to allow that site too.
 </Callout>
 
-Searches go to a SearXNG server you enter under **Web search** in **Settings › Network**, such as your organization's, which asks search engines for you. The server must answer in JSON. Without a server, you can turn on **Search through WebRouter** there instead: searches then go to free search services, one at a time until one answers, with no key and no server to run. The first search asks to allow those services, and a server you enter is always used instead. **Turn search off** stops both: the server and WebRouter.
+Searches go to a SearXNG server you enter under **Web search** in **Settings › Network**, such as your organization's, which asks search engines for you. The server must answer in JSON. Without a server, you can turn on **Search through WebRouter** there instead: searches then go to free search services, one at a time until one returns results, with no key and no server to run. A search asks to allow any of those services you have not allowed yet, and a server you enter is always used instead. **Turn search off** stops both: the server and WebRouter.
 
 Some pages can't be read without a browser, such as pages behind a login or ones that show a check before they load. For those, save the page as a PDF from your browser and add the file. A link to a file, such as a PDF, is added the same way: download it and add the file. A source added from the web is not refreshed from its link later.
