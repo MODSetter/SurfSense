@@ -13,7 +13,7 @@ export function readSearchServer(signal?: AbortSignal): Promise<SearchServer> {
   return requestJson<SearchServer>("/web-search/server", { signal })
 }
 
-/** Null turns search off. Contacts nothing: the next search asks. */
+/** Null removes the server; WebRouter still answers if it is on. Contacts nothing. */
 export function chooseSearchServer(url: string | null): Promise<SearchServer> {
   return requestJson<SearchServer>("/web-search/server", {
     method: "PUT",
@@ -29,4 +29,9 @@ export function chooseWebRouter(on: boolean): Promise<SearchServer> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ on }),
   })
+}
+
+/** No server and no WebRouter: nothing is sent anywhere. */
+export function turnSearchOff(): Promise<SearchServer> {
+  return requestJson<SearchServer>("/web-search/off", { method: "POST" })
 }

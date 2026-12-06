@@ -1782,6 +1782,7 @@
   "sources_row_transcribing_left_status": "Transcribing · {done, number} of {total, number, ::unit/minute} · about {left, number, ::unit/minute} left",
   "sources_row_transcribing_status": "Transcribing · {done, number} of {total, number, ::unit/minute}",
   "sources_row_unlisted_language_body": "{language} (detected) · the transcript may be less accurate",
+  "sources_search_off_error": "Couldn’t turn search off. Try again.",
   "sources_search_server_body": "Add from the web and the agent search through a SearXNG server you name, such as your organization’s or your own, or through WebRouter. Search is off until you choose one; links you paste still open.",
   "sources_search_server_invalid_error": "Enter the server’s address, starting with https:// or http://.",
   "sources_search_server_json_body": "The server must answer in JSON: its settings.yml lists json under search.formats.",

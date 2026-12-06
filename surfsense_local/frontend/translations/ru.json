@@ -1782,6 +1782,7 @@
   "sources_row_transcribing_left_status": "Распознавание · {done, number} из {total, number, ::unit/minute} · осталось около {left, number, ::unit/minute}",
   "sources_row_transcribing_status": "Распознавание · {done, number} из {total, number, ::unit/minute}",
   "sources_row_unlisted_language_body": "Определён язык: {language} · расшифровка может быть менее точной",
+  "sources_search_off_error": "Не удалось выключить поиск. Попробуйте ещё раз.",
   "sources_search_server_body": "«Добавить из интернета» и агент ищут через указанный вами сервер SearXNG, например сервер вашей организации или ваш собственный, или через WebRouter. Пока вы не выберете одно из двух, поиск выключен; вставленные ссылки по-прежнему открываются.",
   "sources_search_server_invalid_error": "Введите адрес сервера, начинающийся с https:// или http://.",
   "sources_search_server_json_body": "Сервер должен отвечать в формате JSON: в его settings.yml в списке search.formats есть json.",

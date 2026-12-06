@@ -15,8 +15,17 @@ function serving(answer?: (url: string | null) => Response) {
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input)
-      expect(["/web-search/server", "/web-search/webrouter"]).toContain(path)
-      if (init?.method === "PUT") {
+      expect([
+        "/web-search/server",
+        "/web-search/webrouter",
+        "/web-search/off",
+      ]).toContain(path)
+      if (path === "/web-search/off") {
+        expect(init?.method).toBe("POST")
+        sent.push("off")
+        url = null
+        webrouter = false
+      } else if (init?.method === "PUT") {
         const body = JSON.parse(String(init.body)) as {
           url?: string | null
           on?: boolean
@@ -71,10 +80,7 @@ describe("the search server setting", () => {
     )
 
     await waitFor(() =>
-      expect(sent).toEqual([
-        { url: "https://search.firm.example" },
-        { url: null },
-      ])
+      expect(sent).toEqual([{ url: "https://search.firm.example" }, "off"])
     )
     expect(
       (screen.getByRole("textbox", { name: "Web search" }) as HTMLInputElement)
@@ -149,5 +155,28 @@ describe("the search server setting", () => {
     expect(
       screen.getByText(/A server you name is always used instead/)
     ).toBeTruthy()
+  })
+
+  it("turns WebRouter off too, so Turn search off stops every search", async () => {
+    const sent = serving()
+    const user = userEvent.setup()
+    render(<SearchServerSetting />)
+
+    await user.click(
+      await screen.findByRole("switch", { name: "Search through WebRouter" })
+    )
+    await user.click(
+      await screen.findByRole("button", { name: "Turn search off" })
+    )
+
+    await waitFor(() => expect(sent).toEqual([{ on: true }, "off"]))
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("switch", { name: "Search through WebRouter" })
+          .getAttribute("aria-checked")
+      ).toBe("false")
+    )
+    expect(screen.queryByRole("button", { name: "Turn search off" })).toBeNull()
   })
 })

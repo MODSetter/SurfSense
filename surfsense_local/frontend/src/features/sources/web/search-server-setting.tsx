@@ -12,6 +12,7 @@ import {
   chooseWebRouter,
   readSearchServer,
   searchServerQueryKey,
+  turnSearchOff,
 } from "./search-server-api"
 
 /** Settings › Network: the SearXNG server Add from the web searches with, or WebRouter. */
@@ -34,9 +35,19 @@ export function SearchServerSetting() {
   })
   const switchWebRouter = useMutation({
     mutationFn: chooseWebRouter,
-    onSuccess: (chosen) => queryClient.setQueryData(searchServerQueryKey, chosen),
+    onSuccess: (chosen) =>
+      queryClient.setQueryData(searchServerQueryKey, chosen),
+  })
+  // Clearing only the server would leave WebRouter answering in its place.
+  const stop = useMutation({
+    mutationFn: turnSearchOff,
+    onSuccess: (chosen) => {
+      queryClient.setQueryData(searchServerQueryKey, chosen)
+      setDraft(null)
+    },
   })
   const saved = server.data?.url ?? ""
+  const searching = Boolean(saved) || (server.data?.webrouter ?? false)
   const shown = draft ?? saved
 
   const save = (event: SubmitEvent) => {
@@ -76,12 +87,12 @@ export function SearchServerSetting() {
             defaultMessage: "Save",
           })}
         </Button>
-        {saved ? (
+        {searching ? (
           <Button
             type="button"
             variant="outline"
-            disabled={choose.isPending}
-            onClick={() => choose.mutate(null)}
+            disabled={choose.isPending || stop.isPending}
+            onClick={() => stop.mutate()}
           >
             {intl.formatMessage({
               id: "sources_search_server_off_button",
@@ -90,6 +101,14 @@ export function SearchServerSetting() {
           </Button>
         ) : null}
       </form>
+      {stop.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {intl.formatMessage({
+            id: "sources_search_off_error",
+            defaultMessage: "Couldn’t turn search off. Try again.",
+          })}
+        </p>
+      ) : null}
       {choose.isError ? (
         <p role="alert" className="text-sm text-destructive">
           {/* Only the API's address check answers 422; a good address can fail too. */}

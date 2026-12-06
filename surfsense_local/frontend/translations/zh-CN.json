@@ -1782,6 +1782,7 @@
   "sources_row_transcribing_left_status": "正在转写 · {done, number}/{total, number, ::unit/minute} · 剩余约 {left, number, ::unit/minute}",
   "sources_row_transcribing_status": "正在转写 · {done, number}/{total, number, ::unit/minute}",
   "sources_row_unlisted_language_body": "检测到的语言：{language} · 文字稿可能不够准确",
+  "sources_search_off_error": "无法关闭搜索。请重试。",
   "sources_search_server_body": "“从网页添加”和智能体通过你指定的 SearXNG 服务器（例如你所在组织的服务器或你自己的服务器）或通过 WebRouter 搜索。选择其中一种之前，搜索处于关闭状态；粘贴的链接仍可打开。",
   "sources_search_server_invalid_error": "请输入服务器地址，以 https:// 或 http:// 开头。",
   "sources_search_server_json_body": "服务器必须以 JSON 格式响应：其 settings.yml 的 search.formats 中需列有 json。",

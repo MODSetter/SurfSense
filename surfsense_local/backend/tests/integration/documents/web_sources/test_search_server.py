@@ -64,3 +64,21 @@ async def test_an_address_that_is_not_a_servers_base_is_refused(
 
     assert refused.status_code == 422
     assert (await client.get(SERVER)).json()["url"] is None
+
+
+async def test_turning_search_off_stops_both_searxng_and_webrouter(
+    client: AsyncClient, workspace_id: int
+) -> None:
+    """Clearing only the server would leave WebRouter answering in its place."""
+    await client.put(SERVER, json={"url": "https://search.firm.example"})
+    await client.put("/web-search/webrouter", json={"on": True})
+
+    off = await client.post("/web-search/off")
+
+    assert off.status_code == 200, off.text
+    assert off.json() == {"url": None, "webrouter": False}
+    searched = await client.post(
+        f"/workspaces/{workspace_id}/documents/web/search", json={"query": "tides"}
+    )
+    assert searched.status_code == 409
+    assert searched.json()["detail"]["code"] == "search_server_none"

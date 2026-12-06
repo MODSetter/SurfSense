@@ -46,7 +46,7 @@ class SearchServerRead(BaseModel):
 class SearchServerUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # None turns search off.
+    # None removes the server; WebRouter still answers if it is on.
     url: ServerAddress | None
 
 

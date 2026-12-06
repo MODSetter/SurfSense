@@ -1782,6 +1782,7 @@
   "sources_row_transcribing_left_status": "Transcribiendo · {done, number} de {total, number, ::unit/minute} · termina en aprox. {left, number, ::unit/minute}",
   "sources_row_transcribing_status": "Transcribiendo · {done, number} de {total, number, ::unit/minute}",
   "sources_row_unlisted_language_body": "Idioma detectado: {language} · la transcripción puede ser menos precisa",
+  "sources_search_off_error": "No se pudo desactivar la búsqueda. Vuelve a intentarlo.",
   "sources_search_server_body": "«Añadir desde la web» y el agente buscan a través de un servidor SearXNG que tú indiques, como el de tu organización o uno propio, o a través de WebRouter. La búsqueda está desactivada hasta que elijas uno; los enlaces que pegues se siguen abriendo.",
   "sources_search_server_invalid_error": "Escribe la dirección del servidor, que debe empezar por https:// o http://.",
   "sources_search_server_json_body": "El servidor debe responder en JSON: su settings.yml incluye json en search.formats.",

@@ -17,7 +17,7 @@ def search_server(session: Session) -> str | None:
 
 
 def choose_search_server(session: Session, url: str | None) -> None:
-    """None turns search off again."""
+    """None removes the server; WebRouter still answers if it is on."""
     settings = session.get(WebSearchSettings, SETTINGS_ROW)
     if settings is None:
         settings = WebSearchSettings(id=SETTINGS_ROW)
@@ -38,3 +38,9 @@ def choose_webrouter(session: Session, on: bool) -> None:
         session.add(settings)
     settings.webrouter = on
     session.flush()
+
+
+def turn_search_off(session: Session) -> None:
+    """No server and no WebRouter: nothing is sent anywhere."""
+    choose_search_server(session, None)
+    choose_webrouter(session, False)

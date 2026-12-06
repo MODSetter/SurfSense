@@ -1782,6 +1782,7 @@
   "sources_row_transcribing_left_status": "ट्रांसक्राइब हो रहा है · {total, number, ::unit/minute} में से {done, number} · लगभग {left, number, ::unit/minute} बाकी",
   "sources_row_transcribing_status": "ट्रांसक्राइब हो रहा है · {total, number, ::unit/minute} में से {done, number}",
   "sources_row_unlisted_language_body": "पहचानी गई भाषा: {language} · ट्रांसक्रिप्ट कम सटीक हो सकता है",
+  "sources_search_off_error": "खोज बंद नहीं की जा सकी। फिर से कोशिश करें।",
   "sources_search_server_body": "“वेब से जोड़ें” और एजेंट आपके बताए SearXNG सर्वर के ज़रिए खोजते हैं, जैसे आपके संगठन का या आपका अपना, या WebRouter के ज़रिए। जब तक आप इनमें से कोई नहीं चुनते, खोज बंद रहती है; चिपकाए गए लिंक फिर भी खुलते हैं।",
   "sources_search_server_invalid_error": "सर्वर का पता डालें, जो https:// या http:// से शुरू हो।",
   "sources_search_server_json_body": "सर्वर को JSON में जवाब देना होगा: उसकी settings.yml में search.formats के तहत json होना चाहिए।",

@@ -1782,6 +1782,7 @@
   "sources_row_transcribing_left_status": "文字起こし中 · {done, number}/{total, number, ::unit/minute} · 残り約{left, number, ::unit/minute}",
   "sources_row_transcribing_status": "文字起こし中 · {done, number}/{total, number, ::unit/minute}",
   "sources_row_unlisted_language_body": "検出された言語：{language} · 文字起こしの精度が低い可能性があります",
+  "sources_search_off_error": "検索をオフにできませんでした。もう一度お試しください。",
   "sources_search_server_body": "「ウェブから追加」とエージェントは、指定したSearXNGサーバー（組織のサーバーや自分のサーバーなど）またはWebRouterを通じて検索します。どちらかを選ぶまで検索はオフですが、貼り付けたリンクは開けます。",
   "sources_search_server_invalid_error": "https://またはhttp://で始まるサーバーのアドレスを入力してください。",
   "sources_search_server_json_body": "サーバーはJSONで応答する必要があります（settings.ymlのsearch.formatsにjsonが含まれていること）。",

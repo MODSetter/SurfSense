@@ -1782,6 +1782,7 @@
   "sources_row_transcribing_left_status": "Transcription · {done, number} sur {total, number, ::unit/minute} · encore environ {left, number, ::unit/minute}",
   "sources_row_transcribing_status": "Transcription · {done, number} sur {total, number, ::unit/minute}",
   "sources_row_unlisted_language_body": "Langue détectée : {language} · la transcription peut être moins précise",
+  "sources_search_off_error": "Impossible de désactiver la recherche. Réessayez.",
   "sources_search_server_body": "« Ajouter depuis le web » et l’agent effectuent leurs recherches via un serveur SearXNG que vous indiquez, comme celui de votre organisation ou le vôtre, ou via WebRouter. La recherche reste désactivée tant que vous n’en choisissez pas un ; les liens collés s’ouvrent toujours.",
   "sources_search_server_invalid_error": "Saisissez l’adresse du serveur, qui doit commencer par https:// ou http://.",
   "sources_search_server_json_body": "Le serveur doit répondre en JSON : son settings.yml indique json sous search.formats.",
