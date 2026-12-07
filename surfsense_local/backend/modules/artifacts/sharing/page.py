@@ -7,7 +7,11 @@ from markdown_it import MarkdownIt
 
 from modules.artifacts.models import Artifact, ArtifactFileRole
 from modules.artifacts.sharing.models import ArtifactShare
-from shared.config import get_storage_settings
+from modules.artifacts.sharing.public_view import (
+    PublicFile,
+    public_content,
+    public_files,
+)
 
 # A structured study file is small by construction (20 cards, 10 questions).
 # Anything larger is not parsed into the page, so a corrupt row cannot make a
@@ -48,27 +52,6 @@ _INLINE = {
     "video/webm",
 }
 
-_EXTENSION = {
-    "application/pdf": ".pdf",
-    "application/json": ".json",
-    "image/png": ".png",
-    "image/jpeg": ".jpg",
-    "image/webp": ".webp",
-    "image/gif": ".gif",
-    "image/avif": ".avif",
-    "audio/mpeg": ".mp3",
-    "audio/wav": ".wav",
-    "audio/ogg": ".ogg",
-    "audio/mp4": ".m4a",
-    "video/mp4": ".mp4",
-    "video/webm": ".webm",
-    "text/html": ".html",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
-    "application/vnd.ms-excel.sheet.macroEnabled.12": ".xlsm",
-}
-
 PAGE_HEADERS = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
@@ -85,13 +68,6 @@ PAGE_HEADERS = {
 
 def inline_mime(mime_type: str) -> bool:
     return mime_type in _INLINE
-
-
-def download_filename(title: str, mime_type: str) -> str:
-    from pathvalidate import sanitize_filename
-
-    stem = sanitize_filename(title, platform="universal").lstrip(".") or "artifact"
-    return f"{stem}{_EXTENSION.get(mime_type, '')}"
 
 
 def render_notebook_page(artifact: Artifact, share: ArtifactShare) -> str:
@@ -119,15 +95,12 @@ def render_not_found_page() -> str:
 
 
 def _body(artifact: Artifact, token: str) -> str:
-    primary = _primary(artifact)
-    content = artifact.document.content or ""
+    primary = _primary(public_files(artifact))
+    content = public_content(artifact) or ""
     fmt = artifact.format
 
     if fmt in ("image", "infographic") and primary is not None:
-        parts = [_image(artifact, token, primary)]
-        if content.strip():
-            parts.append(_markdown(artifact, content))
-        return "".join(parts)
+        return _image(artifact, token, primary)
     if fmt in ("pdf", "comic") and primary is not None:
         return _pdf(artifact, token, primary)
     if fmt == "podcast" and primary is not None:
@@ -165,18 +138,19 @@ def _markdown(artifact: Artifact, content: str) -> str:
     return _MARKDOWN.render(content)
 
 
-def _primary(artifact: Artifact):
+def _primary(files: list[PublicFile]) -> PublicFile | None:
     return next(
-        (file for file in artifact.files if file.role is ArtifactFileRole.PRIMARY),
+        (file for file in files if file.role is ArtifactFileRole.PRIMARY),
         None,
     )
 
 
 def _file_url(token: str, role: ArtifactFileRole) -> str:
-    return f"/public/notebooks/{quote(token, safe='')}/files/{role.value}"
+    """Relative to the page, so it resolves at the root and under Docker's /api."""
+    return f"../public/notebooks/{quote(token, safe='')}/files/{role.value}"
 
 
-def _image(artifact: Artifact, token: str, file) -> str:
+def _image(artifact: Artifact, token: str, file: PublicFile) -> str:
     title = _ESCAPE(artifact.document.title)
     return (
         "<figure class='media'>"
@@ -185,7 +159,7 @@ def _image(artifact: Artifact, token: str, file) -> str:
     )
 
 
-def _pdf(artifact: Artifact, token: str, file) -> str:
+def _pdf(artifact: Artifact, token: str, file: PublicFile) -> str:
     title = _ESCAPE(artifact.document.title)
     url = _file_url(token, file.role)
     return (
@@ -194,7 +168,7 @@ def _pdf(artifact: Artifact, token: str, file) -> str:
     )
 
 
-def _audio(token: str, file) -> str:
+def _audio(token: str, file: PublicFile) -> str:
     url = _file_url(token, file.role)
     return (
         f"<audio controls preload='metadata' src='{url}'></audio>"
@@ -202,13 +176,13 @@ def _audio(token: str, file) -> str:
     )
 
 
-def _download(artifact: Artifact, token: str, file) -> str:
+def _download(artifact: Artifact, token: str, file: PublicFile) -> str:
     title = _ESCAPE(artifact.document.title)
     url = _file_url(token, file.role)
     return f"<p class='actions'><a href='{url}?download=1'>Download {title}</a></p>"
 
 
-def _flashcards(file) -> str | None:
+def _flashcards(file: PublicFile) -> str | None:
     deck = _json_file(file)
     cards = deck.get("cards") if isinstance(deck, dict) else None
     if not isinstance(cards, list):
@@ -229,7 +203,7 @@ def _flashcards(file) -> str | None:
     return f"<ol class='cards'>{''.join(items)}</ol>"
 
 
-def _quiz(file) -> str | None:
+def _quiz(file: PublicFile) -> str | None:
     quiz = _json_file(file)
     questions = quiz.get("questions") if isinstance(quiz, dict) else None
     if not isinstance(questions, list):
@@ -264,10 +238,9 @@ def _quiz(file) -> str | None:
     return f"<ol class='quiz'>{''.join(items)}</ol>"
 
 
-def _json_file(file) -> object | None:
-    path = get_storage_settings().data_dir / file.storage_key
+def _json_file(file: PublicFile) -> object | None:
     try:
-        with path.open() as handle:
+        with file.path.open() as handle:
             raw = handle.read(MAX_STRUCTURED_BYTES + 1)
         if len(raw) > MAX_STRUCTURED_BYTES:
             return None

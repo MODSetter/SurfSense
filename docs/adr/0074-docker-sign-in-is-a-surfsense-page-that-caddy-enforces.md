@@ -1,6 +1,6 @@
 # ADR 0074: The Docker image's sign-in is a SurfSense page, issued by the headless entry and enforced by Caddy's `forward_auth`
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [ADR 0096](0096-a-shared-artifact-link-is-public-in-docker.md): the three share routes are exempt from the sign-in beside `/api/health`, exactly, since a shared artifact's token is its only key
 - **Date:** 2026-10-28
 - **Source:** the Docker proposal, now [Docker, Caddy and access](../architecture/docker.md#caddy-and-access)
 

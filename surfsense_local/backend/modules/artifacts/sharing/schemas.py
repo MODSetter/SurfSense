@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from modules.artifacts.models import Artifact, ArtifactFileRole
+from modules.artifacts.sharing.public_view import public_content, public_files
 
 
 class ShareCreate(BaseModel):
@@ -47,14 +48,14 @@ class PublicNotebookRead(BaseModel):
         return cls(
             title=artifact.document.title,
             format=artifact.format,
-            content=artifact.document.content,
+            content=public_content(artifact),
             files=[
                 PublicFileRead(
                     role=file.role,
                     mime_type=file.mime_type,
                     size_bytes=file.size_bytes,
                 )
-                for file in artifact.files
+                for file in public_files(artifact)
             ],
             shared_at=shared_at,
         )

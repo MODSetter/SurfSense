@@ -139,6 +139,26 @@ describe("the image", { skip: IMAGE ? false : "SURFSENSE_TEST_IMAGE names no ima
     assert.equal((await get("/api/internal/events", { method: "POST" })).status, 403)
   })
 
+  test("opens a shared artifact's link without a session, and nothing else under /api", async () => {
+    const token = "not-a-real-token"
+    // The share route's own 404, not the access service's 401: it was let through.
+    for (const path of [
+      `/api/notebook/${token}`,
+      `/api/public/notebooks/${token}`,
+      `/api/public/notebooks/${token}/files/primary`,
+    ]) {
+      assert.equal((await get(path)).status, 404, path)
+    }
+    for (const path of [
+      "/api/notebook",
+      `/api/notebook/${token}/extra`,
+      `/api/public/notebooks/${token}/files/secret`,
+      "/api/public/notebooks",
+    ]) {
+      assert.equal((await get(path)).status, 401, path)
+    }
+  })
+
   // Office support unpacks TDF's LibreOffice debs into /data; they link against
   // these, which a headless conversion loads (ADR 0075). Downloading it here is too heavy.
   test("has the system libraries and a font a headless LibreOffice needs", () => {

@@ -193,3 +193,17 @@ describe("the share dialog", () => {
     expect(screen.queryByRole("textbox", { name: "Public link" })).toBeNull()
   })
 })
+
+describe("the share dialog in the Docker image", { tags: ["docker"] }, () => {
+  it("copies the link under the API's /api base", async () => {
+    vi.mocked(readArtifactShare).mockResolvedValue(SHARED)
+    await openShare()
+
+    const field = await screen.findByRole("textbox", { name: "Public link" })
+
+    // Docker serves the app and the API from one origin, the API under /api.
+    expect((field as HTMLInputElement).value).toBe(
+      "http://localhost:3000/api/notebook/unguessable-token"
+    )
+  })
+})

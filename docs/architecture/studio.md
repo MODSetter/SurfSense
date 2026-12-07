@@ -304,11 +304,13 @@ Every pipeline returns a `Built`: a `title`, the `markdown` that is always the i
 Sharing is off until asked, one artifact at a time, and read-only. A share is a row in `artifact_shares`: an unguessable 32-byte token, the artifact's `generation` at the time it was made, an optional `expires_at` and a `revoked_at`. The token, never an id, is the only address; `/notebook/<token>` and `/public/notebooks/<token>` answer without a session, and neither lists nor reaches any other artifact, source, chat or workspace ([`sharing/`](../../surfsense_local/backend/modules/artifacts/sharing/)).
 
 - A token is pinned to the generation it was made from. Regenerating bumps `generation`, so the old link answers `404` instead of silently serving different bytes; sharing again rotates the token, and stopping sharing marks the row revoked. Revocation is idempotent.
-- The public JSON carries only `title`, `format`, `content`, each file's `role`, `mime_type` and `size_bytes`, and `shared_at`. Ids, sources, prompts, metadata, local paths and original filenames stay private.
+- The public JSON carries only `title`, `format`, `content`, each file's `role`, `mime_type` and `size_bytes`, and `shared_at`. Ids, sources, prompts, metadata, local paths and original filenames stay private. `content` is null for an image or infographic: their body is generation input, the prompt and after an edit the user's own instruction, which the app's viewer never shows either.
+- A revised copy is served through its external file, the same "with changes" download the app offers, so the page, the JSON and the file route never give the primary that holds the internal comments. When the external file is gone, nothing is offered rather than falling back to it.
 - The page is server-rendered HTML with no script, rendered by `markdown-it-py` with raw HTML off, so an artifact's text cannot become markup. It sends `no-store`, `no-referrer`, `nosniff` and a CSP with `default-src 'none'`.
-- The file route serves only this artifact's roles and only inside the data folder. It forces `text/html` and `image/svg+xml` to download and sends `no-store`, as the owner's file route does.
+- The file route serves only this artifact's roles and only inside the data folder. It forces `text/html` and `image/svg+xml` to download and sends `no-store`, as the owner's file route does. The page's links to it are relative, so they resolve at the root and under Docker's `/api`.
 - Sharing a comic page is refused; the comic is shared through its own artifact. A version that is not `ready` cannot be shared.
-- The address is whatever origin answers the app. A packaged install listens on loopback, so the dialog says the link works on this computer only; a hosted instance makes it reachable. Nothing is uploaded to make a link.
+- The token path is kept out of the API's access log, so the session log and a Report issue never carry a working link.
+- The address is whatever origin answers the app. A packaged install listens on loopback, on a port that changes at each launch, so the dialog says the link opens only on this computer, and only while SurfSense runs. Nothing is uploaded to make a link. The Docker image's sign-in lets exactly the three share routes pass without the password, beside `/api/health` ([ADR 0096](../adr/0096-a-shared-artifact-link-is-public-in-docker.md)).
 
 ## Viewers
 

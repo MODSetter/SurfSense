@@ -124,3 +124,4 @@ The Date is the day the decision was first written down. Source links are permal
 | 0093 | [A GGUF another app downloaded is found in that app's folder and used where it lies, never copied](0093-a-gguf-another-app-downloaded-is-used-where-it-lies.md) | Accepted |
 | 0094 | [The star goes to a model that runs the agent here, and to a small one without a graphics card](0094-the-star-goes-to-a-model-that-runs-the-agent.md) | Accepted |
 | 0095 | [The agent scripts documents with a helper and a short skill, and a script that does not parse never runs](0095-documents-are-scripted-with-a-helper-and-a-short-skill.md) | Accepted |
+| 0096 | [A shared artifact's link is public in Docker, exactly, and desktop sharing stays on this computer](0096-a-shared-artifact-link-is-public-in-docker.md) | Accepted, amends 0074 |

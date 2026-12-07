@@ -23,6 +23,7 @@ import {
   type ArtifactShare,
 } from "./api"
 import { studioKeys } from "./query-keys"
+import { translatedStudioError } from "./studio-error-text"
 
 const NOT_SHARED: ArtifactShare = {
   shared: false,
@@ -187,7 +188,7 @@ export function ShareDialog({
                 {intl.formatMessage({
                   id: "studio_share_local_only_body",
                   defaultMessage:
-                    "This link points to this computer, so other people cannot open it. Host SurfSense on a public address to share it outside this machine.",
+                    "This link points to this computer: it opens only on this computer, and only while SurfSense is running.",
                 })}
               </p>
             ) : null}
@@ -257,12 +258,13 @@ export function ShareDialog({
 
         {error ? (
           <p className="text-xs text-destructive">
-            {error instanceof Error
-              ? error.message
-              : intl.formatMessage({
-                  id: "studio_share_error",
-                  defaultMessage: "Could not update the link.",
-                })}
+            {translatedStudioError(error) ??
+              (error instanceof Error
+                ? error.message
+                : intl.formatMessage({
+                    id: "studio_share_error",
+                    defaultMessage: "Could not update the link.",
+                  }))}
           </p>
         ) : null}
       </DialogContent>

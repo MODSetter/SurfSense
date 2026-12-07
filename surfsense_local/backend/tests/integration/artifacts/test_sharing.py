@@ -5,6 +5,7 @@ import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urljoin
 
 import pytest
 from httpx import AsyncClient
@@ -509,8 +510,17 @@ async def test_a_pdf_page_embeds_the_file_and_offers_a_download(
 
     page = (await client.get(state["path"])).text
 
-    assert f"src='/public/notebooks/{state['token']}/files/primary'" in page
+    assert f"src='../public/notebooks/{state['token']}/files/primary'" in page
     assert "?download=1" in page
+    # Relative, so the same page resolves its file at the root and under /api.
+    for base, prefix in (
+        (f"/notebook/{state['token']}", "/public/notebooks"),
+        (f"/api/notebook/{state['token']}", "/api/public/notebooks"),
+    ):
+        assert (
+            urljoin(base, f"../public/notebooks/{state['token']}/files/primary")
+            == f"{prefix}/{state['token']}/files/primary"
+        )
 
 
 async def test_a_flashcard_deck_renders_without_its_json_file(
@@ -541,3 +551,109 @@ async def test_a_flashcard_deck_renders_without_its_json_file(
     assert "What is Bedrock?" in page
     assert "Managed FM API." in page
     assert "front_text" not in page
+
+
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+WORD_PRIMARY = b"PK\x03\x04 primary with the internal comments"
+WORD_EXTERNAL = b"PK\x03\x04 external without the internal comments"
+
+
+def revised_metadata(
+    *, external: str | None = "data/external.docx", number: int = 2
+) -> dict:
+    """A revised copy's record: one internal comment, and its external file."""
+    return {
+        "revision": {
+            "source_name": "policy.docx",
+            "internal_comment_ids": ["1"],
+            "external": {"storage_key": external} if external else None,
+            "clean": None,
+            "counts": {"changes": 2, "comments": 1},
+        },
+        "version": {"root": 1, "number": number, "parent": None},
+    }
+
+
+async def test_a_revised_copy_serves_the_external_file_everywhere(
+    client: AsyncClient, make_artifact, data_dir: Path
+) -> None:
+    """The page, the JSON and the file route give the external file, never the primary."""
+    external_key = "data/external.docx"
+    external = data_dir / external_key
+    external.parent.mkdir(parents=True, exist_ok=True)
+    external.write_bytes(WORD_EXTERNAL)
+    artifact_id = make_artifact(
+        title="Policy",
+        format="docx",
+        content="## Changes\n\nOne comment was internal.",
+        metadata=revised_metadata(external=external_key),
+        files=((ArtifactFileRole.PRIMARY, WORD_PRIMARY, DOCX_MIME, "policy.docx"),),
+    )
+    state = await share(client, artifact_id)
+
+    page = (await client.get(state["path"])).text
+    body = (await client.get(f"/public/notebooks/{state['token']}")).json()
+    served = await client.get(
+        f"/public/notebooks/{state['token']}/files/primary?download=1"
+    )
+
+    assert served.status_code == 200
+    assert served.content == WORD_EXTERNAL
+    assert served.headers["content-type"] == DOCX_MIME
+    assert WORD_PRIMARY not in served.content
+    assert body["files"] == [
+        {"role": "primary", "mime_type": DOCX_MIME, "size_bytes": len(WORD_EXTERNAL)}
+    ]
+    assert "files/primary?download=1" in page
+
+
+async def test_a_revised_copy_whose_external_file_is_gone_offers_nothing(
+    client: AsyncClient, make_artifact
+) -> None:
+    """With no external file, the primary is never a fallback: no link, no file, no entry."""
+    artifact_id = make_artifact(
+        title="Policy",
+        format="docx",
+        content="## Changes",
+        metadata=revised_metadata(external=None),
+        files=((ArtifactFileRole.PRIMARY, WORD_PRIMARY, DOCX_MIME, "policy.docx"),),
+    )
+    state = await share(client, artifact_id)
+
+    page = (await client.get(state["path"])).text
+    body = (await client.get(f"/public/notebooks/{state['token']}")).json()
+    served = await client.get(f"/public/notebooks/{state['token']}/files/primary")
+
+    assert served.status_code == 404
+    assert body["files"] == []
+    assert "?download=1" not in page
+
+
+@pytest.mark.parametrize(
+    ("format", "content"),
+    [
+        ("image", "A red fox in the snow"),
+        ("image", "Edited: make the fox blue"),
+        ("infographic", "A chart of the five exam weights"),
+    ],
+)
+async def test_a_pictures_prompt_or_edit_is_never_public(
+    client: AsyncClient, make_artifact, format: str, content: str
+) -> None:
+    """The body is generation input, so neither the page nor the JSON shows it."""
+    artifact_id = make_artifact(
+        title="Fox",
+        format=format,
+        content=content,
+        files=((ArtifactFileRole.PRIMARY, IMAGE, "image/png", "fox.png"),),
+    )
+    state = await share(client, artifact_id)
+
+    page = (await client.get(state["path"])).text
+    body = (await client.get(f"/public/notebooks/{state['token']}")).json()
+
+    assert content not in page
+    assert body["content"] is None
+    assert (
+        await client.get(f"/public/notebooks/{state['token']}/files/primary")
+    ).content == IMAGE

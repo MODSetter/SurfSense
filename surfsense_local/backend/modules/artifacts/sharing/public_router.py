@@ -7,11 +7,11 @@ from api.dependencies import SessionDep
 from modules.artifacts.models import ArtifactFileRole
 from modules.artifacts.sharing.page import (
     PAGE_HEADERS,
-    download_filename,
     inline_mime,
     render_not_found_page,
     render_notebook_page,
 )
+from modules.artifacts.sharing.public_view import public_files
 from modules.artifacts.sharing.schemas import PublicNotebookRead
 from modules.artifacts.sharing.service import shared_artifact
 from shared.config import get_storage_settings
@@ -70,14 +70,14 @@ def notebook_file(
     download: bool = False,
 ) -> FileResponse:
     _share, artifact = shared_artifact(session, token)
-    file = next((file for file in artifact.files if file.role is role), None)
+    file = next((file for file in public_files(artifact) if file.role is role), None)
     if file is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
 
-    path = _inside_data_dir(file.storage_key)
+    path = _inside_data_dir(file.path)
     mime_type = file.mime_type
     disposition = "attachment" if download or not inline_mime(mime_type) else "inline"
-    filename = download_filename(artifact.document.title, mime_type)
+    filename = file.filename
     # A player reads a podcast for minutes; end the write transaction before
     # the first byte leaves, as the owner's file route does.
     session.commit()
@@ -93,9 +93,9 @@ def notebook_file(
     )
 
 
-def _inside_data_dir(storage_key: str) -> Path | None:
+def _inside_data_dir(stored: Path) -> Path | None:
     """A stored key is app-made, but a public route still refuses one that
     would resolve outside the data folder."""
     root = get_storage_settings().data_dir.resolve()
-    path = (root / storage_key).resolve()
+    path = stored.resolve()
     return path if path.is_relative_to(root) else None
