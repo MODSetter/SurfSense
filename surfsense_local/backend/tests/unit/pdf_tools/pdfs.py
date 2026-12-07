@@ -6,6 +6,7 @@ import pypdf
 import pypdfium2
 from pypdf.generic import (
     ArrayObject,
+    BooleanObject,
     DecodedStreamObject,
     DictionaryObject,
     NameObject,
@@ -49,6 +50,15 @@ def form() -> bytes:
     fields.textfield(name="notes", x=72, y=700, width=200, height=20)
     drawing.showPage()
     drawing.save()
+    return out.getvalue()
+
+
+def needs_rendering(value: bool) -> bytes:
+    """A standard form with an explicit catalog rendering flag."""
+    writer = pypdf.PdfWriter(clone_from=pypdf.PdfReader(BytesIO(form())))
+    writer._root_object[NameObject("/NeedsRendering")] = BooleanObject(value)
+    out = BytesIO()
+    writer.write(out)
     return out.getvalue()
 
 
