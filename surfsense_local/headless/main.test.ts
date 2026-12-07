@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { spawn, type ChildProcess } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test, type TestContext } from "node:test"
@@ -220,7 +220,9 @@ test("with a Caddyfile it starts Caddy on the API's port, ChatGPT's callback por
   assert.ok(caddy, "caddy started")
   const caddyfile = join(run.dataDir, "..", "caddy", "Caddyfile")
   assert.deepEqual(caddy.args, ["run", "--config", caddyfile, "--adapter", "caddyfile"])
-  assert.equal(caddy.cwd, join(run.dataDir, "..", "caddy"))
+  // The kernel's cwd is the real path: /var is a link to /private/var on macOS.
+  const caddyDir = realpathSync(join(run.dataDir, "..", "caddy"))
+  assert.equal(realpathSync(caddy.cwd), caddyDir)
   assert.equal(caddy.caddy.SURFSENSE_API_PORT, new URL(url).port)
   assert.equal(caddy.caddy.SURFSENSE_FRONTEND_DIR, join(run.dataDir, "..", "dist"))
   // The API listens for ChatGPT where Caddy forwards `/callback`.
