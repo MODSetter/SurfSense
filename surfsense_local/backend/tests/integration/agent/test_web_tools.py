@@ -1,5 +1,6 @@
 """The agent's web tools as opencode's MCP client calls them: a search, a page, a video."""
 
+import asyncio
 from collections.abc import Iterator
 
 import pytest
@@ -282,3 +283,189 @@ async def test_a_link_that_is_no_video_is_sent_to_the_page_tool(
 
     assert is_error
     assert "surfsense_read_web_page" in text
+
+
+async def test_with_webrouter_on_a_search_has_one_page(
+    tools: ToolEndpoint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WebRouter takes no page offset, so the model is not offered page 2."""
+    from modules.documents.web_sources.web_search import chosen_search
+    from modules.documents.web_sources.web_search.searxng import Found
+    from modules.documents.web_sources.web_search.webrouter_hosts import (
+        WEBROUTER_HOSTS,
+    )
+
+    async def page(query: str, number: int, reach: object) -> list[Found]:
+        return [Found("https://tides.example/explained", "Tide tables", None)]
+
+    monkeypatch.setattr(chosen_search, "webrouter_page", page)
+    workspace_id = await tools.workspace()
+    await tools.client.put("/web-search/webrouter", json={"on": True})
+    await allow(tools, *WEBROUTER_HOSTS)
+
+    text, is_error = await tools.call(workspace_id, "search_web", {"query": "tides"})
+    later, _ = await tools.call(
+        workspace_id, "search_web", {"query": "tides", "page": 2}
+    )
+
+    assert not is_error, text
+    assert text == (
+        "Page 1 of the results for 'tides':\n"
+        "1. Tide tables\n   https://tides.example/explained"
+    )
+    assert later == "No more results for 'tides'."
+
+
+async def test_with_webrouter_on_page_two_asks_nothing_since_it_contacts_nothing(
+    tools: ToolEndpoint,
+) -> None:
+    """No host is allowed yet; a page past the one WebRouter gives reaches no vendor."""
+    workspace_id = await tools.workspace()
+    await tools.client.put("/web-search/webrouter", json={"on": True})
+
+    text, is_error = await tools.call(
+        workspace_id, "search_web", {"query": "tides", "page": 2}
+    )
+
+    assert not is_error, text
+    assert text == "No more results for 'tides'."
+
+
+async def test_with_webrouter_on_a_vendor_turned_off_during_the_search_receives_no_query(
+    tools: ToolEndpoint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The agent's search checks each vendor's host right before sending it the query too."""
+    from web_router import ProviderError
+
+    from modules.documents.web_sources.web_search.webrouter_hosts import (
+        WEBROUTER_HOSTS,
+    )
+    from tests.integration.documents.web_sources.stand_in_webrouter import (
+        Response,
+        Result,
+        turn_off,
+        vendors,
+    )
+
+    async def nimble_fails_after_tavily_is_turned_off() -> Exception:
+        await turn_off(tools.client, "api.tavily.com")
+        return ProviderError("nimble", "throttled", kind="rate_limit")
+
+    stand_in = vendors(
+        monkeypatch,
+        {
+            "nimble": nimble_fails_after_tavily_is_turned_off,
+            "tavily": Response([Result("https://tides.example/tavily", "From Tavily")]),
+            "you-mcp": Response([Result("https://tides.example/you", "From You")]),
+        },
+    )
+    workspace_id = await tools.workspace()
+    await tools.client.put("/web-search/webrouter", json={"on": True})
+    await allow(tools, *WEBROUTER_HOSTS)
+
+    text, is_error = await tools.call(workspace_id, "search_web", {"query": "tides"})
+
+    assert not is_error, text
+    assert "https://tides.example/you" in text
+    assert "tavily" not in text
+    assert stand_in.asked == ["nimble", "you-mcp"]
+
+
+async def test_with_webrouter_on_only_the_vendor_that_answered_is_stamped_as_called(
+    tools: ToolEndpoint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nimble answers at once, so the other five show no new call in Settings."""
+    from modules.documents.web_sources.web_search.webrouter_hosts import (
+        WEBROUTER_HOSTS,
+    )
+    from tests.integration.documents.web_sources.stand_in_webrouter import (
+        Response,
+        Result,
+        last_calls,
+        vendors,
+    )
+
+    vendors(monkeypatch, {"nimble": Response([Result("https://tides.example/")])})
+    workspace_id = await tools.workspace()
+    await tools.client.put("/web-search/webrouter", json={"on": True})
+    await allow(tools, *WEBROUTER_HOSTS)
+    before = await last_calls(tools.client)
+
+    text, is_error = await tools.call(workspace_id, "search_web", {"query": "tides"})
+
+    assert not is_error, text
+    after = await last_calls(tools.client)
+    assert after["sdk.nimbleway.com"] is not None
+    assert after["sdk.nimbleway.com"] != before["sdk.nimbleway.com"]
+    for host in WEBROUTER_HOSTS[1:]:
+        assert after[host] == before[host]
+
+
+async def test_with_webrouter_on_turning_search_off_during_the_search_stops_it(
+    tools: ToolEndpoint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Turned off while Nimble is answering: no later vendor is sent the query, and the
+    model is told search is off."""
+    from web_router import ProviderError
+
+    from modules.documents.web_sources.web_search.webrouter_hosts import (
+        WEBROUTER_HOSTS,
+    )
+    from tests.integration.documents.web_sources.stand_in_webrouter import (
+        Response,
+        Result,
+        vendors,
+    )
+
+    async def nimble_fails_after_search_is_turned_off() -> Exception:
+        off = await tools.client.post("/web-search/off")
+        assert off.status_code == 200, off.text
+        return ProviderError("nimble", "throttled", kind="rate_limit")
+
+    stand_in = vendors(
+        monkeypatch,
+        {
+            "nimble": nimble_fails_after_search_is_turned_off,
+            "tavily": Response([Result("https://tides.example/tavily", "From Tavily")]),
+        },
+    )
+    workspace_id = await tools.workspace()
+    await tools.client.put("/web-search/webrouter", json={"on": True})
+    await allow(tools, *WEBROUTER_HOSTS)
+
+    text, is_error = await tools.call(workspace_id, "search_web", {"query": "tides"})
+
+    assert is_error
+    assert text.startswith("Web search is off"), text
+    assert stand_in.asked == ["nimble"]
+
+
+async def test_with_webrouter_on_the_search_holds_no_lock_while_it_starts(
+    tools: ToolEndpoint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Before the first host is reached, the search builds its clients; Settings can still
+    be changed meanwhile."""
+    from modules.documents.web_sources.web_search import chosen_search
+    from modules.documents.web_sources.web_search.host_reach import Reach
+    from modules.documents.web_sources.web_search.searxng import Found
+    from modules.documents.web_sources.web_search.webrouter_hosts import (
+        WEBROUTER_HOSTS,
+    )
+
+    async def page(query: str, number: int, reach: Reach) -> list[Found]:
+        # What the search does before its first host: Settings written from elsewhere.
+        changed = await tools.client.put("/web-search/webrouter", json={"on": True})
+        assert changed.status_code == 200, changed.text
+        return [Found("https://tides.example/", "Tides", None)]
+
+    monkeypatch.setattr(chosen_search, "webrouter_page", page)
+    workspace_id = await tools.workspace()
+    await tools.client.put("/web-search/webrouter", json={"on": True})
+    await allow(tools, *WEBROUTER_HOSTS)
+
+    text, is_error = await asyncio.wait_for(
+        tools.call(workspace_id, "search_web", {"query": "tides"}), timeout=10
+    )
+
+    assert not is_error, text
+    assert "https://tides.example/" in text

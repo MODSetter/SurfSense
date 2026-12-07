@@ -1,6 +1,6 @@
 # Desktop app overview
 
-> **SurfSense's own servers are not running since 27 Nov 2026, kept for a relaunch** ([ADR 0092](../adr/0092-surfsense-is-free-and-licensing-is-off.md)). The app is free and calls no licence server; web search goes only to a SearXNG server the user names.
+> **SurfSense's own servers are not running since 27 Nov 2026, kept for a relaunch** ([ADR 0092](../adr/0092-surfsense-is-free-and-licensing-is-off.md)). The app is free and calls no licence server; web search goes only to a SearXNG server the user names, or through WebRouter to keyless search vendors once the user turns it on.
 
 SurfSense is a desktop app for research over your own documents: add files, ask questions that are answered with citations into them, and turn them into deliverables such as summaries, slides, quizzes and podcasts. It serves one person on one machine and works offline: the parser, the embedding model and the model runtimes run locally, and everything the app knows lives on this machine, in one SQLite file and the files under its data directory. This page is the map of `surfsense_local/`; each feature has its own page, listed at the end.
 
@@ -33,7 +33,7 @@ api ── admission ── HTTP ──> llama-server, remote OpenAI-compatible 
 worker-studio, opencode ── POST /internal/models/text/generate, /agent/model/v1 ──> api
 worker-studio ── HTTP ──> sd-server, audiocpp, remote image and speech endpoints
 worker-plugins ── HTTP ──> each site and www.youtube.com, the links added from the web
-api ── HTTP ──> the SearXNG server the user names, each site and www.youtube.com: a search in Add from the web, the agent's web tools
+api ── HTTP ──> the SearXNG server the user names or WebRouter's search vendors, each site and www.youtube.com: a search in Add from the web, the agent's web tools
 worker-ingest, worker-studio, worker-plugins ── POST /internal/events ──> api ── SSE /workspaces/{id}/events
 ```
 
@@ -138,7 +138,7 @@ The rules that keep the processes out of each other's way:
 - [Embedding model](embedding.md): the model that embeds the library, chosen once at onboarding.
 - [Chat](chat.md): grounding, the stream, runs, citations.
 - [Agent](agent.md): a thread opencode answers in steps, and how it is kept to loopback.
-- [Sources from the web](web-sources.md): links searched through SearXNG or pasted, read into sources on the user's own connection, with no license.
+- [Sources from the web](web-sources.md): links searched through SearXNG or WebRouter, or pasted, read into sources on the user's own connection, with no license.
 - [Plugins](plugins.md): MCP servers whose tools the agent calls; the [plugin host](plugin-host.md) runs SurfSense's own, and the [plugin registry](plugin-registry.md) lists third-party ones.
 - [Backend](backend.md): the one process on SurfSense's servers: the plugin host and the [license portal](license/portal.md).
 - [Model capabilities](model-capabilities.md): the measured level each chat model gets, and what follows from it.

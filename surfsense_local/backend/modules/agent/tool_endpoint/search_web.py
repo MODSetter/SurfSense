@@ -1,32 +1,41 @@
-"""The web search tool: the user's SearXNG server's results, as Add from the web searches;
-off while the user has named none."""
+"""The web search tool: the results of the search the user chose, their SearXNG server or
+WebRouter, as Add from the web searches; off while they chose neither."""
 
 import asyncio
 from typing import Any
-from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
 from modules.agent.tool_endpoint.tool import Tool, ToolCallError
 from modules.agent.tool_endpoint.turn_scope import TurnScope
-from modules.agent.tool_endpoint.web_reach import require_hosts
-from modules.documents.web_sources.link_consent import WEB_SEARCH
-from modules.documents.web_sources.web_search.search_rows import MAX_PAGES
-from modules.documents.web_sources.web_search.search_server import search_server
+from modules.agent.tool_endpoint.web_reach import refused_text, require_hosts
+from modules.documents.web_sources.web_search.chosen_search import (
+    MAX_PAGES,
+    chosen_search,
+)
+from modules.documents.web_sources.web_search.host_reach import (
+    SearchChangedError,
+    reach_host,
+)
 from modules.documents.web_sources.web_search.searxng import (
     SearchFailedError,
     SearchUnreachableError,
-    searxng_page,
 )
+from modules.egress.service import EgressDeniedError
 
 TOOL_NAME = "search_web"
+SEARCH_OFF = (
+    "Web search is off: the user has added no SearXNG server and not turned "
+    "on WebRouter in Settings > Network. Answer without searching, or read a "
+    "link the user gives with surfsense_read_web_page."
+)
 # As long as the dialog's box takes.
 MAX_QUERY = 500
 
 LISTING: dict[str, Any] = {
     "name": TOOL_NAME,
     "description": (
-        "Search the web through a SearXNG server, for what the user's sources do "
+        "Search the web, for what the user's sources do "
         "not hold, such as recent facts. Returns each result's title, link and "
         "snippet. Read a result with surfsense_read_web_page, or a YouTube video's "
         "words with surfsense_read_youtube_transcript, before relying on it."
@@ -60,25 +69,46 @@ def _search(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> st
         or not 1 <= page <= MAX_PAGES
     ):
         raise ToolCallError(f"page is a number from 1 to {MAX_PAGES}.")
-    server = search_server(session)
-    if server is None:
-        raise ToolCallError(
-            "Web search is off: the user has added no SearXNG server in Settings > "
-            "Network. Answer without searching, or read a link the user gives with "
-            "surfsense_read_web_page."
-        )
-    host = urlsplit(server).hostname or server
-    require_hosts(session, [host], WEB_SEARCH)
     try:
-        found = asyncio.run(searxng_page(server, query, page - 1))
+        return _search_once(session, query, page)
+    except SearchChangedError:
+        # Turned off, or another chosen, while it ran: answer as a search started now would.
+        try:
+            return _search_once(session, query, page)
+        except SearchChangedError as error:
+            raise ToolCallError(SEARCH_OFF) from error
+
+
+def _search_once(session: Session, query: str, page: int) -> str:
+    search = chosen_search(session)
+    if search is None:
+        raise ToolCallError(SEARCH_OFF)
+    # A page past the last contacts no one, so it asks nothing.
+    if page > search.pages:
+        return f"No more results for {query!r}."
+    require_hosts(session, search.hosts, search.purpose, calling=False)
+
+    def reach_now(host: str) -> EgressDeniedError | SearchChangedError | None:
+        refusal = reach_host(session, host, search.purpose)
+        session.commit()
+        return refusal
+
+    async def reach(host: str) -> EgressDeniedError | SearchChangedError | None:
+        # Off the search's event loop, where no SQLite transaction may open.
+        return await asyncio.to_thread(reach_now, host)
+
+    try:
+        found = asyncio.run(search.page(query, page - 1, reach))
+    except EgressDeniedError as error:
+        raise ToolCallError(refused_text(error.hosts, search.purpose)) from error
     except SearchUnreachableError as error:
         raise ToolCallError(
-            f"The search server at {host} could not be reached. Answer without the "
+            f"The search at {search.name} could not be reached. Answer without the "
             "web, or try again later."
         ) from error
     except SearchFailedError as error:
         raise ToolCallError(
-            f"The search server at {host} answered without searching. Answer "
+            f"The search at {search.name} answered without searching. Answer "
             "without the web, or try again later."
         ) from error
     if not found:
@@ -88,7 +118,7 @@ def _search(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> st
         lines.append(f"{number}. {result.title or result.url}\n   {result.url}")
         if result.description:
             lines.append(f"   {result.description}")
-    if page < MAX_PAGES:
+    if page < search.pages:
         lines.append(f"Call surfsense_{TOOL_NAME} again with page {page + 1} for more.")
     return "\n".join(lines)
 

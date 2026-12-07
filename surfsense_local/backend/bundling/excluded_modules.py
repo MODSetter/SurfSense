@@ -27,6 +27,9 @@ EXCLUDED = [
     "onnxruntime.transformers",
     "onnxruntime.quantization",
     "onnxruntime.tools",
+    # WebRouter's evals judge imports Claude's client inside a method; a release
+    # freezes after a plain `uv sync`, whose dev group has it. Search never runs it.
+    "anthropic",
 ]
 
 
