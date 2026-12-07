@@ -33,6 +33,8 @@ def require_hosts(
         session.commit()
         raise ToolCallError(refused_text(refusal.hosts, purpose))
     if not calling:
+        # Released now: the caller builds its clients before the first host is reached.
+        session.commit()
         return
     for host in hosts:
         if (destination := host_destination(f"https://{host}")) is not None:

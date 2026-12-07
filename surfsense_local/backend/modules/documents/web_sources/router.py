@@ -27,7 +27,10 @@ from modules.documents.web_sources.web_search.chosen_search import (
     ChosenSearch,
     chosen_search,
 )
-from modules.documents.web_sources.web_search.host_reach import reach_host
+from modules.documents.web_sources.web_search.host_reach import (
+    SearchChangedError,
+    reach_host,
+)
 from modules.documents.web_sources.web_search.search_rows import search_rows
 from modules.documents.web_sources.web_search.searxng import (
     SearchFailedError,
@@ -52,7 +55,17 @@ async def search_web(
     payload: WebSearch, workspace: WorkspaceDep, session: SessionDep
 ) -> WebResults:
     """POST, so the app asks the network question: a search is the user's own action."""
+    try:
+        return await _search_once(payload, session)
+    except SearchChangedError:
+        # Turned off, or another chosen, while it ran: answer as a search started now would.
+        try:
+            return await _search_once(payload, session)
+        except SearchChangedError as error:
+            raise _search_off() from error
 
+
+async def _search_once(payload: WebSearch, session: Session) -> WebResults:
     def allowed_search(
         s: Session,
     ) -> tuple[ChosenSearch | None, EgressDeniedError | None]:
@@ -67,21 +80,14 @@ async def search_web(
     if refusal is not None:
         raise refusal
     if search is None:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            {
-                "code": SEARCH_SERVER_NONE,
-                "message": "Web search is off until a SearXNG server is added, or "
-                "WebRouter is turned on, in Settings > Network.",
-            },
-        )
+        raise _search_off()
     try:
         return await search_rows(
             search,
             payload.query,
             payload.source,
             payload.page,
-            lambda host: transact(session, reach_host, host),
+            lambda host: transact(session, reach_host, host, search.purpose),
         )
     except SearchUnreachableError as error:
         raise _search_refusal("search_unreachable", search.name) from error
@@ -96,6 +102,17 @@ _SEARCH_REFUSALS = {
     "search_unreachable": "the search server could not be reached",
     "search_failed": "the search server answered without searching",
 }
+
+
+def _search_off() -> HTTPException:
+    return HTTPException(
+        status.HTTP_409_CONFLICT,
+        {
+            "code": SEARCH_SERVER_NONE,
+            "message": "Web search is off until a SearXNG server is added, or "
+            "WebRouter is turned on, in Settings > Network.",
+        },
+    )
 
 
 def _search_refusal(code: str, name: str) -> HTTPException:

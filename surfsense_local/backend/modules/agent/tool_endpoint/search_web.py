@@ -13,7 +13,10 @@ from modules.documents.web_sources.web_search.chosen_search import (
     MAX_PAGES,
     chosen_search,
 )
-from modules.documents.web_sources.web_search.host_reach import reach_host
+from modules.documents.web_sources.web_search.host_reach import (
+    SearchChangedError,
+    reach_host,
+)
 from modules.documents.web_sources.web_search.searxng import (
     SearchFailedError,
     SearchUnreachableError,
@@ -21,6 +24,11 @@ from modules.documents.web_sources.web_search.searxng import (
 from modules.egress.service import EgressDeniedError
 
 TOOL_NAME = "search_web"
+SEARCH_OFF = (
+    "Web search is off: the user has added no SearXNG server and not turned "
+    "on WebRouter in Settings > Network. Answer without searching, or read a "
+    "link the user gives with surfsense_read_web_page."
+)
 # As long as the dialog's box takes.
 MAX_QUERY = 500
 
@@ -61,24 +69,31 @@ def _search(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> st
         or not 1 <= page <= MAX_PAGES
     ):
         raise ToolCallError(f"page is a number from 1 to {MAX_PAGES}.")
+    try:
+        return _search_once(session, query, page)
+    except SearchChangedError:
+        # Turned off, or another chosen, while it ran: answer as a search started now would.
+        try:
+            return _search_once(session, query, page)
+        except SearchChangedError as error:
+            raise ToolCallError(SEARCH_OFF) from error
+
+
+def _search_once(session: Session, query: str, page: int) -> str:
     search = chosen_search(session)
     if search is None:
-        raise ToolCallError(
-            "Web search is off: the user has added no SearXNG server and not turned "
-            "on WebRouter in Settings > Network. Answer without searching, or read a "
-            "link the user gives with surfsense_read_web_page."
-        )
+        raise ToolCallError(SEARCH_OFF)
     # A page past the last contacts no one, so it asks nothing.
     if page > search.pages:
         return f"No more results for {query!r}."
     require_hosts(session, search.hosts, search.purpose, calling=False)
 
-    def reach_now(host: str) -> EgressDeniedError | None:
-        refusal = reach_host(session, host)
+    def reach_now(host: str) -> EgressDeniedError | SearchChangedError | None:
+        refusal = reach_host(session, host, search.purpose)
         session.commit()
         return refusal
 
-    async def reach(host: str) -> EgressDeniedError | None:
+    async def reach(host: str) -> EgressDeniedError | SearchChangedError | None:
         # Off the search's event loop, where no SQLite transaction may open.
         return await asyncio.to_thread(reach_now, host)
 

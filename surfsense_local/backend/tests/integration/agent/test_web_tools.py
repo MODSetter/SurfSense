@@ -1,5 +1,6 @@
 """The agent's web tools as opencode's MCP client calls them: a search, a page, a video."""
 
+import asyncio
 from collections.abc import Iterator
 
 import pytest
@@ -290,7 +291,7 @@ async def test_with_webrouter_on_a_search_has_one_page(
     """WebRouter takes no page offset, so the model is not offered page 2."""
     from modules.documents.web_sources.web_search import chosen_search
     from modules.documents.web_sources.web_search.searxng import Found
-    from modules.documents.web_sources.web_search.webrouter_search import (
+    from modules.documents.web_sources.web_search.webrouter_hosts import (
         WEBROUTER_HOSTS,
     )
 
@@ -336,7 +337,7 @@ async def test_with_webrouter_on_a_vendor_turned_off_during_the_search_receives_
     """The agent's search checks each vendor's host right before sending it the query too."""
     from web_router import ProviderError
 
-    from modules.documents.web_sources.web_search.webrouter_search import (
+    from modules.documents.web_sources.web_search.webrouter_hosts import (
         WEBROUTER_HOSTS,
     )
     from tests.integration.documents.web_sources.stand_in_webrouter import (
@@ -374,7 +375,7 @@ async def test_with_webrouter_on_only_the_vendor_that_answered_is_stamped_as_cal
     tools: ToolEndpoint, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Nimble answers at once, so the other five show no new call in Settings."""
-    from modules.documents.web_sources.web_search.webrouter_search import (
+    from modules.documents.web_sources.web_search.webrouter_hosts import (
         WEBROUTER_HOSTS,
     )
     from tests.integration.documents.web_sources.stand_in_webrouter import (
@@ -398,3 +399,73 @@ async def test_with_webrouter_on_only_the_vendor_that_answered_is_stamped_as_cal
     assert after["sdk.nimbleway.com"] != before["sdk.nimbleway.com"]
     for host in WEBROUTER_HOSTS[1:]:
         assert after[host] == before[host]
+
+
+async def test_with_webrouter_on_turning_search_off_during_the_search_stops_it(
+    tools: ToolEndpoint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Turned off while Nimble is answering: no later vendor is sent the query, and the
+    model is told search is off."""
+    from web_router import ProviderError
+
+    from modules.documents.web_sources.web_search.webrouter_hosts import (
+        WEBROUTER_HOSTS,
+    )
+    from tests.integration.documents.web_sources.stand_in_webrouter import (
+        Response,
+        Result,
+        vendors,
+    )
+
+    async def nimble_fails_after_search_is_turned_off() -> Exception:
+        off = await tools.client.post("/web-search/off")
+        assert off.status_code == 200, off.text
+        return ProviderError("nimble", "throttled", kind="rate_limit")
+
+    stand_in = vendors(
+        monkeypatch,
+        {
+            "nimble": nimble_fails_after_search_is_turned_off,
+            "tavily": Response([Result("https://tides.example/tavily", "From Tavily")]),
+        },
+    )
+    workspace_id = await tools.workspace()
+    await tools.client.put("/web-search/webrouter", json={"on": True})
+    await allow(tools, *WEBROUTER_HOSTS)
+
+    text, is_error = await tools.call(workspace_id, "search_web", {"query": "tides"})
+
+    assert is_error
+    assert text.startswith("Web search is off"), text
+    assert stand_in.asked == ["nimble"]
+
+
+async def test_with_webrouter_on_the_search_holds_no_lock_while_it_starts(
+    tools: ToolEndpoint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Before the first host is reached, the search builds its clients; Settings can still
+    be changed meanwhile."""
+    from modules.documents.web_sources.web_search import chosen_search
+    from modules.documents.web_sources.web_search.host_reach import Reach
+    from modules.documents.web_sources.web_search.searxng import Found
+    from modules.documents.web_sources.web_search.webrouter_hosts import (
+        WEBROUTER_HOSTS,
+    )
+
+    async def page(query: str, number: int, reach: Reach) -> list[Found]:
+        # What the search does before its first host: Settings written from elsewhere.
+        changed = await tools.client.put("/web-search/webrouter", json={"on": True})
+        assert changed.status_code == 200, changed.text
+        return [Found("https://tides.example/", "Tides", None)]
+
+    monkeypatch.setattr(chosen_search, "webrouter_page", page)
+    workspace_id = await tools.workspace()
+    await tools.client.put("/web-search/webrouter", json={"on": True})
+    await allow(tools, *WEBROUTER_HOSTS)
+
+    text, is_error = await asyncio.wait_for(
+        tools.call(workspace_id, "search_web", {"query": "tides"}), timeout=10
+    )
+
+    assert not is_error, text
+    assert "https://tides.example/" in text

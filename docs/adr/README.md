@@ -120,8 +120,8 @@ The Date is the day the decision was first written down. Source links are permal
 | 0089 | [Any image model changes a picture: one that takes pictures edits it, any other draws it again](0089-any-image-model-changes-a-picture.md) | Accepted |
 | 0090 | [A document waits on the server for the pictures it places](0090-a-document-waits-on-the-server-for-its-pictures.md) | Accepted |
 | 0091 | [From 2.4.0 on, SurfSense's own update key vouches for an update, not a certificate's name](0091-an-update-key-vouches-for-every-update-from-2-4-0-on.md) | Accepted |
-| 0092 | [SurfSense is free; licensing is off, the job packs ship in the app under Apache-2.0, and web search has no default server](0092-surfsense-is-free-and-licensing-is-off.md) | Accepted |
+| 0092 | [SurfSense is free; licensing is off, the job packs ship in the app under Apache-2.0, and web search has no default server](0092-surfsense-is-free-and-licensing-is-off.md) | Accepted, in part superseded by 0097 |
 | 0093 | [A GGUF another app downloaded is found in that app's folder and used where it lies, never copied](0093-a-gguf-another-app-downloaded-is-used-where-it-lies.md) | Accepted |
 | 0094 | [The star goes to a model that runs the agent here, and to a small one without a graphics card](0094-the-star-goes-to-a-model-that-runs-the-agent.md) | Accepted |
 | 0095 | [The agent scripts documents with a helper and a short skill, and a script that does not parse never runs](0095-documents-are-scripted-with-a-helper-and-a-short-skill.md) | Accepted |
-| 0096 | [WebRouter is a second web search, off until the user turns it on, and a named SearXNG server wins](0096-webrouter-is-a-second-opt-in-web-search.md) | Accepted |
+| 0097 | [WebRouter is a second web search, off until the user turns it on, and a named SearXNG server wins](0097-webrouter-is-a-second-opt-in-web-search.md) | Accepted |

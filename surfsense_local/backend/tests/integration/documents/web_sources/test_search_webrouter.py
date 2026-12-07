@@ -13,9 +13,13 @@ from modules.documents.web_sources.web_search.searxng import (
     Found,
     SearchUnreachableError,
 )
-from modules.documents.web_sources.web_search.webrouter_search import WEBROUTER_HOSTS
+from modules.documents.web_sources.web_search.webrouter_hosts import WEBROUTER_HOSTS
 from tests.integration.documents.web_sources.conftest import SearchServer, allow
-from tests.integration.documents.web_sources.stand_in_site import found, results
+from tests.integration.documents.web_sources.stand_in_site import (
+    found,
+    results,
+    searxng,
+)
 from tests.integration.documents.web_sources.stand_in_webrouter import (
     Response,
     Result,
@@ -23,6 +27,7 @@ from tests.integration.documents.web_sources.stand_in_webrouter import (
     turn_off,
     vendors,
 )
+from tests.mcp_test_server import serving
 
 pytestmark = pytest.mark.integration
 
@@ -196,3 +201,66 @@ async def test_only_the_vendor_that_answered_is_stamped_as_called(
     assert after["sdk.nimbleway.com"] != before["sdk.nimbleway.com"]
     for host in WEBROUTER_HOSTS[1:]:
         assert after[host] == before[host]
+
+
+async def test_turning_search_off_during_the_search_stops_it(
+    client: AsyncClient, workspace_id: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Turned off while Nimble is answering: when Nimble fails, no later vendor is sent
+    the query, and the dialog says search is off."""
+
+    async def nimble_fails_after_search_is_turned_off() -> Exception:
+        off = await client.post("/web-search/off")
+        assert off.status_code == 200, off.text
+        return ProviderError("nimble", "throttled", kind="rate_limit")
+
+    stand_in = vendors(
+        monkeypatch,
+        {
+            "nimble": nimble_fails_after_search_is_turned_off,
+            "tavily": Response([Result("https://tides.example/tavily")]),
+        },
+    )
+    await client.put(SETTING, json={"on": True})
+    await allow(client, *WEBROUTER_HOSTS)
+
+    searched = await client.post(search_url(workspace_id), json={"query": "tides"})
+
+    assert searched.status_code == 409, searched.text
+    assert searched.json()["detail"]["code"] == "search_server_none"
+    assert stand_in.asked == ["nimble"]
+
+
+async def test_a_server_named_during_the_search_answers_in_its_place(
+    client: AsyncClient, workspace_id: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A server named while Nimble is answering wins, as it would have at the start: no
+    later vendor is sent the query, and the server answers it."""
+    asked: list = []
+    answers = [results(found("https://tides.example/own", "From our server"))]
+
+    with serving(searxng(lambda _: answers.pop(0), asked)) as base:
+
+        async def nimble_fails_after_a_server_is_named() -> Exception:
+            chosen = await client.put("/web-search/server", json={"url": base})
+            assert chosen.status_code == 200, chosen.text
+            return ProviderError("nimble", "throttled", kind="rate_limit")
+
+        stand_in = vendors(
+            monkeypatch,
+            {
+                "nimble": nimble_fails_after_a_server_is_named,
+                "tavily": Response([Result("https://tides.example/tavily")]),
+            },
+        )
+        await client.put(SETTING, json={"on": True})
+        await allow(client, *WEBROUTER_HOSTS)
+
+        searched = await client.post(search_url(workspace_id), json={"query": "tides"})
+
+    assert searched.status_code == 200, searched.text
+    assert [row["url"] for row in searched.json()["results"]] == [
+        "https://tides.example/own"
+    ]
+    assert stand_in.asked == ["nimble"]
+    assert len(asked) == 1

@@ -1,6 +1,6 @@
 # ADR 0092: SurfSense is free; licensing is off, the job packs ship in the app under Apache-2.0, and web search has no default server
 
-- **Status:** Accepted
+- **Status:** Accepted; in part superseded by [ADR 0097](0097-webrouter-is-a-second-opt-in-web-search.md): web search staying off until the user names a SearXNG server; the user may also turn WebRouter on
 - **Date:** 2026-11-21
 - **Supersedes:** [ADR 0047](0047-premium-plugins-are-source-available.md), [ADR 0067](0067-b2b-jobs-ship-as-paid-plugins.md), [ADR 0080](0080-surfsense-sells-one-business-license-priced-per-person.md) and [ADR 0082](0082-the-license-server-delivers-job-packs-from-private-releases.md); in part [ADR 0054](0054-surfsenses-plugins-run-on-one-plugin-host.md), its paid plugins and their licence check, and [ADR 0081](0081-surfsenses-scrapers-retire-and-web-pages-and-search-stay-free.md), web search going to SurfSense's own SearXNG server
 - **Source:** maintainer decisions, 21 Nov 2026 (no permalink)

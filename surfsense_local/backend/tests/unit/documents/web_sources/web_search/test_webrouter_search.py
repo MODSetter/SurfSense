@@ -11,6 +11,7 @@ import pytest
 from tavily import AsyncTavilyClient
 from web_router import AsyncWebRouter, DeadlineExceededError, ProviderError
 from web_router.constants import (
+    AUTO_KEYLESS,
     KEENABLE_BASE_URL,
     PARALLEL_MCP_BASE_URL,
     YOU_MCP_BASE_URL,
@@ -21,13 +22,17 @@ from web_router.providers.nimble import NimbleProvider
 from web_router.registry import get_provider_class
 
 from modules.documents.web_sources.web_search import webrouter_search
+from modules.documents.web_sources.web_search.host_reach import SearchChangedError
 from modules.documents.web_sources.web_search.searxng import (
     Found,
     SearchFailedError,
     SearchUnreachableError,
 )
+from modules.documents.web_sources.web_search.webrouter_hosts import WEBROUTER_HOSTS
 from modules.documents.web_sources.web_search.webrouter_search import (
+    HOP_SHARE,
     KEYLESS_CHAIN,
+    TIMEOUT_S,
     search_arguments,
     webrouter_page,
 )
@@ -88,14 +93,20 @@ def routed(
 
 
 class Reached:
-    """The per-host check, allowing every host but `refused`; the hosts it was asked about."""
+    """The per-host check, allowing every host but `refused`; the hosts it was asked about.
+    From `changed_at` on, the user has turned search off or chosen another."""
 
-    def __init__(self, *refused: str) -> None:
+    def __init__(self, *refused: str, changed_at: str | None = None) -> None:
         self.refused = set(refused)
+        self.changed_at = changed_at
         self.asked: list[str] = []
 
-    async def __call__(self, host: str) -> EgressDeniedError | None:
+    async def __call__(
+        self, host: str
+    ) -> EgressDeniedError | SearchChangedError | None:
         self.asked.append(host)
+        if host == self.changed_at:
+            return SearchChangedError()
         if host in self.refused:
             return EgressDeniedError(f"host:{host}")
         return None
@@ -162,7 +173,7 @@ async def test_only_the_vendors_the_user_was_asked_about_are_tried_in_order(
     assert await webrouter_page("tides", 0, reached) == []
 
     assert router.vendors == NAMES
-    assert reached.asked == list(webrouter_search.WEBROUTER_HOSTS)
+    assert reached.asked == list(WEBROUTER_HOSTS)
 
 
 async def test_the_first_vendor_with_results_answers_and_no_later_one_is_sent_anything(
@@ -198,11 +209,44 @@ async def test_every_host_turned_off_asks_again_and_sends_nothing(
     router = routed(monkeypatch, {})
 
     with pytest.raises(EgressDeniedError) as refusal:
-        await webrouter_page("tides", 0, Reached(*webrouter_search.WEBROUTER_HOSTS))
+        await webrouter_page("tides", 0, Reached(*WEBROUTER_HOSTS))
 
-    assert refusal.value.hosts == list(webrouter_search.WEBROUTER_HOSTS)
+    assert refusal.value.hosts == list(WEBROUTER_HOSTS)
     assert refusal.value.purpose == "webrouter_search"
     assert router.searched == []
+
+
+async def test_a_search_turned_off_or_changed_on_the_way_stops_there(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nimble failed; by Tavily's turn the user had turned search off, so it is sent nothing."""
+    router = routed(monkeypatch, {"nimble": THROTTLED, "tavily": TIDES})
+
+    with pytest.raises(SearchChangedError):
+        await webrouter_page("tides", 0, Reached(changed_at="api.tavily.com"))
+
+    assert router.vendors == ["nimble"]
+
+
+async def test_each_vendor_but_the_last_gets_at_most_half_the_time_left(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A first vendor that hangs would otherwise take the whole search, and no other
+    would be asked."""
+    router = routed(monkeypatch, dict.fromkeys(NAMES[:-1], THROTTLED))
+
+    await webrouter_page("tides", 0, Reached())
+
+    timeouts = [options["timeout"] for _, options in router.searched]
+    assert len(timeouts) == len(NAMES)
+    assert all(timeout <= TIMEOUT_S * HOP_SHARE for timeout in timeouts[:-1])
+    assert timeouts[-1] > TIMEOUT_S * HOP_SHARE
+
+
+def test_the_six_are_webrouters_own_keyless_search_order() -> None:
+    """Fails when a WebRouter upgrade adds, drops or reorders a keyless vendor, so the
+    consent question and the docs move with it."""
+    assert tuple((name, options) for name, options, _ in KEYLESS_CHAIN) == AUTO_KEYLESS
 
 
 def test_webrouter_knows_every_vendor_in_the_chain() -> None:
@@ -227,7 +271,7 @@ def test_the_hosts_asked_about_are_the_hosts_webrouter_calls() -> None:
                 KEENABLE_BASE_URL,
             )
         )
-        == webrouter_search.WEBROUTER_HOSTS
+        == WEBROUTER_HOSTS
     )
 
 

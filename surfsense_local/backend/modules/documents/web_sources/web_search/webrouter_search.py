@@ -14,7 +14,10 @@ from web_router import (
 )
 
 from modules.documents.web_sources.link_consent import WEBROUTER_SEARCH
-from modules.documents.web_sources.web_search.host_reach import Reach
+from modules.documents.web_sources.web_search.host_reach import (
+    Reach,
+    SearchChangedError,
+)
 from modules.documents.web_sources.web_search.nimble_host_only import (
     nimble_on_its_host,
 )
@@ -23,24 +26,21 @@ from modules.documents.web_sources.web_search.searxng import (
     SearchFailedError,
     SearchUnreachableError,
 )
+from modules.documents.web_sources.web_search.tavily_host_only import (
+    tavily_on_its_host,
+)
+from modules.documents.web_sources.web_search.webrouter_hosts import (
+    KEYLESS_CHAIN,
+)
 from modules.egress.service import HOST_PREFIX, EgressDeniedError
 
-# The keyless vendors a search may try, in order, each with the host it calls. SurfSense
-# walks them itself rather than through WebRouter's own fallback, so each host is checked
-# right before it is sent the query, and a vendor a later WebRouter adds is never asked.
-KEYLESS_CHAIN = (
-    ("nimble", {"allow_keyless": True}, "sdk.nimbleway.com"),
-    ("tavily", {"allow_keyless": True}, "api.tavily.com"),
-    ("you-mcp", {}, "api.you.com"),
-    ("exa-mcp", {}, "mcp.exa.ai"),
-    ("parallel-mcp", {}, "search.parallel.ai"),
-    ("keenable", {"allow_keyless": True}, "api.keenable.ai"),
-)
-WEBROUTER_HOSTS = tuple(host for _, _, host in KEYLESS_CHAIN)
 # Up to ten results, one page: WebRouter's search takes a count but no page offset.
 RESULTS = 10
 # For the whole search, as long as a SearXNG server is given; one tier answered in 2 to 9 s.
 TIMEOUT_S = 30.0
+# Each vendor but the last gets at most this share of the time left, so one that hangs
+# leaves the rest time to answer, as WebRouter's own fallback does.
+HOP_SHARE = 0.5
 _NOT_REACHED = frozenset({"unreachable", "network_blocked", "timeout"})
 # Parallel's MCP maps only a result count; WebRouter refuses it a depth before sending anything.
 _NO_DEPTH = frozenset({"parallel-mcp"})
@@ -74,20 +74,28 @@ async def webrouter_page(query: str, page: int, reach: Reach) -> list[Found]:
     async with (
         AsyncWebRouter(**router_options()) as router,
         nimble_on_its_host() as nimble,
+        tavily_on_its_host() as tavily,
     ):
-        for name, _, host in KEYLESS_CHAIN:
+        # Two SDKs WebRouter would build to follow redirects and send more than the
+        # query; the other four it builds itself, with redirects pinned off.
+        own_clients = {"nimble": nimble, "tavily": tavily}
+        for number, (name, _, host) in enumerate(KEYLESS_CHAIN, start=1):
             left = deadline - time.monotonic()
             if left <= 0:
                 failures.append(DeadlineExceededError(name, TIMEOUT_S))
                 break
-            if await reach(host) is not None:
+            refusal = await reach(host)
+            if isinstance(refusal, SearchChangedError):
+                raise refusal
+            if refusal is not None:
                 refused.append(host)
                 continue
+            last = number == len(KEYLESS_CHAIN)
             try:
                 response = await router.search(
                     query,
-                    provider=nimble if name == "nimble" else name,
-                    timeout=left,
+                    provider=own_clients.get(name, name),
+                    timeout=left if last else left * HOP_SHARE,
                     data_apis=False,
                     **search_arguments(name),
                 )

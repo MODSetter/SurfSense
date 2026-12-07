@@ -85,6 +85,10 @@ dependencies = [
     "pyobjc-framework-Quartz>=12.2.2; sys_platform == 'darwin'",
     "pyobjc-framework-Vision>=12.2.2; sys_platform == 'darwin'",
     "webrouter==0.17.0",
+    # Web search replaces these two SDKs' HTTP clients (web_search/*_host_only.py),
+    # so they are pinned with WebRouter, not left to its ranges.
+    "nimble-python==1.6.0",
+    "tavily-python==0.8.5",
 ]
 
 [dependency-groups]

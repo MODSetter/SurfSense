@@ -16,10 +16,7 @@ from modules.documents.web_sources.web_search.search_server import (
     webrouter_on,
 )
 from modules.documents.web_sources.web_search.searxng import Found, searxng_page
-from modules.documents.web_sources.web_search.webrouter_search import (
-    WEBROUTER_HOSTS,
-    webrouter_page,
-)
+from modules.documents.web_sources.web_search.webrouter_hosts import WEBROUTER_HOSTS
 
 # Pages a search shows at most, Show more asking for each.
 MAX_PAGES = 5
@@ -60,3 +57,13 @@ async def _searxng(
     if (refusal := await reach(host)) is not None:
         raise refusal
     return await searxng_page(server, query, page)
+
+
+async def webrouter_page(query: str, page: int, reach: Reach) -> list[Found]:
+    # Imported where a search runs: every install starts the API, and most never turn
+    # WebRouter on, so it is not loaded, nor its data files read, until then.
+    from modules.documents.web_sources.web_search.webrouter_search import (
+        webrouter_page as page_through_webrouter,
+    )
+
+    return await page_through_webrouter(query, page, reach)
