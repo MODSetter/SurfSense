@@ -31,6 +31,9 @@ from modules.documents.web_sources.source_text.source_markdown import (
 from modules.documents.web_sources.youtube_reading.default_caption import (
     default_caption_language,
 )
+from modules.documents.web_sources.youtube_reading.spoken_language import (
+    spoken_language,
+)
 from modules.documents.web_sources.youtube_reading.transcript_tracks import (
     chosen_track,
 )
@@ -44,7 +47,8 @@ from shared.config import get_storage_settings
 # The library sends without a timeout, and a stalled connection would hold the
 # worker's thread with no cancel reaching it.
 TIMEOUT = (10, 30)
-# Its answer carries the video's title, channel, description and default track.
+# Its answer carries the video's title, channel, description, default track and
+# audio tracks.
 _PLAYER_PATH = "/youtubei/v1/player"
 
 
@@ -57,6 +61,7 @@ class _YouTubeOnly(requests.Session):
         super().__init__()
         self.details: dict[str, Any] = {}
         self.default_language: str | None = None
+        self.spoken_language: str | None = None
         self.hooks["response"].append(self._keep_details)
 
     def request(self, method: str | bytes, url: str | bytes, **kwargs: Any):
@@ -76,6 +81,7 @@ class _YouTubeOnly(requests.Session):
                 player = response.json()
                 self.details = player.get("videoDetails") or {}
                 self.default_language = default_caption_language(player)
+                self.spoken_language = spoken_language(player)
 
 
 def read_video(url: str, reach: HostCheck) -> Pulled:
@@ -108,11 +114,12 @@ def _transcript(
 ) -> tuple[Transcript, FetchedTranscript]:
     try:
         tracks = YouTubeTranscriptApi(http_client=session).list(video)
-        # Listing fetched the player's answer, so the session now holds its default.
+        # Listing fetched the player's answer, so the session now holds what it said.
         track = chosen_track(
             tracks,
             session.default_language,
             lambda: preferred_languages(get_storage_settings().shell_settings_dir),
+            session.spoken_language,
         )
         if track is None:
             raise ReadFailedError(Why.NO_TRANSCRIPT)
