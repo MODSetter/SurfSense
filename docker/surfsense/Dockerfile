@@ -73,6 +73,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && rm -rf /var/lib/apt/lists/*
 
 FROM python AS backend
+ARG TARGETARCH
+# miniaudio has no aarch64 Linux wheel; on arm64 uv compiles it (cffi), which needs a
+# compiler and Python's headers. This stage only: the app stage copies the venv alone.
+RUN if [ "$TARGETARCH" = "arm64" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends build-essential python3.12-dev \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_PYTHON=/usr/bin/python3.12 UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
 # The backend depends on the plugin manifest rules by a path into backend/.
