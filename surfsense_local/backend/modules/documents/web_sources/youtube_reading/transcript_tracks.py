@@ -23,12 +23,16 @@ def chosen_track(
     tracks = list(tracks)
     written = [t for t in tracks if not t.is_generated]
     generated = [t for t in tracks if t.is_generated]
-    in_spoken = [t for t in generated if _language(t.language_code) == spoken]
-    own = next(iter(in_spoken or generated), None)
-    if own is None:
+    # Written before generated, so a person's track wins within a language.
+    in_spoken = [t for t in written + generated if _language(t.language_code) == spoken]
+    if in_spoken:
+        return in_spoken[0]
+    if not generated:
         return _unspoken_choice(written, default_language, preferred)
-    language = _language(own.language_code)
-    return next((t for t in written if _language(t.language_code) == language), own)
+    language = _language(generated[0].language_code)
+    return next(
+        (t for t in written if _language(t.language_code) == language), generated[0]
+    )
 
 
 def _unspoken_choice(

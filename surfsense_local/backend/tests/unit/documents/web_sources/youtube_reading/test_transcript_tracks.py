@@ -170,3 +170,19 @@ def test_an_original_audio_without_a_track_falls_back_to_youtubes_first() -> Non
 
     assert chosen is not None
     assert chosen.language_code == "de"
+
+
+def test_a_persons_track_in_the_original_audio_beats_youtubes_in_another() -> None:
+    """YouTube generated a track for a dub only; the person's holds what was said."""
+    chosen = chosen_track([track("en"), track("de", generated=True)], spoken="en")
+
+    assert chosen is not None
+    assert chosen.language_code == "en"
+
+
+def test_the_original_audio_outranks_the_creators_default() -> None:
+    """With no track of YouTube's own, the audio still says what was spoken."""
+    chosen = chosen_track([track("de"), track("en")], "de", spoken="en")
+
+    assert chosen is not None
+    assert chosen.language_code == "en"
