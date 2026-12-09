@@ -64,6 +64,14 @@ export const VARIANTS = {
       sha256: "2fe91bda793e233c6ff306690f7285e32f0271c0c28974aa3c791497680da04d", // pragma: allowlist secret
     },
   },
+  // The Docker image on an arm64 host (Apple Silicon under Docker, Graviton). The
+  // desktop has no Linux arm64 build, so this target has a variant and no TARGETS entry.
+  "linux-arm64": {
+    cpu: {
+      asset: `llama-${BUILD}-bin-ubuntu-arm64.tar.gz`,
+      sha256: "1fa3697d5b5af93962e2f4d9793abf0c6739438d88952ef1d6d337fa92d0f7f6", // pragma: allowlist secret
+    },
+  },
 }
 
 /** The pinned build for a target, the desktop's unless a variant is named. */

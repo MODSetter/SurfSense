@@ -3,7 +3,7 @@ import test from "node:test"
 
 import { HOSTS, RIPGREP_VERSION, VERSION } from "./pins.mjs"
 
-const SHIPPED = ["darwin-arm64", "linux-x64", "win32-x64"]
+const SHIPPED = ["darwin-arm64", "linux-arm64", "linux-x64", "win32-x64"]
 
 test("every platform the app ships has opencode and ripgrep pinned", () => {
   assert.deepEqual(Object.keys(HOSTS).sort(), SHIPPED)
