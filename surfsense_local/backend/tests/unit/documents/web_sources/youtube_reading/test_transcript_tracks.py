@@ -141,3 +141,48 @@ def test_the_users_languages_are_not_read_when_something_else_decides() -> None:
 def test_a_video_without_tracks_has_none() -> None:
     """No captions at all."""
     assert chosen_track([]) is None
+
+
+def test_a_dubbed_videos_track_is_the_one_in_its_original_audio() -> None:
+    """YouTube generates a track per dub, so the first generated one may be a dub's."""
+    tracks = [track("bn", generated=True), track("en", generated=True)]
+
+    chosen = chosen_track(tracks, spoken="en")
+
+    assert chosen is not None
+    assert chosen.language_code == "en"
+
+
+def test_a_persons_track_in_the_original_audios_language_comes_first() -> None:
+    """As for a video with one audio."""
+    tracks = [track("bn", generated=True), track("en", generated=True), track("en-US")]
+
+    chosen = chosen_track(tracks, spoken="en")
+
+    assert chosen is not None
+    assert chosen.language_code == "en-US"
+    assert not chosen.is_generated
+
+
+def test_an_original_audio_without_a_track_falls_back_to_youtubes_first() -> None:
+    """Captions in another language beat no transcript."""
+    chosen = chosen_track([track("de", generated=True)], spoken="en")
+
+    assert chosen is not None
+    assert chosen.language_code == "de"
+
+
+def test_a_persons_track_in_the_original_audio_beats_youtubes_in_another() -> None:
+    """YouTube generated a track for a dub only; the person's holds what was said."""
+    chosen = chosen_track([track("en"), track("de", generated=True)], spoken="en")
+
+    assert chosen is not None
+    assert chosen.language_code == "en"
+
+
+def test_the_original_audio_outranks_the_creators_default() -> None:
+    """With no track of YouTube's own, the audio still says what was spoken."""
+    chosen = chosen_track([track("de"), track("en")], "de", spoken="en")
+
+    assert chosen is not None
+    assert chosen.language_code == "en"
