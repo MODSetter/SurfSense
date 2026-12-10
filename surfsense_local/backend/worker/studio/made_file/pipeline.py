@@ -27,13 +27,25 @@ def _page_text(data: bytes) -> str:
         raise UnreadableDocumentError("not UTF-8") from error
 
 
+def _markdown_text(data: bytes) -> str:
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise UnreadableDocumentError("not UTF-8") from error
+
+
 _TEXT: dict[str, Callable[[bytes], str]] = {
     "pdf": pdf_text,
     "docx": word_text,
     "pptx": deck_text,
     "xlsx": workbook_summary,
     "html": _page_text,
+    "summary": _markdown_text,
 }
+
+
+# The script formats name themselves; the two the agent writes outright do not.
+_NAMES = {**FORMAT_NAMES, "html": "web page", "summary": "Markdown document"}
 
 
 class MadeFileUnreadableError(RuntimeError):
@@ -45,7 +57,7 @@ def built(artifact: Artifact, title: str) -> Built:
     primary = next(
         (f for f in artifact.files if f.role is ArtifactFileRole.PRIMARY), None
     )
-    name = FORMAT_NAMES.get(artifact.format, artifact.format)
+    name = _NAMES.get(artifact.format, artifact.format)
     if primary is None:
         raise MadeFileUnreadableError("The kept file is missing.")
     path = get_storage_settings().data_dir / primary.storage_key

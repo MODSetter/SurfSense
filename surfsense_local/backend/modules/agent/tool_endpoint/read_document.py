@@ -14,12 +14,15 @@ from modules.agent.tool_endpoint.script_page import (
 )
 from modules.agent.tool_endpoint.tool import Tool, ToolCallError
 from modules.agent.tool_endpoint.turn_scope import TurnScope
+from modules.artifacts.made_file import made_by
+from modules.artifacts.markdown_documents.saved_markdown import MARKDOWN_TOOL
 from modules.artifacts.models import Artifact
 from modules.artifacts.revised_copies.revision import revision_of
 from modules.artifacts.script_documents.service import MADE_IN_STUDIO
 from modules.artifacts.script_documents.spec import FORMAT_NAMES, document_script
 from modules.artifacts.script_documents.version import version_of
 from modules.artifacts.studio_documents.recipe import studio_made
+from modules.artifacts.web_pages.saved_page import PAGE_TOOL
 from modules.documents.models import DocumentStatus
 
 LISTING: dict[str, Any] = {
@@ -102,6 +105,7 @@ def read(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> str:
         raise ToolCallError(MADE_IN_STUDIO)
     version = version_of(named.artifact_metadata)
     if version is None or document_script(named.artifact_metadata) is None:
+        _refuse_saved_file(artifact_id, named.artifact_metadata)
         raise ToolCallError(
             f"Artifact {artifact_id} was made by Studio and keeps no script, so it "
             "has no script to read or change here."
@@ -185,6 +189,21 @@ def _status(artifact: Artifact) -> str:
         reason = (document.error_message or "").strip().splitlines()[:1]
         return f"which failed ({reason[0]})" if reason else "which failed"
     return document.status.value
+
+
+# What the agent saved from a file of its own: the file is its source, not a script.
+_SAVED_FILES = {PAGE_TOOL: "a web page", MARKDOWN_TOOL: "a Markdown document"}
+
+
+def _refuse_saved_file(artifact_id: int, metadata: dict[str, Any] | None) -> None:
+    """Name the working file of a page or document the agent saved, so it edits that."""
+    made = made_by(metadata) or {}
+    kind, path = _SAVED_FILES.get(made.get("tool", "")), made.get("path")
+    if kind is not None and isinstance(path, str):
+        raise ToolCallError(
+            f"Artifact {artifact_id} is {kind} you saved from a file, so it keeps "
+            f"no script: edit {path} and save it again with artifact_id {artifact_id}."
+        )
 
 
 READ_DOCUMENT = Tool(listing=LISTING, run=read)
