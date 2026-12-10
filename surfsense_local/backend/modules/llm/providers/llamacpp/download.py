@@ -32,6 +32,11 @@ class ChecksumMismatchError(ValueError):
         )
 
 
+def partial_path(destination: Path) -> Path:
+    """Where `destination`'s bytes wait until the whole file is verified."""
+    return destination.with_suffix(destination.suffix + ".part")
+
+
 async def download_gguf(
     url: str,
     destination: Path,
@@ -45,7 +50,7 @@ async def download_gguf(
     present and verified, so the router never discovers a partial model. A
     cancelled download keeps the `.part` for a later resume.
     """
-    partial = destination.with_suffix(destination.suffix + ".part")
+    partial = partial_path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     already = partial.stat().st_size if partial.exists() else 0
 

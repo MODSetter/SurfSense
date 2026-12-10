@@ -754,8 +754,9 @@ curated chat build is priced first, from the shape its entry commits and
 through the same estimate its row shows, and one that is `TOO_BIG` here ends the
 job with the refusal a searched build gets; a build that only spills installs
 with no confirmation, as the screen's own rule says. Before any byte moves, the
-files not yet on disk plus 1 GiB must fit in the disk's free space, or the job
-ends with how much room the download needs.
+files not yet on disk, less what their `.part`s already hold, plus 1 GiB must
+fit in the disk's free space, or the job ends with how much room the download
+needs.
 Then the install record is written,
 `reprice()` rewrites the preset, the job waits for the router to list the
 model and forwards its load progress, and with `select` the model becomes the

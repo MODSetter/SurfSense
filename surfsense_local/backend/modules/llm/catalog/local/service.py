@@ -43,7 +43,7 @@ from modules.llm.catalog.local.engines.onnxruntime.engine import OnnxRuntimeEngi
 from modules.llm.catalog.local.engines.sdcpp.engine import SdCppEngine
 from modules.llm.catalog.local.install import download
 from modules.llm.catalog.local.install.codes import InstallCode
-from modules.llm.catalog.local.install.disk_room import refuse_without_room
+from modules.llm.catalog.local.install.disk_room import bytes_left, refuse_without_room
 from modules.llm.catalog.local.install.plan import InstallPlan, InstallRefusedError
 from modules.llm.catalog.local.install.storage_available import (
     refuse_while_storage_is_missing,
@@ -400,9 +400,8 @@ class LocalCatalogService:
             return checked  # nothing is fetched, so the disk has nothing to hold
         folder = self._folder(plan.engine)
         fetched = sum(
-            f.size_bytes
+            bytes_left(folder / engine.landing(f, checked.model_id), f.size_bytes)
             for f in checked.build.files
-            if not (folder / engine.landing(f, checked.model_id)).exists()
         )
         refuse_without_room(folder, fetched)
         return checked
