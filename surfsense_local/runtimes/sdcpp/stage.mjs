@@ -28,7 +28,7 @@ function option(name) {
 const VARIANT = option("variant") ?? "vulkan"
 // Absolute: each stage runs its server by path with the stage as its working directory.
 const OUT = resolve(option("out") ?? fileURLToPath(new URL("../../electron/sdcpp", import.meta.url)))
-const HOSTS = ["darwin-arm64", "linux-x64", "win32-x64"]
+const HOSTS = ["darwin-arm64", "linux-arm64", "linux-x64", "win32-x64"]
 
 /** Prove the server starts from its own directory and finds its libraries. */
 function verifyStage(stage) {

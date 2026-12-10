@@ -48,9 +48,19 @@ RUN mkdir -p electron && node runtimes/opencode/stage.mjs
 # variant: one source per runtime, shared with the desktop (ADR 0073, gpu.md).
 # On the final image's Ubuntu, so what links here runs there.
 FROM ${UBUNTU_IMAGE} AS toolchain
+ARG TARGETARCH
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates git cmake ninja-build g++ unzip libgomp1 \
     && rm -rf /var/lib/apt/lists/*
+# arm64: ggml's CPU variants go up to armv9.2-a+sme, which GCC 13 rejects; GCC 14 first
+# on PATH compiles them. amd64 keeps the default compiler.
+RUN if [ "$TARGETARCH" = "arm64" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends gcc-14 g++-14 \
+        && rm -rf /var/lib/apt/lists/* \
+        && for t in cc gcc; do ln -s /usr/bin/gcc-14 /usr/local/bin/$t; done \
+        && for t in c++ g++; do ln -s /usr/bin/g++-14 /usr/local/bin/$t; done \
+        && c++ --version | head -1; \
+    fi
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 WORKDIR /src/surfsense_local
 COPY surfsense_local/runtimes/ runtimes/
@@ -73,6 +83,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && rm -rf /var/lib/apt/lists/*
 
 FROM python AS backend
+ARG TARGETARCH
+# miniaudio has no aarch64 Linux wheel; on arm64 uv compiles it (cffi), which needs a
+# compiler and Python's headers. This stage only: the app stage copies the venv alone.
+RUN if [ "$TARGETARCH" = "arm64" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends build-essential python3.12-dev \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_PYTHON=/usr/bin/python3.12 UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
 # The backend depends on the plugin manifest rules by a path into backend/.
