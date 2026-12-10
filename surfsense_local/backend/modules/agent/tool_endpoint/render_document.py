@@ -27,7 +27,7 @@ from modules.agent.tool_endpoint.rendered_label import (
     first_line,
     queued_line,
 )
-from modules.agent.tool_endpoint.same_title_documents import refuse_same_title
+from modules.agent.tool_endpoint.same_title_documents import claiming_title
 from modules.agent.tool_endpoint.script_check import ScriptSyntaxError, checked_script
 from modules.agent.tool_endpoint.selected_images import refuse_unselected_images
 from modules.agent.tool_endpoint.tool import (
@@ -167,8 +167,6 @@ def render(
     request = _request(arguments)
     refuse_unselected_images(scope, request.images)
     _refuse_unselected_template(session, scope, request)
-    if request.base_artifact_id is None and scope.known:
-        refuse_same_title(session, scope.thread_id, request.title, request.format)
     # A script that does not parse never reaches Studio: brackets left open are
     # closed with a note, anything else comes back with its line and a hint, as
     # one of the turn's failed runs.
@@ -177,7 +175,13 @@ def render(
     except ScriptSyntaxError as refused:
         raise FailedRunError(f"{refused}\n{STOP_RULE}") from refused
     request = replace(request, script=script)
-    started = _start(session, scope, request)
+    with claiming_title(
+        session,
+        scope.thread_id,
+        request.title if request.base_artifact_id is None and scope.known else None,
+        request.format,
+    ):
+        started = _start(session, scope, request)
     if started.waits_for:
         waiting = RenderedArtifact(started.artifact_id, started.title, started.version)
         return _noted(

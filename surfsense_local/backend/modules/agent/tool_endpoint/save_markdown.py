@@ -24,7 +24,7 @@ from modules.agent.tool_endpoint.rendered_label import (
     first_line,
     queued_line,
 )
-from modules.agent.tool_endpoint.same_title_documents import refuse_same_title
+from modules.agent.tool_endpoint.same_title_documents import claiming_title
 from modules.agent.tool_endpoint.tool import Tool, ToolCallError
 from modules.agent.tool_endpoint.turn_scope import TurnScope
 from modules.artifacts.markdown_documents.saved_markdown import (
@@ -91,19 +91,23 @@ def save(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> str:
     request = _request(arguments)
     file = _working_file(scope.folder, request.path)
     text = _text(file)
-    if request.base_artifact_id is None and scope.known:
-        refuse_same_title(session, scope.thread_id, request.title, MARKDOWN_FORMAT)
     working = file.relative_to(scope.folder.resolve()).as_posix()
     try:
-        artifact = save_markdown_version(
+        with claiming_title(
             session,
-            scope.workspace_id,
-            title=request.title,
-            text=text.encode("utf-8"),
-            working_path=working,
-            base_artifact_id=request.base_artifact_id,
-            chat_thread_id=scope.thread_id if scope.known else None,
-        )
+            scope.thread_id,
+            request.title if request.base_artifact_id is None and scope.known else None,
+            MARKDOWN_FORMAT,
+        ):
+            artifact = save_markdown_version(
+                session,
+                scope.workspace_id,
+                title=request.title,
+                text=text.encode("utf-8"),
+                working_path=working,
+                base_artifact_id=request.base_artifact_id,
+                chat_thread_id=scope.thread_id if scope.known else None,
+            )
     except MarkdownRefusedError as refused:
         session.rollback()
         raise ToolCallError(str(refused)) from refused

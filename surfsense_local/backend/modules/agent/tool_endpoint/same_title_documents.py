@@ -5,6 +5,10 @@ document (Gemma 4 31B in 5 of 18 ladder runs, 08-model-ladder-results). Another
 format under the same title is a new document ("now a PDF version").
 """
 
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,6 +21,31 @@ from modules.documents.models import Document, DocumentStatus
 
 # A failed or cancelled version is no document the user has.
 _KEPT = (DocumentStatus.PENDING, DocumentStatus.PROCESSING, DocumentStatus.READY)
+
+# opencode runs a step's calls together, in threads of this one process: the
+# check and the version it guards are claimed under one lock, or two calls
+# with one title both pass the check and each makes a v1. Process-local is
+# enough while the tool endpoint runs in the one API process (api/server.py:
+# uvicorn's default single worker); more workers would need a database-level
+# claim instead.
+_claiming = threading.Lock()
+
+
+@contextmanager
+def claiming_title(
+    session: Session, thread_id: int, title: str | None, format: object
+) -> Iterator[None]:
+    """Refuse a same title, then let the caller create its version, serialized.
+
+    `title` is None when there is nothing to refuse (an edit naming its
+    artifact, or a thread the check cannot see); the creation is still
+    serialized, as make_image's start always was. The creating transaction
+    commits inside the block; waiting for the job stays outside it.
+    """
+    with _claiming:
+        if title is not None:
+            refuse_same_title(session, thread_id, title, format)
+        yield
 
 
 def refuse_same_title(

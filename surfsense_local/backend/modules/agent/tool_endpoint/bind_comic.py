@@ -14,7 +14,7 @@ from modules.agent.tool_endpoint.rendered_label import (
     first_line,
     queued_line,
 )
-from modules.agent.tool_endpoint.same_title_documents import refuse_same_title
+from modules.agent.tool_endpoint.same_title_documents import claiming_title
 from modules.agent.tool_endpoint.tool import Tool, ToolCallError
 from modules.agent.tool_endpoint.turn_scope import TurnScope
 from modules.artifacts.comic.bound_comic import (
@@ -113,30 +113,34 @@ def bind(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> str:
     began = time.monotonic()
     scope.require_known()
     request = _request(arguments)
-    if request.base_artifact_id is None:
-        refuse_same_title(session, scope.thread_id, request.title, FORMAT)
     try:
-        artifact = create_bound_comic(
+        with claiming_title(
             session,
-            scope.workspace_id,
             scope.thread_id,
-            title=request.title,
-            pages=request.pages,
-            layout=request.layout,
-            direction=request.direction,
-            base_artifact_id=request.base_artifact_id,
-        )
+            request.title if request.base_artifact_id is None else None,
+            FORMAT,
+        ):
+            artifact = create_bound_comic(
+                session,
+                scope.workspace_id,
+                scope.thread_id,
+                title=request.title,
+                pages=request.pages,
+                layout=request.layout,
+                direction=request.direction,
+                base_artifact_id=request.base_artifact_id,
+            )
+            version = version_of(artifact.artifact_metadata)
+            made = RenderedArtifact(
+                artifact.id,
+                " ".join(request.title.split()),
+                version.number if version is not None else 1,
+            )
+            waiting = waits_for(artifact.artifact_metadata)
+            session.commit()
     except ComicRefusedError as refused:
         session.rollback()
         raise ToolCallError(str(refused)) from refused
-    version = version_of(artifact.artifact_metadata)
-    made = RenderedArtifact(
-        artifact.id,
-        " ".join(request.title.split()),
-        version.number if version is not None else 1,
-    )
-    waiting = waits_for(artifact.artifact_metadata)
-    session.commit()
     if waiting:
         return f"{queued_line(made)}\n{waiting_sentence(waiting)}"
 
