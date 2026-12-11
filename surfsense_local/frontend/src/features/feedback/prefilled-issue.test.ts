@@ -80,6 +80,60 @@ describe("prefilledIssue", () => {
   it("puts nothing on the clipboard when the log is left out", () => {
     expect(prefilledIssue({ description: "Slow", log: [] }).paste).toBeNull()
   })
+
+  it("adds the runtime's errors to What happened?, since most reports arrive without the log pasted", () => {
+    const parseFailed =
+      "12:00:01 [llamacpp] 0.00.185.639 E srv  llama_server: failed to initialize router models: failed to parse server config file: ~\\AppData\\Roaming\\SurfSense\\models\\generation\\models.ini"
+    const crashed = "12:00:01 [llamacpp] crashed (code=1 signal=null)"
+    const log = [
+      "12:00:01 [llamacpp] 0.00.120.371 I srv   load_models: Loaded 0 cached model presets",
+      parseFailed,
+      crashed,
+      "12:00:09 [api] ERROR:    could not read ~/Documents/lease.pdf",
+    ]
+    const error =
+      "Couldn’t use this model: The local runtime is not running, so a local model cannot be used yet."
+
+    const issue = prefilledIssue({
+      description: "Setting up surfsense",
+      error,
+      system: SYSTEM,
+      log,
+    })
+
+    expect(issue.url.length).toBeLessThanOrEqual(2081)
+    expect(fields(issue.url).get("what")).toBe(
+      `Setting up surfsense\n\nError: ${error}\n\n---\n${SYSTEM}\n\n` +
+        "Recent runtime errors from the session log:\n" +
+        `\`\`\`text\n${parseFailed}\n${crashed}\n\`\`\``
+    )
+    expect(issue.paste).toEqual({ into: "logs", text: log.join("\n") })
+  })
+
+  it("keeps the newest runtime errors the link has room for", () => {
+    const log = Array.from(
+      { length: 6 },
+      (_, n) =>
+        `12:00:0${n} [llamacpp] 0.00.000.00${n} E srv  load_model: failed ${n} ${"x".repeat(250)}`
+    )
+
+    const issue = prefilledIssue({
+      description: "Chat never answers",
+      system: SYSTEM,
+      log,
+    })
+    const what = fields(issue.url).get("what") ?? ""
+
+    expect(issue.url.length).toBeLessThanOrEqual(2081)
+    expect(what).toContain("load_model: failed 5 ")
+    expect(what).not.toContain("load_model: failed 0 ")
+  })
+
+  it("adds no runtime errors when the log is left out", () => {
+    expect(
+      fields(prefilledIssue({ description: "Slow", log: [] }).url).get("what")
+    ).toBe("Slow")
+  })
 })
 
 describe("prefilledIssue in the Docker image", { tags: ["docker"] }, () => {
