@@ -8,6 +8,7 @@ import os from "node:os"
 import { join } from "node:path"
 
 import { exe } from "./platform.ts"
+import { asciiSpelling } from "./short-path.ts"
 import type { SidecarContext, SidecarSpec } from "./types.ts"
 
 export const AUDIOCPP_SIDECAR = "audiocpp"
@@ -66,8 +67,11 @@ export function audiocppSpec(ctx: SidecarContext): SidecarSpec | null {
     // Measured: these flags win over the config file, so Electron owns them and
     // the API writes only the model list.
     args: [
+      // Read through the ANSI code page on Windows: under a profile folder with
+      // a character it lacks (张伟 on a Western install) a long spelling exits 1.
+      // The models the config names are another matter: see short-path.ts.
       "--config",
-      config,
+      asciiSpelling(config),
       "--host",
       ctx.host,
       "--port",

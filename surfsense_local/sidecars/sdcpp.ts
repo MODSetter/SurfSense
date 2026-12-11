@@ -12,6 +12,7 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 
 import { exe } from "./platform.ts"
+import { asciiSpelling } from "./short-path.ts"
 import type { SidecarContext, SidecarSpec } from "./types.ts"
 
 export const SDCPP_SIDECAR = "sdcpp"
@@ -51,7 +52,9 @@ export function sdcppSpec(
     name: SDCPP_SIDECAR,
     cmd: binary,
     args: [
-      ...files.flat(),
+      // sd-server opens these through the ANSI code page on Windows and reads a
+      // profile folder outside ASCII as not found, so they go by short names.
+      ...files.flatMap(([flag, path]) => [flag, asciiSpelling(path)]),
       "--listen-port",
       String(ctx.imagePort),
       // Measured on the packaged build: 33s to first image, 3.5s after.

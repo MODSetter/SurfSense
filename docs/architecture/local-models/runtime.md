@@ -137,7 +137,12 @@ directory.
   names on a Western install: the router lists the model, answers, and still
   finds the Vulkan device. The model paths inside the preset stay UTF-8, which
   the workers read correctly. A volume with short names turned off keeps the
-  long spelling, and the failure.
+  long spelling, and the failure. sd-server reads its model flags the same way
+  (`not found` under either name) and gets the same short spellings, which
+  load: it tells GGUF from safetensors by content, so a cut extension
+  (`MODEL~1.GGU`) is no matter. audio.cpp gets them for `--config`, which it
+  reads as missing under `张伟`; the models that config names are a
+  [known gap](catalog.md#known-gaps).
 
 Electron hands the same locations to the Python sidecars as
 `SURFSENSE_LOCAL_LLAMACPP_BASE_URL`, `SURFSENSE_LOCAL_LLAMACPP_MODELS_DIR` and
