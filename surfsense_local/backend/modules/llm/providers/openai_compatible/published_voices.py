@@ -6,7 +6,7 @@ import httpx
 
 from modules.llm.connections.key_headers import key_headers
 from modules.llm.connections.model_voices import voices_of
-from shared.loopback import direct_if_loopback
+from shared.loopback import skip_proxy_for_loopback
 
 __all__ = ["published_voices"]
 
@@ -43,7 +43,7 @@ def _listing(
             timeout=LIST_TIMEOUT,
             headers=key_headers(base_url, api_key),
             transport=transport,
-            **direct_if_loopback(base_url),
+            **skip_proxy_for_loopback(base_url),
         ) as client:
             # Every modality: OpenRouter's default listing leaves speech models out.
             reply = client.get(

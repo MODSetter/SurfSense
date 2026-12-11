@@ -6,14 +6,22 @@ from the system's proxy setting too, with no exception for loopback: Python's
 host, a request to a runtime on 127.0.0.1 then goes to that proxy, which cannot
 reach it, and a running runtime reads as down. Every client that only talks to
 the app's own processes is made with `trust_env=False`; a configurable one takes
-`direct_if_loopback`'s options.
+`skip_proxy_for_loopback`'s options.
 """
 
 from ipaddress import ip_address
 from typing import Any
 from urllib.parse import urlsplit
 
-import httpx
+# This machine's names as httpx mount patterns. A pattern mapped to None sends a
+# request straight to its host, and a pattern with a host outranks the
+# scheme-wide proxies httpx takes from the environment.
+LOOPBACK_PATTERNS = (
+    "all://localhost",
+    "all://*.localhost",
+    "all://127.0.0.1",
+    "all://[::1]",
+)
 
 
 def is_loopback_url(url: str) -> bool:
@@ -27,11 +35,14 @@ def is_loopback_url(url: str) -> bool:
         return False
 
 
-def direct_if_loopback(url: str) -> dict[str, Any]:
-    """Options for an httpx client of a URL the user or a runtime chose: none for
-    another host. For this machine, no proxy, while the certificates
-    `SSL_CERT_FILE` or `SSL_CERT_DIR` names still count, as `trust_env=False`
-    alone would drop them for a local HTTPS server signed by a private CA."""
-    if not is_loopback_url(url):
-        return {}
-    return {"trust_env": False, "verify": httpx.create_ssl_context(trust_env=True)}
+def skip_proxy_for_loopback(url: str) -> dict[str, Any]:
+    """Options for an httpx client of a URL a user or a model chose. httpx routes
+    each request on its own, redirects included: one to this machine goes straight
+    there, and one to any other host keeps the environment's proxy. The client
+    keeps `trust_env`, so the certificates `SSL_CERT_FILE` or `SSL_CERT_DIR` names
+    still count."""
+    mounts: dict[str, None] = dict.fromkeys(LOOPBACK_PATTERNS)
+    if is_loopback_url(url):
+        host = urlsplit(url).hostname or ""
+        mounts[f"all://[{host}]" if ":" in host else f"all://{host}"] = None
+    return {"mounts": mounts}

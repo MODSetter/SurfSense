@@ -8,7 +8,6 @@ running runtime read as down: "The local runtime is not running".
 import base64
 import json
 import socket
-import ssl
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,11 +20,15 @@ from modules.llm.providers.openai_compatible import (
     OpenAICompatibleChatProvider,
     OpenAICompatibleImageProvider,
 )
-from shared.loopback import direct_if_loopback, is_loopback_url
+from shared.loopback import is_loopback_url, skip_proxy_for_loopback
 
 pytestmark = pytest.mark.unit
 
 PROXY_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
+
+# Where the runtime sends `/moved.png`: a host on no network, so only a proxy
+# can answer for it.
+ELSEWHERE = "http://pictures.example.invalid/picture.png"
 
 # One transparent pixel.
 PICTURE = base64.b64decode(
@@ -34,12 +37,18 @@ PICTURE = base64.b64decode(
 
 
 class _Runtime(BaseHTTPRequestHandler):
-    """Answers `/v1/models` with no models, a picture request with a link to its
-    picture on the same server, that picture, and anything else with ok."""
+    """Answers `/v1/models` with no models, and a picture request with a link to
+    its picture on the same server: `/picture.png`, or under `/moved/`
+    `/moved.png`, which redirects to ELSEWHERE. Anything else is ok."""
 
     def do_GET(self) -> None:
         if self.path.endswith("/picture.png"):
             self._answer(PICTURE, "image/png")
+        elif self.path.endswith("/moved.png"):
+            self.send_response(302)
+            self.send_header("location", ELSEWHERE)
+            self.send_header("content-length", "0")
+            self.end_headers()
         elif self.path.endswith("/models"):
             self._answer(b'{"data": []}')
         else:
@@ -47,7 +56,8 @@ class _Runtime(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         self.rfile.read(int(self.headers.get("content-length", 0)))
-        link = f"http://127.0.0.1:{self.server.server_address[1]}/picture.png"
+        name = "moved.png" if self.path.startswith("/moved/") else "picture.png"
+        link = f"http://127.0.0.1:{self.server.server_address[1]}/{name}"
         self._answer(json.dumps({"data": [{"url": link}]}).encode())
 
     def _answer(self, body: bytes, kind: str = "application/json") -> None:
@@ -84,6 +94,39 @@ def dead_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv(name.lower(), f"http://127.0.0.1:{port}")
     monkeypatch.delenv("NO_PROXY", raising=False)
     monkeypatch.delenv("no_proxy", raising=False)
+
+
+@pytest.fixture
+def proxy(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
+    """Every proxy variable names a proxy that answers each request with the
+    picture; yields the URLs it was asked for."""
+    asked: list[str] = []
+
+    class _Proxy(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            asked.append(self.path)
+            self.send_response(200)
+            self.send_header("content-type", "image/png")
+            self.send_header("content-length", str(len(PICTURE)))
+            self.end_headers()
+            self.wfile.write(PICTURE)
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Proxy)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = f"http://127.0.0.1:{server.server_address[1]}"
+    for name in PROXY_VARIABLES:
+        monkeypatch.setenv(name, address)
+        monkeypatch.setenv(name.lower(), address)
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+    try:
+        yield asked
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 @pytest.mark.asyncio
@@ -123,25 +166,31 @@ async def test_a_picture_on_this_machine_is_drawn_past_a_proxy(runtime: str) -> 
     assert image.content == PICTURE
 
 
-def test_a_loopback_client_keeps_the_environments_certificates(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.asyncio
+async def test_a_picture_a_local_server_moves_elsewhere_goes_through_the_proxy(
+    runtime: str, proxy: list[str]
 ) -> None:
-    """Only the proxy goes: a private CA that SSL_CERT_FILE or SSL_CERT_DIR names
-    still verifies a local HTTPS server, as `trust_env=False` alone would not."""
-    asked: list[dict[str, object]] = []
-    context = ssl.create_default_context()
+    """Each request is routed on its own: the redirect from this machine to
+    another host still takes the proxy a company network may require."""
+    provider = OpenAICompatibleImageProvider(0, f"{runtime}/moved/v1")
+    image = await provider.generate("sd", "a lighthouse")
+    assert image.content == PICTURE
+    assert proxy == [ELSEWHERE]
 
-    def create_ssl_context(**options: object) -> ssl.SSLContext:
-        asked.append(options)
-        return context
 
-    monkeypatch.setattr(httpx, "create_ssl_context", create_ssl_context)
-
-    options = direct_if_loopback("https://localhost:8443/v1")
-
-    assert options == {"trust_env": False, "verify": context}
-    assert asked == [{"trust_env": True}]
-    assert direct_if_loopback("https://api.example.com/v1") == {}
+def test_the_options_leave_the_environment_in_force() -> None:
+    """Only routes for this machine are added, the URL's own loopback address
+    among them: the client still reads SSL_CERT_FILE and SSL_CERT_DIR, and the
+    proxy for every other host."""
+    options = skip_proxy_for_loopback("http://127.0.0.2:8080/v1")
+    assert set(options) == {"mounts"}
+    assert {"all://127.0.0.1", "all://127.0.0.2", "all://[::1]"} <= set(
+        options["mounts"]
+    )
+    assert set(options["mounts"].values()) == {None}
+    assert httpx.Client(**options).trust_env is True
+    remote = skip_proxy_for_loopback("https://api.example.com/v1")
+    assert "all://api.example.com" not in remote["mounts"]
 
 
 def test_a_remote_connection_still_follows_the_proxy() -> None:

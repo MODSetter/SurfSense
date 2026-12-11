@@ -16,7 +16,7 @@ from modules.llm.providers.openai_compatible.image_response import (
 )
 from modules.llm.providers.picture_shape import ASPECT_RATIO, SIZE, Shape
 from modules.llm.providers.protocols import GeneratedImage
-from shared.loopback import direct_if_loopback
+from shared.loopback import skip_proxy_for_loopback
 
 # An edit reads the picture as well as drawing one: slower than a generation.
 TIMEOUT = httpx.Timeout(300.0, connect=5.0)
@@ -99,7 +99,7 @@ class OpenAICompatibleImageEditor:
             timeout=TIMEOUT,
             headers=key_headers(self._base_url, self._api_key),
             transport=self._transport,
-            **direct_if_loopback(self._base_url),
+            **skip_proxy_for_loopback(self._base_url),
         ) as client:
             if route == REFERENCES:
                 request = client.stream(

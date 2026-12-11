@@ -10,7 +10,7 @@ from modules.llm.providers.openai_compatible.joined_replies import joined_replie
 from modules.llm.providers.openai_compatible.pcm_reply import line_from_pcm_request
 from modules.llm.providers.protocols import SpokenTurn, SynthesizedAudio
 from shared import cancellation
-from shared.loopback import direct_if_loopback
+from shared.loopback import skip_proxy_for_loopback
 
 __all__ = ["NonRetryableSpeechError", "RemoteSpeech"]
 
@@ -47,7 +47,7 @@ class RemoteSpeech:
             timeout=TURN_TIMEOUT,
             headers=key_headers(self._base_url, self._api_key),
             transport=self._transport,
-            **direct_if_loopback(self._base_url),
+            **skip_proxy_for_loopback(self._base_url),
         ) as client:
             voiced = []
             # WAV first, because only WAV takes a pause between speakers; pcm

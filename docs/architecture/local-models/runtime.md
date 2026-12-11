@@ -530,13 +530,14 @@ The rest of the installer is in [`../packaging.md`](../packaging.md).
   app's own processes (llama-server, sd-server, audio.cpp, opencode and the API's
   model route) is made with `trust_env=False`. Every client of an
   OpenAI-compatible connection (chat, pictures, picture edits, speech and its
-  voice lists, and the download of a picture it links to) skips the proxy for a
-  loopback address too, through `direct_if_loopback()` in
-  [`shared/loopback.py`](../../../surfsense_local/backend/shared/loopback.py),
-  so the app's own sd-server, and Ollama or LM Studio on the same machine, are
-  reached directly. It keeps the certificates `SSL_CERT_FILE` or `SSL_CERT_DIR`
-  names, which `trust_env=False` alone would drop. A connection to any other
-  host still follows the proxy. When the runtime does not answer a
+  voice lists, and the download of a picture it links to) sends a request for a
+  loopback address straight there, through `skip_proxy_for_loopback()` in
+  [`shared/loopback.py`](../../../surfsense_local/backend/shared/loopback.py).
+  httpx routes each request on its own, redirects included, so the app's own
+  sd-server, and Ollama or LM Studio on the same machine, are reached directly,
+  while a request for any other host, even one a local server redirects to,
+  still follows the proxy. These clients keep the certificates `SSL_CERT_FILE`
+  or `SSL_CERT_DIR` names. When the runtime does not answer a
   local choice, the API logs the cause.
 - **No Vulkan loader.** `dlopen` fails, ggml skips the backend silently, and the
   CPU runs. The `.deb` recommends `libvulkan1` and the `.rpm` `vulkan-loader`,
