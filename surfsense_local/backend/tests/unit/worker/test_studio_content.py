@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from modules.llm.profile import Tier
+from modules.llm.providers import llamacpp
 from worker.studio.content.flashcards import pipeline as flashcards
 from worker.studio.content.flashcards import schema as flashcards_schema
 from worker.studio.content.mindmap import pipeline as mindmap
@@ -392,11 +393,32 @@ def test_a_quiz_with_no_usable_question_fails_rather_than_opening_empty() -> Non
         quiz.build('{"title": "T", "questions": []}', [])
 
 
-def test_a_map_is_written_free_and_its_reply_capped(
+def test_a_map_is_written_free_and_its_reply_capped_on_a_local_model(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """No schema: the model chooses the map's shape. A JSON map broke on a 4B
     model in 9 of 9, and a schema that allows any depth crashed llama-server."""
+    sent = _map_asked(monkeypatch)
+
+    mindmap.render(_mapper(llamacpp.PROVIDER), [], None)
+
+    assert sent[0].get("json_schema") is None
+    assert sent[0]["max_tokens"] == mindmap.REPLY_TOKENS
+
+
+def test_a_map_on_a_remote_model_is_not_capped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A remote model that reasons spends the cap before its first visible
+    token, so a capped map came back with no branches at all."""
+    sent = _map_asked(monkeypatch)
+
+    mindmap.render(_mapper("openai_compatible"), [], None)
+
+    assert sent[0]["max_tokens"] is None
+
+
+def _map_asked(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
     sent: list[dict] = []
 
     def fake_run_model(*_a: object, **kw: object) -> str:
@@ -404,11 +426,13 @@ def test_a_map_is_written_free_and_its_reply_capped(
         return "# T\n- A"
 
     monkeypatch.setattr(generate, "run_model", fake_run_model)
+    return sent
 
-    mindmap.render(SimpleNamespace(tier=Tier.COMPACT), [], None)
 
-    assert sent[0].get("json_schema") is None
-    assert sent[0]["max_tokens"] == mindmap.REPLY_TOKENS
+def _mapper(provider: str) -> SimpleNamespace:
+    return SimpleNamespace(
+        tier=Tier.COMPACT, selection=SimpleNamespace(provider=provider)
+    )
 
 
 def test_a_map_keeps_whatever_depth_the_model_writes() -> None:
