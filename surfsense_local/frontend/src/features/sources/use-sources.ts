@@ -399,28 +399,49 @@ export function useSources(workspaceId: number) {
       const fromFolder = entries.some((entry) => entry.relativePath !== null)
       const plan = planUpload(entries)
       const unsupportedNames = plan.unsupported.map((file) => file.name)
+      const cloudShortcuts =
+        plan.cloudShortcuts.length === 0
+          ? null
+          : intl.formatMessage(
+              {
+                id: "sources_upload_cloud_shortcut_body",
+                defaultMessage:
+                  "{count, plural, one {Online-only shortcut with no document inside: {files}. Export the document from Dropbox or Google Drive as a file SurfSense reads, such as PDF, Word, Excel or Markdown, and add that.} other {Online-only shortcuts with no documents inside: {files}. Export the documents from Dropbox or Google Drive as files SurfSense reads, such as PDF, Word, Excel or Markdown, and add those.}}",
+              },
+              {
+                count: plan.cloudShortcuts.length,
+                files: plan.cloudShortcuts.map((file) => file.name).join(", "),
+              }
+            )
       if (plan.batches.length === 0) {
         uploadFailed(
           entries.length,
-          plan.tooLarge.length > 0
-            ? intl.formatMessage(
-                {
-                  id: "sources_upload_too_large_error",
-                  defaultMessage:
-                    "Over {size, number, ::unit/megabyte}: {files}",
-                },
-                {
-                  size: MAX_SOURCE_MEGABYTES,
-                  files: plan.tooLarge.map((file) => file.name).join(", "),
-                }
-              )
-            : intl.formatMessage(
-                {
-                  id: "sources_upload_unsupported_error",
-                  defaultMessage: "Unsupported file type: {files}",
-                },
-                { files: unsupportedNames.join(", ") }
-              )
+          [
+            plan.tooLarge.length > 0
+              ? intl.formatMessage(
+                  {
+                    id: "sources_upload_too_large_error",
+                    defaultMessage:
+                      "Over {size, number, ::unit/megabyte}: {files}",
+                  },
+                  {
+                    size: MAX_SOURCE_MEGABYTES,
+                    files: plan.tooLarge.map((file) => file.name).join(", "),
+                  }
+                )
+              : unsupportedNames.length > 0 || cloudShortcuts === null
+                ? intl.formatMessage(
+                    {
+                      id: "sources_upload_unsupported_error",
+                      defaultMessage: "Unsupported file type: {files}",
+                    },
+                    { files: unsupportedNames.join(", ") }
+                  )
+                : null,
+            cloudShortcuts,
+          ]
+            .filter(Boolean)
+            .join(" ")
         )
         return
       }
@@ -536,6 +557,7 @@ export function useSources(workspaceId: number) {
                   },
                   { files: unsupportedNames.join(", ") }
                 ),
+          cloudShortcuts,
           rejected.length > 0
             ? intl.formatMessage(
                 {

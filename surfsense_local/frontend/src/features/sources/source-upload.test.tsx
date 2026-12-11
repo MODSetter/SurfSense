@@ -816,6 +816,39 @@ describe("source upload", () => {
     expect(screen.queryByText("Source action failed")).toBeNull()
   })
 
+  it("says a cloud shortcut holds no document, and sends nothing", async () => {
+    const fetchMock = vi.fn(async () => Response.json([]))
+    vi.stubGlobal("fetch", fetchMock)
+    const user = userEvent.setup({ applyAccept: false })
+
+    render(<SourceHarness />)
+    await screen.findByText("No sources yet")
+    await user.upload(
+      screen.getByLabelText("Upload source files"),
+      new File(
+        ['{"url": "https://paper.dropbox.com/doc"}'],
+        "overview.md.paper"
+      )
+    )
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Couldn’t add your source",
+        expect.objectContaining({
+          id: "source-upload-error",
+          description:
+            "Online-only shortcut with no document inside: overview.md.paper. " +
+            "Export the document from Dropbox or Google Drive as a file " +
+            "SurfSense reads, such as PDF, Word, Excel or Markdown, and add that.",
+        })
+      )
+    )
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "/workspaces/1/documents/upload",
+      expect.anything()
+    )
+  })
+
   it("includes no source by default and can select them", async () => {
     const documents = [
       {
