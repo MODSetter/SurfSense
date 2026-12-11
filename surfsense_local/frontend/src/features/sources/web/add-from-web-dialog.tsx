@@ -58,6 +58,7 @@ export function AddFromWebDialog({
   const [more, setMore] = useState(false)
   const [page, setPage] = useState(0)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [opened, setOpened] = useState<string[] | null>(null)
   const [busy, setBusy] = useState<"searching" | "opening" | null>(null)
   const [problem, setProblem] = useState<WebProblem | null>(null)
   const [states, setStates] = useState<ReadonlyMap<string, RowState>>(
@@ -106,6 +107,7 @@ export function AddFromWebDialog({
     setPage(0)
     setLoadingMore(false)
     setSearched(opening ? null : { query: asked, site })
+    setOpened(opening ? pasted.links.slice(0, MAX_LINKS) : null)
     // Added stays true across searches.
     setStates(
       (current) =>
@@ -117,9 +119,13 @@ export function AddFromWebDialog({
     )
     try {
       if (opening) {
-        setRows(
-          await web.open(pasted.links.slice(0, MAX_LINKS), thisRun.signal)
+        const found = await web.open(
+          pasted.links.slice(0, MAX_LINKS),
+          0,
+          thisRun.signal
         )
+        setRows(found.results)
+        setMore(found.more)
       } else {
         const found = await web.search(asked, site, 0, thisRun.signal)
         setRows(found.results)
@@ -155,12 +161,14 @@ export function AddFromWebDialog({
 
   // The search's next page belongs to the rows it was asked from.
   const showMore = async () => {
-    if (!searched) return
+    if (!searched && !opened) return
     const shownRun = run.current
     const next = page + 1
     setLoadingMore(true)
     try {
-      const found = await web.search(searched.query, searched.site, next)
+      const found = searched
+        ? await web.search(searched.query, searched.site, next)
+        : await web.open(opened!, next)
       if (run.current !== shownRun) return
       setRows((current) => appended(current ?? [], found.results))
       setMore(found.more)
@@ -204,6 +212,7 @@ export function AddFromWebDialog({
         setPage(0)
         setLoadingMore(false)
         setSearched(null)
+        setOpened(null)
         setSite("web")
         setBusy(null)
         setProblem(null)
@@ -325,7 +334,7 @@ export function AddFromWebDialog({
                       defaultMessage: "No results. Try other words.",
                     })}
                   </p>
-                  {searched && more ? (
+                  {(searched || opened) && more ? (
                     <ShowMoreButton
                       loading={loadingMore}
                       onClick={() => void showMore()}
@@ -335,7 +344,7 @@ export function AddFromWebDialog({
               ) : (
                 <div className="flex flex-col">
                   <WebResultRows results={rows} actions={actions} />
-                  {searched && more ? (
+                  {(searched || opened) && more ? (
                     <ShowMoreButton
                       loading={loadingMore}
                       onClick={() => void showMore()}
