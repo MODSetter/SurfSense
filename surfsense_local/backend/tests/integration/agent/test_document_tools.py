@@ -20,7 +20,12 @@ from modules.agent.previews.inline_images import (
     INLINE_PIXELS,
     inline_image,
 )
-from modules.agent.tool_endpoint import list_images, render_document, version_pages
+from modules.agent.tool_endpoint import (
+    list_images,
+    render_document,
+    same_title_documents,
+    version_pages,
+)
 from modules.agent.tool_endpoint.failed_renders import begin_turn
 from modules.agent.tool_endpoint.offered_tools import IMAGES_LEFT_OUT
 from modules.artifacts.models import Artifact
@@ -266,6 +271,30 @@ async def test_rendering_a_title_the_thread_has_again_without_artifact_id_is_ref
     assert is_error is True
     assert f"artifact_id {first_id}" in text
     assert "different title" in text
+    assert len(await _listed(tools, workspace_id)) == 1
+
+
+async def test_two_calls_at_once_with_one_title_render_one_document(
+    tools: ToolEndpoint, studio_worker: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """opencode runs a step's calls together; the second must see the first's row."""
+    checked = same_title_documents.refuse_same_title
+
+    def slowly(*args: object) -> None:
+        checked(*args)
+        time.sleep(0.3)  # both calls past the check, were they not held apart
+
+    monkeypatch.setattr(same_title_documents, "refuse_same_title", slowly)
+    workspace_id = await tools.workspace()
+
+    results = await asyncio.gather(
+        tools.call(workspace_id, "render_document", render()),
+        tools.call(workspace_id, "render_document", render()),
+    )
+
+    assert sorted(is_error for _, is_error in results) == [False, True]
+    refused = next(text for text, is_error in results if is_error)
+    assert "pass artifact_id" in refused
     assert len(await _listed(tools, workspace_id)) == 1
 
 

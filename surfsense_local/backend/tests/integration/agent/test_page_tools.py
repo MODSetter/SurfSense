@@ -1,9 +1,12 @@
 """The page tool as opencode's MCP client calls it: a page the agent wrote, kept as a version in Studio."""
 
+import asyncio
+import time
+
 import pytest
 from sqlalchemy import Engine
 
-from modules.agent.tool_endpoint import save_page
+from modules.agent.tool_endpoint import same_title_documents, save_page
 from modules.artifacts.models import Artifact, ArtifactFileRole
 from modules.artifacts.studio_documents.recipe import RECIPE_KEY
 from modules.artifacts.web_pages.no_network import NO_NETWORK_POLICY
@@ -136,6 +139,32 @@ async def test_a_title_the_thread_saved_again_without_artifact_id_is_refused(
 
     assert is_error is True
     assert f"pass artifact_id {_artifact_id(first)}" in text
+
+
+async def test_two_calls_at_once_with_one_title_save_one_page(
+    tools: ToolEndpoint, studio_worker: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """opencode runs a step's calls together; the second must see the first's row."""
+    checked = same_title_documents.refuse_same_title
+
+    def slowly(*args: object) -> None:
+        checked(*args)
+        time.sleep(0.3)  # both calls past the check, were they not held apart
+
+    monkeypatch.setattr(same_title_documents, "refuse_same_title", slowly)
+    workspace_id = await tools.workspace()
+    path = _write(tools, workspace_id, "q3.html", PAGE)
+    call = {"path": path, "title": "Q3"}
+
+    results = await asyncio.gather(
+        tools.call(workspace_id, "save_page", call),
+        tools.call(workspace_id, "save_page", call),
+    )
+
+    assert sorted(is_error for _, is_error in results) == [False, True]
+    refused = next(text for text, is_error in results if is_error)
+    assert "pass artifact_id" in refused
+    assert len(await _listed(tools, workspace_id)) == 1
 
 
 @pytest.mark.parametrize(
