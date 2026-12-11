@@ -38,6 +38,18 @@ describe("withHomeAsTilde", () => {
     expect(withHomeAsTilde("open '/home/ana' now")).toBe("open '~' now")
   })
 
+  it("keeps the sentence after a home folder that ends the path", () => {
+    expect(
+      withHomeAsTilde("Permission denied: /home/ana is not accessible")
+    ).toBe("Permission denied: ~ is not accessible")
+    expect(withHomeAsTilde("C:\\Users\\ana could not be read")).toBe(
+      "~ could not be read"
+    )
+    expect(withHomeAsTilde("C:\\Users\\ana could not read C:\\data")).toBe(
+      "~ could not read C:\\data"
+    )
+  })
+
   it("keeps a URL's path and text with no home in it", () => {
     const text =
       "Client error '404 Not Found' for url 'http://127.0.0.1:8000/users/1/home/2'"
