@@ -24,7 +24,7 @@
  * ("model path does not exist"). The API writes them long.
  */
 import { spawnSync } from "node:child_process"
-import { existsSync } from "node:fs"
+import { existsSync, statSync } from "node:fs"
 
 import { isWindows } from "./platform.ts"
 
@@ -34,8 +34,24 @@ const ASCII = /^[\x20-\x7e]*$/
 // arrives as a variable, so nothing in it is parsed as a command.
 const SHORT_NAME = '/d /q /s /c "for %I in ("%SURFSENSE_LONG_PATH%") do @echo %~sI"'
 
-/** One lookup per path: the folders do not move while the app runs. */
+/** One lookup per path while its short name still names it (see `sameFile`). */
 const spelled = new Map<string, string>()
+
+/**
+ * Whether two spellings name one file or folder now. A short name freed by a
+ * delete passes to the next file that needs one, so a model deleted and
+ * installed again can find its remembered alias naming another model. A volume
+ * that reports no file ids proves nothing, and is asked again.
+ */
+function sameFile(a: string, b: string): boolean {
+  try {
+    const one = statSync(a, { bigint: true })
+    const two = statSync(b, { bigint: true })
+    return one.ino !== 0n && one.dev === two.dev && one.ino === two.ino
+  } catch {
+    return false
+  }
+}
 
 /**
  * The path as given, unless it is a Windows path with a character outside ASCII
@@ -46,7 +62,7 @@ const spelled = new Map<string, string>()
 export function asciiSpelling(path: string): string {
   if (!isWindows || ASCII.test(path)) return path
   const known = spelled.get(path)
-  if (known !== undefined) return known
+  if (known !== undefined && sameFile(known, path)) return known
 
   const lookup = spawnSync(process.env.ComSpec ?? "cmd.exe", [SHORT_NAME], {
     env: { ...process.env, SURFSENSE_LONG_PATH: path },
