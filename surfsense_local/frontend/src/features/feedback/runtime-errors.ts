@@ -62,11 +62,16 @@ export function runtimeErrors(lines: readonly string[]): string[] {
     const key = `${match[1]} ${match[2].replace(GGML_TIME, "")}`
     if (seen.has(key)) continue
     seen.add(key)
-    picked.push(
-      line.length > MAX_LINE_LENGTH
-        ? `${line.slice(0, MAX_LINE_LENGTH - 1)}…`
-        : line
-    )
+    picked.push(cut(line))
   }
   return picked.reverse()
+}
+
+function cut(line: string): string {
+  if (line.length <= MAX_LINE_LENGTH) return line
+  let end = MAX_LINE_LENGTH - 1
+  // Half an emoji would reach the link as U+FFFD.
+  const last = line.charCodeAt(end - 1)
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1
+  return `${line.slice(0, end)}…`
 }

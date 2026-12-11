@@ -71,4 +71,14 @@ describe("runtimeErrors", () => {
     expect(kept).toHaveLength(300)
     expect(kept.endsWith("…")).toBe(true)
   })
+
+  it("never cuts an emoji in half", () => {
+    const prefix = "12:00:01 [llamacpp] error: "
+    // The emoji's first half sits at the last position the cut keeps.
+    const long = `${prefix}${"x".repeat(298 - prefix.length)}😀${"y".repeat(50)}`
+
+    const [kept] = runtimeErrors([long])
+
+    expect(kept).toBe(`${prefix}${"x".repeat(298 - prefix.length)}…`)
+  })
 })
