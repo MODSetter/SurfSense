@@ -5,6 +5,7 @@ import { join } from "node:path"
 import test from "node:test"
 
 import { isWindows } from "./platform.ts"
+import { shortNameOf } from "./short-name-fixture.ts"
 import { asciiSpelling } from "./short-path.ts"
 
 const ASCII = /^[\x20-\x7e]*$/
@@ -26,13 +27,14 @@ test("spells a folder outside ASCII by its short name", { skip: !isWindows }, (t
     "models"
   )
   mkdirSync(folder, { recursive: true })
-
-  const spelled = asciiSpelling(folder)
-
-  if (spelled === folder) {
+  if (shortNameOf(folder) === null) {
     t.skip("this volume keeps no short names")
     return
   }
+
+  const spelled = asciiSpelling(folder)
+
+  assert.notEqual(spelled, folder)
   assert.match(spelled, ASCII)
   assert.equal(realpathSync.native(spelled), realpathSync.native(folder))
 })
