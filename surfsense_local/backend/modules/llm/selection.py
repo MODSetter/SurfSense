@@ -237,6 +237,8 @@ async def _validate_local(
         listed = await provider.models()
     except httpx.HTTPError as error:
         # Down, restarting, or not shipped with this build: the choice waits for it.
+        # The cause goes to the log, where a report's copied log carries it.
+        logger.warning("llm: the local runtime did not answer: %r", error)
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             {

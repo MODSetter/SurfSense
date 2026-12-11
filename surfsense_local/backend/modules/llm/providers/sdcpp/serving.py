@@ -22,7 +22,10 @@ async def wait_until_serving(
     """Until `/sdapi/v1/sd-models` names `filename`, the weights sd-server was
     launched on; its OpenAI routes answer the same whatever model it holds."""
     deadline = time.monotonic() + timeout
-    async with httpx.AsyncClient(timeout=5.0, transport=transport) as client:
+    # The app's own runtime: never through a proxy (shared/loopback.py).
+    async with httpx.AsyncClient(
+        timeout=5.0, transport=transport, trust_env=False
+    ) as client:
         while True:
             if await serves(client, root_url, filename):
                 return

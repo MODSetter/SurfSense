@@ -541,6 +541,23 @@ The rest of the installer is in [`../packaging.md`](../packaging.md).
   ([`selection.py`](../../../surfsense_local/backend/modules/llm/selection.py)),
   which onboarding and Settings show as a toast with Report issue
   ([`toast-use-failure.ts`](../../../surfsense_local/frontend/src/features/models/selection/toast-use-failure.ts)).
+- **A proxy for the internet.** httpx takes its proxy from `HTTP_PROXY` and the
+  like and, on Windows and macOS, from the system's proxy setting, which
+  Python reads without its bypass list, so nothing exempts 127.0.0.1. A proxy on
+  another host cannot reach the runtime, and a running one read as down: "The
+  local runtime is not running". Every client the API and workers use for the
+  app's own processes (llama-server, sd-server, audio.cpp, opencode and the API's
+  model route) is made with `trust_env=False`. Every client of an
+  OpenAI-compatible connection (chat, pictures, picture edits, speech and its
+  voice lists, and the download of a picture it links to) sends a request for a
+  loopback address straight there, through `skip_proxy_for_loopback()` in
+  [`shared/loopback.py`](../../../surfsense_local/backend/shared/loopback.py).
+  httpx routes each request on its own, redirects included, so the app's own
+  sd-server, and Ollama or LM Studio on the same machine, are reached directly,
+  while a request for any other host, even one a local server redirects to,
+  still follows the proxy. These clients keep the certificates `SSL_CERT_FILE`
+  or `SSL_CERT_DIR` names. When the runtime does not answer a
+  local choice, the API logs the cause.
 - **No Vulkan loader.** `dlopen` fails, ggml skips the backend silently, and the
   CPU runs. The `.deb` recommends `libvulkan1` and the `.rpm` `vulkan-loader`,
   so apt and dnf install the loader by default, and the snap stages it; a user

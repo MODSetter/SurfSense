@@ -31,7 +31,8 @@ async def text_runtime_given_up() -> AsyncIterator[None]:
         return
     timeout = httpx.Timeout(SILENCE_SECONDS, connect=5.0)
     async with (
-        httpx.AsyncClient(timeout=timeout) as client,
+        # The app's own API: never through a proxy (shared/loopback.py).
+        httpx.AsyncClient(timeout=timeout, trust_env=False) as client,
         client.stream("POST", f"{url}/internal/models/text/yield") as held,
     ):
         held.raise_for_status()
