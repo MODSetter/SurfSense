@@ -24,6 +24,20 @@ describe("withHomeAsTilde", () => {
     )
   })
 
+  it("takes an apostrophe in a user name but stops at a closing quote", () => {
+    expect(withHomeAsTilde('"C:\\\\Users\\\\O\'Brien\\\\Plan.docx"')).toBe(
+      '"~\\\\Plan.docx"'
+    )
+    expect(withHomeAsTilde("C:\\Users\\O'Brien Smith\\Plan.docx")).toBe(
+      "~\\Plan.docx"
+    )
+    expect(withHomeAsTilde("/Users/o'brien/Plan.pdf")).toBe("~/Plan.pdf")
+    expect(
+      withHomeAsTilde("Permission denied: 'C:\\\\Users\\\\ana', try again")
+    ).toBe("Permission denied: '~', try again")
+    expect(withHomeAsTilde("open '/home/ana' now")).toBe("open '~' now")
+  })
+
   it("keeps a URL's path and text with no home in it", () => {
     const text =
       "Client error '404 Not Found' for url 'http://127.0.0.1:8000/users/1/home/2'"
