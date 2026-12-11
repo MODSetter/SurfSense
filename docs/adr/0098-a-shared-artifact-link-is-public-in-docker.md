@@ -1,4 +1,4 @@
-# ADR 0096: A shared artifact's link is public in Docker, exactly, and desktop sharing stays on this computer
+# ADR 0098: A shared artifact's link is public in Docker, exactly, and desktop sharing stays on this computer
 
 - **Status:** Accepted
 - **Date:** 2026-12-07

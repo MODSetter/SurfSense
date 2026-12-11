@@ -4,11 +4,13 @@ import hashlib
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import unquote, urljoin
 
 import pytest
 from httpx import AsyncClient
+from PIL import Image, PngImagePlugin
 from sqlalchemy import Engine, func, select
 
 from modules.artifacts.models import Artifact, ArtifactFile, ArtifactFileRole
@@ -601,6 +603,10 @@ async def test_a_revised_copy_serves_the_external_file_everywhere(
     assert served.content == WORD_EXTERNAL
     assert served.headers["content-type"] == DOCX_MIME
     assert WORD_PRIMARY not in served.content
+    # The uploaded file's name stays private: the download is named from the title.
+    disposition = unquote(served.headers["content-disposition"])
+    assert "Policy (revised v2).docx" in disposition
+    assert "policy.docx" not in disposition
     assert body["files"] == [
         {"role": "primary", "mime_type": DOCX_MIME, "size_bytes": len(WORD_EXTERNAL)}
     ]
@@ -657,3 +663,81 @@ async def test_a_pictures_prompt_or_edit_is_never_public(
     assert (
         await client.get(f"/public/notebooks/{state['token']}/files/primary")
     ).content == IMAGE
+
+
+async def test_a_comics_page_prompts_and_panel_descriptions_are_never_public(
+    client: AsyncClient, make_artifact
+) -> None:
+    """A comic opens as a PDF; its body, the drawing prompts, is not the page's."""
+    content = (
+        "## Page 1\n\nA lighthouse at dusk, watercolor.\n\nChange: make the sky stormy."
+    )
+    artifact_id = make_artifact(title="A comic", format="comic", content=content)
+    state = await share(client, artifact_id)
+
+    page = (await client.get(state["path"])).text
+    body = (await client.get(f"/public/notebooks/{state['token']}")).json()
+
+    assert body["content"] is None
+    for private in ("lighthouse", "watercolor", "Change: make the sky stormy"):
+        assert private not in page
+
+
+def png_with_parameters() -> bytes:
+    """A PNG as sd-server writes it: its parameters, prompt first, in a tEXt chunk."""
+    buffer = BytesIO()
+    info = PngImagePlugin.PngInfo()
+    info.add_text("parameters", "a red fox in the snow\nSteps: 20, Sampler: Euler")
+    Image.new("RGB", (8, 8), (200, 30, 30)).save(buffer, "PNG", pnginfo=info)
+    return buffer.getvalue()
+
+
+async def test_a_pictures_png_metadata_is_not_public(
+    client: AsyncClient, engine: Engine, make_artifact, data_dir: Path
+) -> None:
+    """The file route drops the PNG text chunks that hold the prompt."""
+    drawn = png_with_parameters()
+    artifact_id = make_artifact(
+        title="Fox",
+        format="image",
+        content=None,
+        files=((ArtifactFileRole.PRIMARY, drawn, "image/png", "fox.png"),),
+    )
+    state = await share(client, artifact_id)
+
+    served = await client.get(f"/public/notebooks/{state['token']}/files/primary")
+
+    assert served.status_code == 200
+    assert b"parameters" not in served.content
+    assert b"a red fox" not in served.content
+    for chunk in (b"tEXt", b"iTXt", b"zTXt", b"eXIf"):
+        assert chunk not in served.content
+    with Image.open(BytesIO(served.content)) as picture:
+        assert picture.size == (8, 8)
+        assert picture.getpixel((0, 0)) == (200, 30, 30)
+    # The stored file keeps its bytes; only what leaves is filtered.
+    with create_session_factory(engine)() as session:
+        stored = session.scalar(
+            select(ArtifactFile).where(ArtifactFile.artifact_id == artifact_id)
+        )
+    assert (data_dir / stored.storage_key).read_bytes() == drawn
+
+
+async def test_a_png_without_generation_metadata_is_served_unchanged(
+    client: AsyncClient, make_artifact
+) -> None:
+    """Dropping nothing leaves the file byte for byte as it was."""
+    buffer = BytesIO()
+    Image.new("RGB", (4, 4), (0, 128, 255)).save(buffer, "PNG")
+    clean = buffer.getvalue()
+    artifact_id = make_artifact(
+        title="Blue",
+        format="image",
+        content=None,
+        files=((ArtifactFileRole.PRIMARY, clean, "image/png", "blue.png"),),
+    )
+    state = await share(client, artifact_id)
+
+    served = await client.get(f"/public/notebooks/{state['token']}/files/primary")
+
+    assert served.content == clean

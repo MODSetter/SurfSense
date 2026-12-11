@@ -187,6 +187,13 @@ describe("the image", { skip: IMAGE ? false : "SURFSENSE_TEST_IMAGE names no ima
     assert.equal(docker("exec", NAME, "cat", "/app/VERSION"), version)
   })
 
+  // 24.22.1 fixed the Brotli decompression flaw of Node's October 2026 security releases (#2478).
+  test("runs a Node 24 with the Brotli fix", () => {
+    const [major, minor, patch] = docker("exec", NAME, "node", "--version").replace(/^v/, "").split(".").map(Number)
+    assert.equal(major, 24)
+    assert.ok(minor > 22 || (minor === 22 && patch >= 1), `Node 24.${minor}.${patch} predates 24.22.1`)
+  })
+
   // Last: it replaces the container the others ask, as an image update does.
   test("stops cleanly and keeps its secret in a new container on the same /data", async () => {
     const before = secretDigest()

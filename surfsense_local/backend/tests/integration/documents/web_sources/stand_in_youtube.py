@@ -30,6 +30,8 @@ class Video:
     seconds: int
     description: str
     tracks: tuple[Track, ...]
+    # The language code of the track the creator set to show by default.
+    default_track: str | None = None
 
 
 class CannedYouTube:
@@ -91,11 +93,17 @@ class CannedYouTube:
             }
             for track in video.tracks
         ]
+        codes = [track.language_code for track in video.tracks]
+        audio = {"captionTrackIndices": list(range(len(tracks)))}
+        if video.default_track is not None:
+            audio["defaultCaptionTrackIndex"] = codes.index(video.default_track)
         captions = (
             {
                 "captions": {
                     "playerCaptionsTracklistRenderer": {
                         "captionTracks": tracks,
+                        "audioTracks": [audio],
+                        "defaultAudioTrackIndex": 0,
                         "translationLanguages": [],
                     }
                 }

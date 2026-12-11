@@ -5,9 +5,19 @@ from shutil import disk_usage
 
 from modules.llm.catalog.local.install.codes import InstallCode
 from modules.llm.catalog.local.install.plan import InstallRefusedError
+from modules.llm.providers.llamacpp.download import partial_path
 
 # Left free once it lands: a full disk takes the database and the logs with it.
 HEADROOM = 1 << 30
+
+
+def bytes_left(destination: Path, size: int) -> int:
+    """What a download of `destination` still writes: a `.part` is resumed."""
+    if destination.exists():
+        return 0
+    partial = partial_path(destination)
+    held = partial.stat().st_size if partial.exists() else 0
+    return max(size - held, 0)
 
 
 def refuse_without_room(folder: Path, needed: int) -> None:

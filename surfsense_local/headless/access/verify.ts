@@ -11,7 +11,7 @@ export type Verdict = 200 | 401 | 403
 const PRIVATE = /^\/api\//
 const INTERNAL = /^\/api\/internal(\/|$)/
 // A shared artifact's link is a capability: the token is the only key, and a
-// viewer has no session (ADR 0096). Exactly these routes, nothing else under
+// viewer has no session (ADR 0098). Exactly these routes, nothing else under
 // /api. The path is lowercased above, so the token's case is matched loosely;
 // the API still compares it exactly.
 const SHARE_ROUTES = [

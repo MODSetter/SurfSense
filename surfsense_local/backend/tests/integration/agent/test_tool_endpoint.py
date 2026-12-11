@@ -87,6 +87,7 @@ async def test_it_offers_its_tools_with_flat_schemas(tools: ToolEndpoint) -> Non
         "create_artifact",
         "render_document",
         "save_page",
+        "save_markdown",
         "make_image",
         "bind_comic",
         "read_document",
@@ -111,6 +112,9 @@ async def test_it_offers_its_tools_with_flat_schemas(tools: ToolEndpoint) -> Non
     # A web page is the agent's own HTML, kept with save_page (ADR 0066).
     assert "html" not in studio_formats["enum"]
     assert listed["save_page"]["required"] == ["path", "title"]
+    # So is a Markdown document, kept with save_markdown.
+    assert "summary" not in studio_formats["enum"]
+    assert listed["save_markdown"]["required"] == ["path", "title"]
     render = listed["render_document"]
     assert render["required"] == ["title", "format", "script"]
     assert render["properties"]["format"]["enum"] == ["docx", "pdf", "pptx", "xlsx"]
@@ -174,6 +178,7 @@ async def test_a_model_that_reads_images_is_also_offered_source_pages(
         "create_artifact",
         "render_document",
         "save_page",
+        "save_markdown",
         "make_image",
         "bind_comic",
         "read_document",

@@ -10,14 +10,18 @@ from pathlib import Path
 
 from modules.artifacts.models import Artifact, ArtifactFileRole
 from modules.artifacts.revised_copies.downloads import (
+    DEFAULT_SUFFIX,
     DownloadUnavailableError,
+    download_name,
     revised_download,
 )
 from modules.artifacts.revised_copies.revision import revision_of
+from modules.artifacts.script_documents.version import version_of
 from shared.config import get_storage_settings
 
-# Their body is what was sent to draw the picture, not what it shows.
-GENERATION_INPUT_FORMATS = frozenset({"image", "infographic"})
+# Their body is what was sent to draw the picture, not what it shows: an
+# image's prompt, a comic's page prompts and panel descriptions.
+GENERATION_INPUT_FORMATS = frozenset({"image", "infographic", "comic"})
 
 _EXTENSION = {
     "application/pdf": ".pdf",
@@ -83,11 +87,23 @@ def _revised_files(artifact: Artifact) -> list[PublicFile]:
         except OSError:
             size = None  # Removed between the check and the read.
         if size is not None:
+            version = version_of(artifact.artifact_metadata)
+            # From the title: the uploaded file's name stays private. Its
+            # suffix is kept, so a macro workbook stays one.
+            suffix = Path(download.filename).suffix
             files.append(
                 PublicFile(
                     role=ArtifactFileRole.PRIMARY,
                     path=download.path,
-                    filename=download.filename,
+                    filename=(
+                        download_name(
+                            f"{artifact.document.title}{suffix}",
+                            version.number,
+                            DEFAULT_SUFFIX["changes"],
+                        )
+                        if version is not None
+                        else download.filename
+                    ),
                     mime_type=download.mime,
                     size_bytes=size,
                 )

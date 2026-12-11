@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Response, status
 from fastapi.responses import FileResponse, HTMLResponse
@@ -11,7 +12,11 @@ from modules.artifacts.sharing.page import (
     render_not_found_page,
     render_notebook_page,
 )
-from modules.artifacts.sharing.public_view import public_files
+from modules.artifacts.sharing.picture_bytes import without_generation_metadata
+from modules.artifacts.sharing.public_view import (
+    GENERATION_INPUT_FORMATS,
+    public_files,
+)
 from modules.artifacts.sharing.schemas import PublicNotebookRead
 from modules.artifacts.sharing.service import shared_artifact
 from shared.config import get_storage_settings
@@ -68,7 +73,7 @@ def notebook_file(
     role: ArtifactFileRole,
     session: SessionDep,
     download: bool = False,
-) -> FileResponse:
+) -> Response:
     _share, artifact = shared_artifact(session, token)
     file = next((file for file in public_files(artifact) if file.role is role), None)
     if file is None:
@@ -84,6 +89,16 @@ def notebook_file(
 
     if path is None or not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+    if artifact.format in GENERATION_INPUT_FORMATS and mime_type == "image/png":
+        # The prompt a drawing wrote into the PNG's text chunks stays private.
+        return Response(
+            without_generation_metadata(path.read_bytes()),
+            media_type=mime_type,
+            headers={
+                **_NO_STORE,
+                "Content-Disposition": _disposition(disposition, filename),
+            },
+        )
     return FileResponse(
         path,
         filename=filename,
@@ -91,6 +106,14 @@ def notebook_file(
         content_disposition_type=disposition,
         headers=_NO_STORE,
     )
+
+
+def _disposition(kind: str, filename: str) -> str:
+    """The header FileResponse would send, for the response this route writes."""
+    quoted = quote(filename)
+    if quoted != filename:
+        return f"{kind}; filename*=utf-8''{quoted}"
+    return f'{kind}; filename="{filename}"'
 
 
 def _inside_data_dir(stored: Path) -> Path | None:
