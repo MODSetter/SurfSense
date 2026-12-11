@@ -19,7 +19,7 @@ Report issue, a tab in Settings' App group below About, and a dialog opened from
 - A description too long for the link, which in Japanese or Chinese takes a few hundred characters at nine URL characters each, moves to the clipboard with the log in a fenced block, for What happened?. The link then carries only the title.
 - If the clipboard write fails, GitHub is not opened, since the user would paste whatever was copied before into a public issue.
 - Which part? and What did you expect? are left to fill in on GitHub: a URL cannot prefill a dropdown, and the expected result is the reporter's to say.
-- Error toasts go through `errorToast()`, sonner's `toast.error` with a Report issue action that opens the dialog carrying the toast's title and description.
+- Error toasts go through `errorToast()`, sonner's `toast.error` with a Report issue action that opens the dialog carrying the toast's title and description, or an error its caller gives for the report alone. A model that could not be chosen sends the API's words that way, and a failed [Studio](studio.md#the-studio-panel) artifact the first line of its reason with the home folder as `~`, which the dialog shows as its Error line before anything leaves the app.
 - An unexpected sidecar exit raises one of those toasts, naming the affected
   user-facing feature. The report carries the sidecar's internal name and exit
   code; requested stops produce no crash event.

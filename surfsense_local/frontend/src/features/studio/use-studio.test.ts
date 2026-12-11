@@ -6,8 +6,9 @@ import {
   renderHook as renderBareHook,
   waitFor,
 } from "@testing-library/react"
-import { toast } from "sonner"
+import { type Action, toast } from "sonner"
 
+import { openIssueReport } from "@/features/feedback/issue-report-state"
 import { useJobRun } from "@/features/jobs/run/use-job-run"
 import { runRead } from "@/features/jobs/stub-jobs-api"
 import { createQueryClient } from "@/lib/query-client"
@@ -21,6 +22,16 @@ vi.mock("sonner", () => ({
     error: vi.fn(),
   },
 }))
+vi.mock("@/features/feedback/issue-report-state", () => ({
+  openIssueReport: vi.fn(),
+}))
+
+/** Presses the error toast's Report issue. */
+function reportFailure() {
+  const [, options] = vi.mocked(toast.error).mock.calls[0]
+  const action = options?.action as Action
+  action.onClick({} as Parameters<Action["onClick"]>[0])
+}
 
 function artifact(overrides: Partial<Artifact> = {}): Artifact {
   return {
@@ -107,6 +118,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.mocked(toast.success).mockClear()
   vi.mocked(toast.error).mockClear()
+  vi.mocked(openIssueReport).mockClear()
 })
 
 describe("useStudio", () => {
@@ -277,6 +289,12 @@ describe("useStudio", () => {
     const [, options] = vi.mocked(toast.error).mock.calls[0]
     expect(String(options?.description)).not.toContain("HTTPStatusError")
     expect(toast.success).not.toHaveBeenCalled()
+    // Report issue carries the reason the toast leaves out.
+    reportFailure()
+    expect(openIssueReport).toHaveBeenCalledExactlyOnceWith({
+      error:
+        "Summary of the source failed: HTTPStatusError: Client error '401 Unauthorized' for url '...'",
+    })
 
     // Nothing left running, so no further read — and no repeat toast.
     await new Promise((resolve) => setTimeout(resolve, 100))
@@ -302,6 +320,34 @@ describe("useStudio", () => {
         })
       )
     )
+    reportFailure()
+    expect(openIssueReport).toHaveBeenCalledExactlyOnceWith({
+      error:
+        "Summary of the source failed: This artifact couldn’t be generated. Retry it from the artifacts tab.",
+    })
+  })
+
+  it("reports a failure's first line with the home folder as ~", async () => {
+    const api = studioApi([
+      [artifact()],
+      [
+        artifact({
+          status: "failed",
+          error_message:
+            "[Errno 13] Permission denied: 'C:\\\\Users\\\\Ana María\\\\Documents\\\\Plan.docx'\nTraceback (most recent call last):",
+        }),
+      ],
+    ])
+
+    const { result } = renderHook(() => useStudio(1))
+    await reportChange(api, result)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce())
+    reportFailure()
+    expect(openIssueReport).toHaveBeenCalledExactlyOnceWith({
+      error:
+        "Summary of the source failed: [Errno 13] Permission denied: '~\\\\Documents\\\\Plan.docx'",
+    })
   })
 
   it("does not toast when a running artifact is cancelled", async () => {
