@@ -8,6 +8,9 @@ document.elementsFromPoint ??= () => []
 // Nor layout for a caret, which the `@` list measures to open at the `@`.
 Range.prototype.getBoundingClientRect ??= () => new DOMRect()
 
+// Nor scrolling to an offset, which the citation panel asks for.
+Element.prototype.scrollTo ??= () => {}
+
 // Replies in progress live at module level, one set per window; each test is a
 // fresh window, so none inherits another's runs.
 import { afterEach } from "vitest"

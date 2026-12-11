@@ -82,6 +82,7 @@ import {
   Quiz02Icon as Quiz02IconData,
   RefreshCwIcon as RefreshCwIconData,
   Search01Icon,
+  Share08Icon as Share08IconData,
   ServerIcon as ServerIconData,
   ServerOffIcon as ServerOffIconData,
   SquareLock02Icon as SquareLock02IconData,
@@ -226,6 +227,7 @@ export const Presentation02Icon = createIcon(Presentation02IconData)
 export const Quiz02Icon = createIcon(Quiz02IconData)
 export const RefreshCwIcon = createIcon(RefreshCwIconData)
 export const SearchIcon = createIcon(Search01Icon)
+export const ShareIcon = createIcon(Share08IconData)
 // Points in a space, nearby meaning similar: what an embedding is.
 export const EmbeddingIcon = createIcon(ChartScatterIconData)
 export const ServerIcon = createIcon(ServerIconData)

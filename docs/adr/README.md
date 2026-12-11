@@ -102,7 +102,7 @@ The Date is the day the decision was first written down. Source links are permal
 | 0071 | [Package managers ship the GitHub release files, and a package manager that installs SurfSense owns its updates](0071-package-managers-ship-the-release-files-and-own-their-updates.md) | Accepted |
 | 0072 | [The desktop app and the Docker container are two entries over one core, and the supervisor and runtime staging leave `electron/`](0072-the-desktop-and-the-container-are-two-entries-over-one-core.md) | Accepted |
 | 0073 | [The Docker GPU image is one CUDA 12.8 variant, with `-cuda13` to follow for arm64, and each runtime has one source shared with the desktop](0073-the-docker-gpu-image-is-one-cuda-12-8-variant-from-upstream-builds.md) | Accepted |
-| 0074 | [The Docker image's sign-in is a SurfSense page, issued by the headless entry and enforced by Caddy's `forward_auth`](0074-docker-sign-in-is-a-surfsense-page-that-caddy-enforces.md) | Accepted |
+| 0074 | [The Docker image's sign-in is a SurfSense page, issued by the headless entry and enforced by Caddy's `forward_auth`](0074-docker-sign-in-is-a-surfsense-page-that-caddy-enforces.md) | Accepted, amended by 0098 |
 | 0075 | [What differs in the Docker image is gated by one build flag, the Electron bridge, or the API's own setting](0075-what-differs-in-docker-is-gated-by-one-build-flag-or-the-bridge.md) | Accepted |
 | 0076 | [The legacy self-hosted stack lives on its own branch, tagged `legacy-v*`, and its install paths on `main` pass to the new stack](0076-the-legacy-stack-lives-on-its-own-branch.md) | Accepted |
 | 0077 | [An image edit is the next version of the same document](0077-an-image-edit-is-the-next-version.md) | Accepted |
@@ -125,3 +125,4 @@ The Date is the day the decision was first written down. Source links are permal
 | 0094 | [The star goes to a model that runs the agent here, and to a small one without a graphics card](0094-the-star-goes-to-a-model-that-runs-the-agent.md) | Accepted |
 | 0095 | [The agent scripts documents with a helper and a short skill, and a script that does not parse never runs](0095-documents-are-scripted-with-a-helper-and-a-short-skill.md) | Accepted |
 | 0096 | [Markdown documents are text the agent writes, not a Studio draft it starts](0096-markdown-documents-are-text-the-agent-writes.md) | Accepted |
+| 0098 | [A shared artifact's link is public in Docker, exactly, and desktop sharing stays on this computer](0098-a-shared-artifact-link-is-public-in-docker.md) | Accepted, amends 0074 |

@@ -283,6 +283,12 @@ Every pipeline returns a `Built`: a `title`, the `markdown` that is always the i
 | `GET` | `/artifacts/{artifact_id}/files/{role}` | stream the `primary` or `preview` file |
 | `PUT` | `/artifacts/{artifact_id}/quiz-state/{answer\|skip\|retake}` | quiz progress |
 | `PUT` | `/artifacts/{artifact_id}/flashcard-state/{mark\|reset\|order}` | flashcard progress |
+| `GET` | `/artifacts/{artifact_id}/share` | the artifact's public link, or `shared: false` |
+| `POST` | `/artifacts/{artifact_id}/share` | `{expires_in_days?}`; create the link, or rotate it. Omitting `expires_in_days` makes a link that does not expire, on creation and on rotation alike; `409` `artifact_not_ready` or `comic_page_not_shareable` ([public links](#public-links)) |
+| `DELETE` | `/artifacts/{artifact_id}/share` | stop the link; `204`, also when it was never shared |
+| `GET` | `/notebook/{token}` | the public page: server-rendered, no script ([public links](#public-links)) |
+| `GET` | `/public/notebooks/{token}` | the same copy as JSON, for a viewer that is not this page |
+| `GET` | `/public/notebooks/{token}/files/{role}` | the shared file; `?download=1` sends it as an attachment |
 | `DELETE` | `/artifacts/{artifact_id}` | delete the artifact, its rows and its files; `409` `edited_from` while a later image edit starts from it ([editing a picture](#editing-a-picture)) |
 
 - The artifact routes are keyed on the artifact alone, since a local install has one user. An artifact's `status`, `title` and `error_message` are its document's.
@@ -292,6 +298,19 @@ Every pipeline returns a `Built`: a `title`, the `markdown` that is always the i
 - Quiz and flashcard progress is stored in `artifact_metadata`, scoped to the artifact's `generation`, so a regenerate starts a clean run.
 - There is no manifest route; the viewer reads `GET /artifacts/{id}` and the file stream.
 - `DELETE /artifacts/{id}` deletes the document, which cascades the sidecar, its file rows and its chunks, then removes `artifacts/<id>/` after the commit. This is ADR 0003's blob-purge obligation, on this route.
+
+## Public links
+
+Sharing is off until asked, one artifact at a time, and read-only. A share is a row in `artifact_shares`: an unguessable 32-byte token, the artifact's `generation` at the time it was made, an optional `expires_at` and a `revoked_at`. The token, never an id, is the only address; `/notebook/<token>` and `/public/notebooks/<token>` answer without a session, and neither lists nor reaches any other artifact, source, chat or workspace ([`sharing/`](../../surfsense_local/backend/modules/artifacts/sharing/)).
+
+- A token is pinned to the generation it was made from. Regenerating bumps `generation`, so the old link answers `404` instead of silently serving different bytes; sharing again rotates the token, and stopping sharing marks the row revoked. Revocation is idempotent.
+- The public JSON carries only `title`, `format`, `content`, each file's `role`, `mime_type` and `size_bytes`, and `shared_at`. Ids, sources, prompts, metadata, local paths and original filenames stay private. `content` is null for an image, an infographic or a comic: their body is generation input, the prompt or the page prompts and panel descriptions, and after an edit the user's own instruction, which the app's viewer never shows either.
+- A revised copy is served through its external file, the same "with changes" download the app offers, so the page, the JSON and the file route never give the primary that holds the internal comments. When the external file is gone, nothing is offered rather than falling back to it. The download is named from the artifact's title, not the uploaded file's name.
+- The page is server-rendered HTML with no script, rendered by `markdown-it-py` with raw HTML off, so an artifact's text cannot become markup. It sends `no-store`, `no-referrer`, `nosniff` and a CSP with `default-src 'none'`.
+- The file route serves only this artifact's roles and only inside the data folder. It forces `text/html` and `image/svg+xml` to download and sends `no-store`, as the owner's file route does. The page's links to it are relative, so they resolve at the root and under Docker's `/api`. For an image or infographic it drops a PNG's text and EXIF chunks, where a drawing writes its prompt.
+- Sharing a comic page is refused; the comic is shared through its own artifact. A version that is not `ready` cannot be shared.
+- The token path is kept out of the API's access log, so the session log and a Report issue never carry a working link.
+- The address is whatever origin answers the app. A packaged install listens on loopback, on a port that changes at each launch, so the dialog says the link opens only on this computer, and only while SurfSense runs. Nothing is uploaded to make a link. The Docker image's sign-in lets exactly the three share routes pass without the password, beside `/api/health` ([ADR 0098](../adr/0098-a-shared-artifact-link-is-public-in-docker.md)).
 
 ## Viewers
 

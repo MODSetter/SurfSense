@@ -10,6 +10,15 @@ export type Verdict = 200 | 401 | 403
 // another name than its cookie's, as 127.0.0.1 after localhost (ADR 0074).
 const PRIVATE = /^\/api\//
 const INTERNAL = /^\/api\/internal(\/|$)/
+// A shared artifact's link is a capability: the token is the only key, and a
+// viewer has no session (ADR 0098). Exactly these routes, nothing else under
+// /api. The path is lowercased above, so the token's case is matched loosely;
+// the API still compares it exactly.
+const SHARE_ROUTES = [
+  /^\/api\/notebook\/[a-z0-9_-]+\/?$/,
+  /^\/api\/public\/notebooks\/[a-z0-9_-]+\/?$/,
+  /^\/api\/public\/notebooks\/[a-z0-9_-]+\/files\/(primary|preview)\/?$/,
+]
 
 // Caddy routes /api/* on the decoded path, case-blind, with slashes merged and
 // dot segments resolved; a raw /%61pi/… must not read as public here.
@@ -25,7 +34,10 @@ function routedPath(uri: string): string | null {
 
 export function isPublicPath(uri: string): boolean {
   const path = routedPath(uri)
-  return path !== null && (path === "/api/health" || !PRIVATE.test(path))
+  if (path === null) return false
+  if (path === "/api/health") return true
+  if (!PRIVATE.test(path)) return true
+  return SHARE_ROUTES.some((route) => route.test(path))
 }
 
 export function allowedHost(host: string | undefined, allowedHosts: string[]): boolean {

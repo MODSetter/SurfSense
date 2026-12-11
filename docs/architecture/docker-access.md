@@ -12,6 +12,7 @@ Who can open the Docker image's SurfSense, and how. Every instance asks for one 
 - **`/api/internal/*` is refused to every browser,** signed in or not and with sign-in off: the workers reach it on loopback only.
 - **A name not in `SURFSENSE_ALLOWED_HOSTS` is refused,** when the list is set, whether or not sign-in is on: a page rebinding its own name to this address never names one of ours. Empty, any name passes this check.
 - **Without a session, only the app's files, `/api/health`, `/access/*` and the sign-in callbacks pass.** The app's files load, carry no data, and show the setup or the sign-in. The callbacks are guarded by their own `state` and PKCE.
+- **A shared artifact's link passes without a session too:** exactly `/api/notebook/<token>`, `/api/public/notebooks/<token>` and `/api/public/notebooks/<token>/files/(primary|preview)`. The token is its only key, as on the desktop, and nothing else under `/api` is exempt ([ADR 0098](../adr/0098-a-shared-artifact-link-is-public-in-docker.md)).
 - **No password yet is the same as signed out:** the API answers 401, and the app shows its setup.
 - **`SURFSENSE_AUTH=none` turns all of that off:** every allowed name gets everything, and the log warns at every start. Who can reach it is then up to `SURFSENSE_BIND`, `SURFSENSE_ALLOWED_HOSTS` and anything in front: this machine alone, a VPN, or a proxy with its own login. Any other value stops the container at start, saying why.
 
@@ -116,6 +117,13 @@ With `SURFSENSE_ALLOWED_HOSTS` empty, the password is what stands in its way.
 five wrong tries from one client within a minute ──► 429 with Retry-After
 ```
 
+**12. A shared artifact's link.**
+```
+https://surfsense.example.com/api/notebook/<token> ──► the artifact's page, no password
+…/api/public/notebooks/<token> ──► its JSON     …/files/primary ──► its file
+…/api/notebook/<token>/anything-else ──► sign-in
+```
+
 ## Routes
 
 | Route | Does |
@@ -131,9 +139,9 @@ five wrong tries from one client within a minute ──► 429 with Retry-After
 
 ## Tests
 
-- [`access.test.ts`](../../surfsense_local/headless/access/access.test.ts): the rules, the first password, ownership and the handover, sign-in off, rebinding, guessing, sessions.
+- [`access.test.ts`](../../surfsense_local/headless/access/access.test.ts): the rules, the share routes' exemption among them, the first password, ownership and the handover, sign-in off, rebinding, guessing, sessions.
 - [`main.test.ts`](../../surfsense_local/headless/main.test.ts): `SURFSENSE_PASSWORD` as `setup`, the log while no password exists, `SURFSENSE_AUTH`.
-- [`image.test.ts`](../../surfsense_local/headless/image.test.ts): through Caddy, a fresh image asks to be set up; one with `SURFSENSE_PASSWORD` signs in, refuses another host and refuses a change from the app.
+- [`image.test.ts`](../../surfsense_local/headless/image.test.ts): through Caddy, a fresh image asks to be set up; one with `SURFSENSE_PASSWORD` signs in, refuses another host and refuses a change from the app; a shared link's three routes open with no session, and nothing else under `/api` does.
 - `access-gate.test.tsx`, `access-settings.test.tsx`: each screen, tagged `docker`.
 
 ## Known gaps
