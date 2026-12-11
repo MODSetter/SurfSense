@@ -213,6 +213,43 @@ describe("notes and renaming in the sources panel", () => {
     )
   })
 
+  it("previews a note's draft rendered and keeps it for saving", async () => {
+    const writes = serving([note])
+    const user = userEvent.setup()
+    render(<NotesHarness />)
+
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for Ideas" })
+    )
+    await user.click(await screen.findByRole("menuitem", { name: "Edit note" }))
+    const body = await screen.findByRole("textbox", { name: "Note" })
+    await waitFor(() =>
+      expect((body as HTMLTextAreaElement).value).toBe("First draft")
+    )
+    await user.clear(body)
+    await user.type(body, "# Plan")
+
+    await user.click(screen.getByRole("tab", { name: "Preview" }))
+    expect(screen.getByRole("heading", { name: "Plan" })).toBeTruthy()
+
+    await user.click(screen.getByRole("tab", { name: "Write" }))
+    expect(
+      (screen.getByRole("textbox", { name: "Note" }) as HTMLTextAreaElement)
+        .value
+    ).toBe("# Plan")
+    await user.click(screen.getByRole("button", { name: "Save note" }))
+
+    await waitFor(() =>
+      expect(writes).toEqual([
+        {
+          method: "PATCH",
+          path: "/workspaces/1/documents/8",
+          body: { title: "Ideas", content: "# Plan" },
+        },
+      ])
+    )
+  })
+
   it("refuses a name of spaces before sending anything", async () => {
     const writes = serving([file])
     const user = userEvent.setup()
