@@ -816,6 +816,102 @@ describe("source upload", () => {
     expect(screen.queryByText("Source action failed")).toBeNull()
   })
 
+  it("says a cloud shortcut holds no document, and sends nothing", async () => {
+    const fetchMock = vi.fn(async () => Response.json([]))
+    vi.stubGlobal("fetch", fetchMock)
+    const user = userEvent.setup({ applyAccept: false })
+
+    render(<SourceHarness />)
+    await screen.findByText("No sources yet")
+    await user.upload(
+      screen.getByLabelText("Upload source files"),
+      new File(
+        ['{"url": "https://paper.dropbox.com/doc"}'],
+        "overview.md.paper"
+      )
+    )
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Couldn’t add your source",
+        expect.objectContaining({
+          id: "source-upload-error",
+          description:
+            "Online-only shortcut with no document inside: overview.md.paper. " +
+            "Export the document from Dropbox or Google Drive as a file " +
+            "SurfSense reads, such as PDF, Word, Excel or Markdown, and add that.",
+        })
+      )
+    )
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "/workspaces/1/documents/upload",
+      expect.anything()
+    )
+  })
+
+  it("names five cloud shortcuts and puts the rest in an ellipsis", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json([]))
+    )
+    const user = userEvent.setup({ applyAccept: false })
+
+    render(<SourceHarness />)
+    await screen.findByText("No sources yet")
+    await user.upload(screen.getByLabelText("Upload source files"), [
+      ...Array.from(
+        { length: 7 },
+        (_, index) => new File(["{}"], `doc ${index + 1}.paper`)
+      ),
+      new File(["x"], "tool.exe"),
+    ])
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Couldn’t add your sources",
+        expect.objectContaining({
+          description:
+            "Online-only shortcuts with no documents inside: doc 1.paper, " +
+            "doc 2.paper, doc 3.paper, doc 4.paper, doc 5.paper, …. Export " +
+            "the documents from Dropbox or Google Drive as files SurfSense " +
+            "reads, such as PDF, Word, Excel or Markdown, and add those. " +
+            "Unsupported file type: tool.exe",
+        })
+      )
+    )
+  })
+
+  it("still explains a shortcut when the upload beside it fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+        init?.method === "POST"
+          ? Response.json({ detail: "The disk is full" }, { status: 507 })
+          : Response.json([])
+      )
+    )
+    const user = userEvent.setup({ applyAccept: false })
+
+    render(<SourceHarness />)
+    await screen.findByText("No sources yet")
+    await user.upload(screen.getByLabelText("Upload source files"), [
+      new File(["a"], "a.md", { type: "text/markdown" }),
+      new File(["{}"], "b.paper"),
+    ])
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Couldn’t add your sources",
+        expect.objectContaining({
+          id: "source-upload-error",
+          description: expect.stringMatching(
+            /^Online-only shortcut with no document inside: b\.paper\. .+ and add that\. \S/
+          ),
+        })
+      )
+    )
+  })
+
   it("includes no source by default and can select them", async () => {
     const documents = [
       {

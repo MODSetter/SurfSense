@@ -1795,6 +1795,7 @@
   "sources_tree_filter_empty": "“{filter}”과(와) 일치하는 소스가 없습니다",
   "sources_unexpected_error": "예기치 않은 오류가 발생했습니다",
   "sources_upload_added_toast": "{count, plural, other {소스 #개를 추가했습니다}}",
+  "sources_upload_cloud_shortcut_body": "{count, plural, other {온라인 전용 바로 가기라 안에 문서가 없습니다: {files}. Dropbox 또는 Google Drive에서 PDF, Word, Excel, Markdown 등 SurfSense가 읽을 수 있는 형식으로 문서를 내보낸 뒤 그 파일을 추가하세요.}}",
   "sources_upload_duplicates_body": "이미 있음: {files}",
   "sources_upload_failed_toast": "{count, plural, other {소스를 추가하지 못했습니다}}",
   "sources_upload_folder_duplicates_body": "{count, plural, other {파일 #개가 이미 폴더에 있었습니다.}}",

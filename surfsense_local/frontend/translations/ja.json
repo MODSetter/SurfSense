@@ -1795,6 +1795,7 @@
   "sources_tree_filter_empty": "「{filter}」に一致するソースはありません",
   "sources_unexpected_error": "予期しないエラーが発生しました",
   "sources_upload_added_toast": "{count, plural, other {#件のソースを追加しました}}",
+  "sources_upload_cloud_shortcut_body": "{count, plural, other {オンライン専用のショートカットで、中にドキュメントはありません: {files}。DropboxまたはGoogle Driveから、PDF、Word、Excel、MarkdownなどSurfSenseが読める形式でドキュメントをエクスポートし、そのファイルを追加してください。}}",
   "sources_upload_duplicates_body": "追加済み: {files}",
   "sources_upload_failed_toast": "{count, plural, other {ソースを追加できませんでした}}",
   "sources_upload_folder_duplicates_body": "{count, plural, other {#件のファイルはすでにフォルダーにありました。}}",

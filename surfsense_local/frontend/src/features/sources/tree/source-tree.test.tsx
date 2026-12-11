@@ -610,6 +610,55 @@ describe("source tree", () => {
     expect(sent.getAll("files")).toEqual([plan])
   })
 
+  it("uploads a folder's readable files and names its cloud shortcuts", async () => {
+    const { writes } = folderApi({
+      upload: async (body) =>
+        Response.json(
+          {
+            created: (body?.getAll("files") as File[]).map((file) =>
+              source(100, file.name, 2)
+            ),
+            duplicates: [],
+            rejected: [],
+          },
+          { status: 201 }
+        ),
+    })
+    render(<TreeHarness />)
+    const research = await rowTakingDrops("Research")
+    const a = new File(["a"], "a.md", { type: "text/markdown" })
+    const shortcut = new File(
+      ['{"url": "https://paper.dropbox.com/doc"}'],
+      "b.md.paper"
+    )
+
+    dropOn(
+      research,
+      fakeDataTransfer({
+        entries: [droppedFolder("Trip", { "a.md": a, "b.md.paper": shortcut })],
+      })
+    )
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "1 source added",
+        expect.objectContaining({
+          description:
+            "Ingestion is running in the background. Online-only shortcut " +
+            "with no document inside: b.md.paper. Export the document from " +
+            "Dropbox or Google Drive as a file SurfSense reads, such as PDF, " +
+            "Word, Excel or Markdown, and add that.",
+        })
+      )
+    )
+    const sent = writes.filter(
+      (write) => write.path === "/workspaces/1/documents/upload"
+    )
+    expect(
+      sent.map((write) => (write.body as FormData).getAll("files"))
+    ).toEqual([[a]])
+  })
+
   it("adds a folder's other files when one of them cannot be read", async () => {
     let id = 100
     const { writes } = folderApi({
