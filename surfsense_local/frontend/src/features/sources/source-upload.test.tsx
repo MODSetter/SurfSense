@@ -881,6 +881,37 @@ describe("source upload", () => {
     )
   })
 
+  it("still explains a shortcut when the upload beside it fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+        init?.method === "POST"
+          ? Response.json({ detail: "The disk is full" }, { status: 507 })
+          : Response.json([])
+      )
+    )
+    const user = userEvent.setup({ applyAccept: false })
+
+    render(<SourceHarness />)
+    await screen.findByText("No sources yet")
+    await user.upload(screen.getByLabelText("Upload source files"), [
+      new File(["a"], "a.md", { type: "text/markdown" }),
+      new File(["{}"], "b.paper"),
+    ])
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Couldn’t add your sources",
+        expect.objectContaining({
+          id: "source-upload-error",
+          description: expect.stringMatching(
+            /^Online-only shortcut with no document inside: b\.paper\. .+ and add that\. \S/
+          ),
+        })
+      )
+    )
+  })
+
   it("includes no source by default and can select them", async () => {
     const documents = [
       {

@@ -607,7 +607,11 @@ export function useSources(workspaceId: number) {
       } catch (cause) {
         if (!isAbort(cause) && uploadController.current === controller) {
           if (outcome.created.length > 0) folders.reload()
-          uploadFailed(entries.length, messageFrom(cause))
+          // The shortcuts were never sent, and still need exporting.
+          uploadFailed(
+            entries.length,
+            [cloudShortcuts, messageFrom(cause)].filter(Boolean).join(" ")
+          )
         }
       } finally {
         if (uploadController.current === controller) {
