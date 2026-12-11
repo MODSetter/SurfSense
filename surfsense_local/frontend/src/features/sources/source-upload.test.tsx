@@ -849,6 +849,38 @@ describe("source upload", () => {
     )
   })
 
+  it("names five cloud shortcuts and puts the rest in an ellipsis", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json([]))
+    )
+    const user = userEvent.setup({ applyAccept: false })
+
+    render(<SourceHarness />)
+    await screen.findByText("No sources yet")
+    await user.upload(screen.getByLabelText("Upload source files"), [
+      ...Array.from(
+        { length: 7 },
+        (_, index) => new File(["{}"], `doc ${index + 1}.paper`)
+      ),
+      new File(["x"], "tool.exe"),
+    ])
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Couldn’t add your sources",
+        expect.objectContaining({
+          description:
+            "Online-only shortcuts with no documents inside: doc 1.paper, " +
+            "doc 2.paper, doc 3.paper, doc 4.paper, doc 5.paper, …. Export " +
+            "the documents from Dropbox or Google Drive as files SurfSense " +
+            "reads, such as PDF, Word, Excel or Markdown, and add those. " +
+            "Unsupported file type: tool.exe",
+        })
+      )
+    )
+  })
+
   it("includes no source by default and can select them", async () => {
     const documents = [
       {

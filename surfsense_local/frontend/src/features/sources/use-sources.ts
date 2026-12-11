@@ -33,6 +33,8 @@ import { useFolders } from "./tree/use-folders"
 import { useSourceScope } from "./tree/use-source-scope"
 
 const MAX_SOURCE_MEGABYTES = MAX_SOURCE_BYTES / 1024 / 1024
+// Online-only shortcuts named in a toast; the rest are an ellipsis.
+const CLOUD_SHORTCUT_NAMES_SHOWN = 5
 
 // The worker's notices are best-effort: one lost while a row is in flight would
 // leave it stale, so the list is still re-read now and then until none is.
@@ -410,13 +412,22 @@ export function useSources(workspaceId: number) {
               },
               {
                 count: plan.cloudShortcuts.length,
-                files: plan.cloudShortcuts.map((file) => file.name).join(", "),
+                // A synced Dropbox folder can hold hundreds of them.
+                files: [
+                  ...plan.cloudShortcuts
+                    .slice(0, CLOUD_SHORTCUT_NAMES_SHOWN)
+                    .map((file) => file.name),
+                  ...(plan.cloudShortcuts.length > CLOUD_SHORTCUT_NAMES_SHOWN
+                    ? ["…"]
+                    : []),
+                ].join(", "),
               }
             )
       if (plan.batches.length === 0) {
         uploadFailed(
           entries.length,
           [
+            cloudShortcuts,
             plan.tooLarge.length > 0
               ? intl.formatMessage(
                   {
@@ -438,7 +449,6 @@ export function useSources(workspaceId: number) {
                     { files: unsupportedNames.join(", ") }
                   )
                 : null,
-            cloudShortcuts,
           ]
             .filter(Boolean)
             .join(" ")
@@ -539,6 +549,7 @@ export function useSources(workspaceId: number) {
                       .join(", "),
                   }
                 ),
+          cloudShortcuts,
           unsupportedNames.length === 0
             ? null
             : fromFolder
@@ -557,7 +568,6 @@ export function useSources(workspaceId: number) {
                   },
                   { files: unsupportedNames.join(", ") }
                 ),
-          cloudShortcuts,
           rejected.length > 0
             ? intl.formatMessage(
                 {
