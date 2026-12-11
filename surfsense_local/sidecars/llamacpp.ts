@@ -22,6 +22,7 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 
 import { exe } from "./platform.ts"
+import { asciiSpelling } from "./short-path.ts"
 import type { SidecarContext, SidecarSpec } from "./types.ts"
 
 export const LLAMACPP_SIDECAR = "llamacpp"
@@ -46,15 +47,19 @@ export function llamacppSpec(ctx: SidecarContext): SidecarSpec | null {
     return null
   }
 
-  const binary = binaryPath(ctx)
-  if (!existsSync(binary)) return null
+  if (!existsSync(binaryPath(ctx))) return null
 
-  const directory = ctx.llamacppBinariesDir
-  const preset = join(ctx.llamacppModelsDir, PRESET_FILE)
+  // Under a profile folder such as C:\Users\José the router can neither read
+  // these paths nor start a model, so Windows' short spellings stand in for them
+  // (short-path.ts). Any other path is passed as it is.
+  const directory = asciiSpelling(ctx.llamacppBinariesDir)
+  const models = asciiSpelling(ctx.llamacppModelsDir)
+  const binary = join(directory, exe("llama-server"))
+  const preset = join(models, PRESET_FILE)
 
   const args = [
     "--models-dir",
-    ctx.llamacppModelsDir,
+    models,
     "--host",
     ctx.host,
     "--port",
@@ -103,6 +108,6 @@ export function llamacppSpec(ctx: SidecarContext): SidecarSpec | null {
     // so this cwd is what lets it find them. Elsewhere it reports no devices,
     // silently, and every model would run on the CPU.
     cwd: directory,
-    env: { LLAMA_CACHE: ctx.llamacppModelsDir },
+    env: { LLAMA_CACHE: models },
   }
 }

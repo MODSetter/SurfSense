@@ -124,6 +124,20 @@ directory.
   silently, and every model runs on the CPU.
 - The preset flag is conditional because the router rejects a missing preset
   file, and on a clean install nothing has written one yet.
+- **Short spellings on Windows.** `b11050` mishandles every path character
+  outside ASCII, whatever the code page: a `--models-dir` or `--models-preset`
+  under `C:\Users\José` or `C:\Users\张伟` reads as missing and the router
+  exits 1, and a router whose own executable is under such a folder starts but
+  cannot start a model (`failed to spawn server instance`). A one-click install
+  puts both under the profile folder, so such a user had no local runtime at
+  all. When a path has such a character, `asciiSpelling()` in
+  [`sidecars/short-path.ts`](../../../surfsense_local/sidecars/short-path.ts)
+  gives the binary, its `cwd`, both flags and `LLAMA_CACHE` the folder's 8.3
+  short name, which is ASCII, read through cmd's `%~s`. Measured with both
+  names on a Western install: the router lists the model, answers, and still
+  finds the Vulkan device. The model paths inside the preset stay UTF-8, which
+  the workers read correctly. A volume with short names turned off keeps the
+  long spelling, and the failure.
 
 Electron hands the same locations to the Python sidecars as
 `SURFSENSE_LOCAL_LLAMACPP_BASE_URL`, `SURFSENSE_LOCAL_LLAMACPP_MODELS_DIR` and
@@ -567,7 +581,10 @@ Unit tests in
 [`surfsense_local/backend/tests/unit/llm/providers/llamacpp/`](../../../surfsense_local/backend/tests/unit/llm/providers/llamacpp/)
 run the provider against a fake router. [`surfsense_local/sidecars/llamacpp.test.ts`](../../../surfsense_local/sidecars/llamacpp.test.ts)
 holds the sidecar's working directory, `--models-autoload`, and the absence of a
-layer count, of `--reasoning-budget` and of `--sleep-idle-seconds`.
+layer count, of `--reasoning-budget` and of `--sleep-idle-seconds`, and on
+Windows that a profile folder outside ASCII reaches the binary only by short
+spellings of the same folders; [`short-path.test.ts`](../../../surfsense_local/sidecars/short-path.test.ts)
+holds the lookup itself.
 
 ## Known gaps
 
