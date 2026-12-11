@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from modules.llm.providers.protocols import GeneratedImage
+from shared.loopback import direct_if_loopback
 
 DOWNLOAD_TIMEOUT = httpx.Timeout(180.0, connect=5.0)
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
@@ -101,6 +102,7 @@ async def download_image(
             max_redirects=MAX_REDIRECTS,
             transport=transport,
             event_hooks={"request": [_plain_http_request]},
+            **direct_if_loopback(url),
         ) as client,
         client.stream("GET", url) as reply,
     ):

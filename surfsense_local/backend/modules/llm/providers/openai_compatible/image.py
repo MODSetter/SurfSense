@@ -11,6 +11,7 @@ from modules.llm.providers.openai_compatible.image_response import (
 )
 from modules.llm.providers.picture_shape import ASPECT_RATIO, SHAPES, SIZE, Shape
 from modules.llm.providers.protocols import GeneratedImage
+from shared.loopback import direct_if_loopback
 
 __all__ = ["NonRetryableImageError", "OpenAICompatibleImageProvider"]
 
@@ -106,7 +107,11 @@ class OpenAICompatibleImageProvider:
         size: str | None = None,
     ) -> tuple[int, object]:
         async with (
-            httpx.AsyncClient(timeout=TIMEOUT, headers=self._headers()) as client,
+            httpx.AsyncClient(
+                timeout=TIMEOUT,
+                headers=self._headers(),
+                **direct_if_loopback(self._base_url),
+            ) as client,
             client.stream(
                 "POST",
                 f"{self._base_url}{route}",

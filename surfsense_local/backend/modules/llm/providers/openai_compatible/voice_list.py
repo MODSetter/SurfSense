@@ -9,6 +9,7 @@ import httpx
 
 from modules.llm.connections.key_headers import key_headers
 from modules.llm.voices.voice import Voice
+from shared.loopback import direct_if_loopback
 
 __all__ = ["listed_voices"]
 
@@ -37,6 +38,7 @@ def listed_voices(
             timeout=LIST_TIMEOUT,
             headers=key_headers(base_url, api_key),
             transport=transport,
+            **direct_if_loopback(base_url),
         ) as client:
             reply = client.get(f"{base_url.rstrip('/')}/audio/voices")
     except httpx.HTTPError:
