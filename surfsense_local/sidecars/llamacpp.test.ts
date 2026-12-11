@@ -1,15 +1,15 @@
 import assert from "node:assert/strict"
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
 
 import { llamacppSpec, PRESET_FILE } from "./llamacpp.ts"
-import { exe } from "./platform.ts"
+import { exe, isWindows } from "./platform.ts"
 import type { SidecarContext } from "./types.ts"
 
-function staged(): { ctx: SidecarContext; models: string } {
-  const root = mkdtempSync(join(tmpdir(), "llamacpp-"))
+function staged(home = ""): { ctx: SidecarContext; models: string } {
+  const root = join(mkdtempSync(join(tmpdir(), "llamacpp-")), home)
   const binaries = join(root, "resources")
   const runtime = join(binaries, "llamacpp")
   const models = join(root, "models")
@@ -134,4 +134,32 @@ test("the router is told to load models on demand, rather than relying on its de
 
   assert.ok(spec)
   assert.ok(spec.args.includes("--models-autoload"))
+})
+
+test("starts by short spellings under a profile folder outside ASCII", { skip: !isWindows }, (t) => {
+  // llama-server b11050 reads a --models-dir or --models-preset under
+  // C:\Users\José as missing and exits 1, and a router run from such a folder
+  // cannot start a model. Windows' 8.3 spellings of the same folders are ASCII.
+  const { ctx, models } = staged("José 张伟")
+  writeFileSync(join(models, PRESET_FILE), "[m]\nctx-size = 16384\n")
+  const runtime = ctx.llamacppBinariesDir ?? ""
+
+  const spec = llamacppSpec(ctx)
+
+  assert.ok(spec)
+  if (spec.cwd === runtime) {
+    t.skip("this volume keeps no short names")
+    return
+  }
+  const after = (flag: string) => spec.args[spec.args.indexOf(flag) + 1]
+  const same = (a: string, b: string) =>
+    assert.equal(realpathSync.native(a), realpathSync.native(b))
+  for (const value of [spec.cmd, spec.cwd, spec.env.LLAMA_CACHE, ...spec.args]) {
+    assert.match(value ?? "", /^[\x20-\x7e]*$/)
+  }
+  same(spec.cmd, join(runtime, exe("llama-server")))
+  same(spec.cwd, runtime)
+  same(after("--models-dir"), models)
+  same(after("--models-preset"), join(models, PRESET_FILE))
+  same(spec.env.LLAMA_CACHE ?? "", models)
 })
