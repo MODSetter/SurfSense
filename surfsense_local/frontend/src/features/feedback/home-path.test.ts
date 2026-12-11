@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest"
+
+import { withHomeAsTilde } from "./home-path"
+
+describe("withHomeAsTilde", () => {
+  it("replaces a Windows home as written, with forward slashes and escaped", () => {
+    expect(withHomeAsTilde("C:\\Users\\Ana María\\Plan.docx is open")).toBe(
+      "~\\Plan.docx is open"
+    )
+    expect(withHomeAsTilde("open 'c:/users/ana/Plan.docx'")).toBe(
+      "open '~/Plan.docx'"
+    )
+    expect(withHomeAsTilde("'C:\\\\Users\\\\ana\\\\Plan.docx'")).toBe(
+      "'~\\\\Plan.docx'"
+    )
+  })
+
+  it("replaces a macOS or Linux home", () => {
+    expect(withHomeAsTilde("No such file: '/Users/ana/Plan.pdf'")).toBe(
+      "No such file: '~/Plan.pdf'"
+    )
+    expect(withHomeAsTilde("/home/ana/snap/x and /var/home/bo/y")).toBe(
+      "~/snap/x and ~/y"
+    )
+  })
+
+  it("keeps a URL's path and text with no home in it", () => {
+    const text =
+      "Client error '404 Not Found' for url 'http://127.0.0.1:8000/users/1/home/2'"
+    expect(withHomeAsTilde(text)).toBe(text)
+  })
+})
