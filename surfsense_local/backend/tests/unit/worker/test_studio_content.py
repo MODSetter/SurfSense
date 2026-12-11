@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from modules.llm.profile import Tier
+from modules.llm.providers import llamacpp
 from worker.studio.content.flashcards import pipeline as flashcards
 from worker.studio.content.flashcards import schema as flashcards_schema
 from worker.studio.content.mindmap import pipeline as mindmap
@@ -399,7 +400,7 @@ def test_a_map_is_written_free_and_its_reply_capped_on_a_local_model(
     model in 9 of 9, and a schema that allows any depth crashed llama-server."""
     sent = _map_asked(monkeypatch)
 
-    mindmap.render(_mapper("llamacpp"), [], None)
+    mindmap.render(_mapper(llamacpp.PROVIDER), [], None)
 
     assert sent[0].get("json_schema") is None
     assert sent[0]["max_tokens"] == mindmap.REPLY_TOKENS
