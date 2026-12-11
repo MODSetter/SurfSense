@@ -14,6 +14,14 @@
  * live there too, so every Windows user whose account name is not plain ASCII
  * had no local runtime at all. Windows answers to each folder's 8.3 short name,
  * which is ASCII, so the binary is started by that spelling instead.
+ *
+ * sd-server reads its model flags the same way, "not found" for both names, and
+ * loads the same files by their short names. audio.cpp reads a long `--config`
+ * under `张伟` as missing too, though not under `José`, whose é cp1252 has.
+ * The models its config names are beyond this: it turns a short model path
+ * back into the long one and opens that as UTF-8, so it fails at startup
+ * ("failed to read GGUF metadata"), where the long path fails each request
+ * ("model path does not exist"). The API writes them long.
  */
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"

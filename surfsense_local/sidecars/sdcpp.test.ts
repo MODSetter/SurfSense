@@ -4,14 +4,15 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
 
-import { exe } from "./platform.ts"
+import { exe, isWindows } from "./platform.ts"
 import { sdcppSpec } from "./sdcpp.ts"
+import { assertSamePath, shortNameOf } from "./short-name-fixture.ts"
 import type { SidecarContext } from "./types.ts"
 
 const runtime = { files: [{ flag: "-m", path: "sdxl.gguf" }], args: [] }
 
-function staged(): SidecarContext {
-  const root = mkdtempSync(join(tmpdir(), "sdcpp-"))
+function staged(home = ""): SidecarContext {
+  const root = join(mkdtempSync(join(tmpdir(), "sdcpp-")), home)
   const binaries = join(root, "sdcpp")
   const images = join(root, "images")
   mkdirSync(binaries, { recursive: true })
@@ -61,12 +62,9 @@ test("passes every file of a build on its own flag, from the images folder", () 
     args: ["--steps", "4"],
   })
   assert.ok(spec)
-  assert.deepEqual(spec.args.slice(0, 4), [
-    "--diffusion-model",
-    join(ctx.imageModelsDir!, "sdxl.gguf"),
-    "--vae",
-    join(ctx.imageModelsDir!, "shared", "ab-vae.safetensors"),
-  ])
+  assert.deepEqual([spec.args[0], spec.args[2]], ["--diffusion-model", "--vae"])
+  assertSamePath(spec.args[1], join(ctx.imageModelsDir!, "sdxl.gguf"))
+  assertSamePath(spec.args[3], join(ctx.imageModelsDir!, "shared", "ab-vae.safetensors"))
   assert.deepEqual(spec.args.slice(-2), ["--steps", "4"])
 })
 
@@ -86,4 +84,22 @@ test("runs from the staged directory so sd-server finds its ggml backends", () =
   const spec = sdcppSpec(ctx, runtime)
   assert.ok(spec)
   assert.equal(spec.cwd, ctx.sdcppBinariesDir)
+})
+
+test("passes model files by short spellings under a folder outside ASCII", { skip: !isWindows }, (t) => {
+  // Measured on the pinned sd-server: a model under C:\Users\José or 张伟 reads as
+  // not found, and the same file by its short name loads. It tells GGUF from
+  // safetensors by content, so the cut extension (MODEL~1.GGU) is no matter.
+  const ctx = staged("José 张伟")
+  if (shortNameOf(ctx.imageModelsDir!) === null) {
+    t.skip("this volume keeps no short names")
+    return
+  }
+
+  const spec = sdcppSpec(ctx, runtime)
+
+  assert.ok(spec)
+  assert.equal(spec.args[0], "-m")
+  assert.match(spec.args[1], /^[\x20-\x7e]+$/)
+  assertSamePath(spec.args[1], join(ctx.imageModelsDir!, "sdxl.gguf"))
 })

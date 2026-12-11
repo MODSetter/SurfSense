@@ -3,7 +3,9 @@
  * PowerShell's FileSystemObject rather than the cmd lookup under test, so a
  * broken lookup fails its tests instead of skipping them. Tests only.
  */
+import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { realpathSync } from "node:fs"
 
 const ASCII = /^[\x20-\x7e]+$/
 
@@ -26,4 +28,10 @@ export function shortNameOf(folder: string): string | null {
   )
   const short = answer.status === 0 ? answer.stdout.trim() : ""
   return short !== "" && short !== folder && ASCII.test(short) ? short : null
+}
+
+/** The same file or folder, by whichever spelling it is given. */
+export function assertSamePath(actual: string | undefined, expected: string | undefined) {
+  assert.ok(actual && expected)
+  assert.equal(realpathSync.native(actual), realpathSync.native(expected))
 }
