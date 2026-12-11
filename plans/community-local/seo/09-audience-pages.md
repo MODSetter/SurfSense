@@ -251,7 +251,7 @@ layout.
   2. *What your playbook can be:* your positions, your own standard agreement,
      or both, chosen from Sources.
   3. *What it reviews:* the non-disclosure agreement's review points, listed as
-     the [proposal](../../../docs/proposals/contract-redline-job.md) has them.
+     [jobs](../../../docs/architecture/jobs.md#the-redline-runner) has them.
   4. *SurfSense never receives your contract*, a heading true whichever model
      is chosen; its text says what a hosted model receives.
   5. *What it does not do yet:* headers, footers and footnotes; replies to a
