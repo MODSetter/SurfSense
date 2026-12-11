@@ -14,6 +14,7 @@ from modules.llm.providers.prompt_reuse import chunk_reuse, log_reuse
 from modules.llm.providers.sse_lines import sse_lines
 from modules.llm.providers.stream_deadline import with_deadlines
 from modules.llm.providers.types import Delta, Message, Model, PromptProgress
+from shared.loopback import is_loopback_url
 
 # Waiting for the first token is waiting for a model to load, which on a cold
 # file is tens of seconds and on a large one more. Once tokens are flowing, a
@@ -72,7 +73,12 @@ class OpenAICompatibleChatProvider:
     def _client(self, timeout: httpx.Timeout = LISTING_TIMEOUT) -> httpx.AsyncClient:
         headers = key_headers(self._base_url, self._api_key)
         return httpx.AsyncClient(
-            timeout=timeout, headers=headers, transport=self._transport
+            timeout=timeout,
+            headers=headers,
+            transport=self._transport,
+            # llama.cpp's router, or a server such as Ollama on this machine:
+            # a system proxy cannot reach it (shared/loopback.py).
+            trust_env=not is_loopback_url(self._base_url),
         )
 
     async def sees_images(self, model: str) -> bool | None:

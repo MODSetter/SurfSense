@@ -35,6 +35,7 @@ async def local_image_state(
     chosen = await transact(session, _chosen_weights, service, model_type)
     if isinstance(chosen, ImageServerState):
         return chosen
-    async with httpx.AsyncClient(timeout=PROBE_TIMEOUT) as client:
+    # The app's own runtime: never through a proxy (shared/loopback.py).
+    async with httpx.AsyncClient(timeout=PROBE_TIMEOUT, trust_env=False) as client:
         running = await serves(client, sdcpp.root_url(), chosen)
     return ImageServerState.RUNNING if running else ImageServerState.IDLE

@@ -32,8 +32,9 @@ class OpencodeClient:
     session was made; the rest name the folder they are about."""
 
     def __init__(self, url: str, password: str) -> None:
+        # The app's own opencode: never through a proxy (shared/loopback.py).
         self._http = httpx.AsyncClient(
-            base_url=url, auth=("opencode", password), timeout=_TIMEOUT
+            base_url=url, auth=("opencode", password), timeout=_TIMEOUT, trust_env=False
         )
 
     async def __aenter__(self) -> Self:

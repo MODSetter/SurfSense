@@ -522,6 +522,18 @@ The rest of the installer is in [`../packaging.md`](../packaging.md).
   ([`selection.py`](../../../surfsense_local/backend/modules/llm/selection.py)),
   which onboarding and Settings show as a toast with Report issue
   ([`toast-use-failure.ts`](../../../surfsense_local/frontend/src/features/models/selection/toast-use-failure.ts)).
+- **A proxy for the internet.** httpx takes its proxy from `HTTP_PROXY` and the
+  like and, on Windows and macOS, from the system's proxy setting, which
+  Python reads without its bypass list, so nothing exempts 127.0.0.1. A proxy on
+  another host cannot reach the runtime, and a running one read as down: "The
+  local runtime is not running". Every client the API and workers use for the
+  app's own processes (llama-server, sd-server, audio.cpp, opencode and the API's
+  model route) is made with `trust_env=False`, and an OpenAI-compatible
+  connection to a loopback address skips the proxy too
+  ([`shared/loopback.py`](../../../surfsense_local/backend/shared/loopback.py)),
+  so Ollama or LM Studio on the same machine is reached directly. A connection
+  to any other host still follows the proxy. When the runtime does not answer a
+  local choice, the API logs the cause.
 - **No Vulkan loader.** `dlopen` fails, ggml skips the backend silently, and the
   CPU runs. The `.deb` recommends `libvulkan1` and the `.rpm` `vulkan-loader`,
   so apt and dnf install the loader by default, and the snap stages it; a user

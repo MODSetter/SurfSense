@@ -90,7 +90,10 @@ class RoutedGenerator:
         }
         timeout = httpx.Timeout(SILENCE_SECONDS, connect=5.0)
         async with (
-            httpx.AsyncClient(timeout=timeout, transport=self._transport) as client,
+            # The app's own API: never through a proxy (shared/loopback.py).
+            httpx.AsyncClient(
+                timeout=timeout, transport=self._transport, trust_env=False
+            ) as client,
             client.stream("POST", self._url, json=body) as reply,
         ):
             if reply.status_code == 409:
@@ -140,7 +143,7 @@ class RoutedGenerator:
         """The window the API reads for the model this generator was made for."""
         body = {"model": None if self._model is None else self._model.model_dump()}
         async with httpx.AsyncClient(
-            timeout=WINDOW_TIMEOUT, transport=self._transport
+            timeout=WINDOW_TIMEOUT, transport=self._transport, trust_env=False
         ) as client:
             reply = await client.post(self._window_url, json=body)
         if reply.status_code == 409:

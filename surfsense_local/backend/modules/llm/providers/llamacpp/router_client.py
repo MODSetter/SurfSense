@@ -35,8 +35,12 @@ class RouterClient:
         self._transport = transport
 
     def _client(self) -> httpx.AsyncClient:
+        # The app's own runtime: never through a proxy (shared/loopback.py).
         return httpx.AsyncClient(
-            base_url=self._base_url, timeout=TIMEOUT, transport=self._transport
+            base_url=self._base_url,
+            timeout=TIMEOUT,
+            transport=self._transport,
+            trust_env=False,
         )
 
     async def health(self) -> bool:
@@ -103,7 +107,8 @@ class RouterClient:
         """
         async with self._client() as client:
             reply = await client.post(
-                "/tokenize", json={"model": model_id, "content": text, "add_special": False}
+                "/tokenize",
+                json={"model": model_id, "content": text, "add_special": False},
             )
             reply.raise_for_status()
             return len(reply.json().get("tokens", []))
