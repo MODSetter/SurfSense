@@ -50,6 +50,21 @@ describe("withHomeAsTilde", () => {
     )
   })
 
+  it("takes a whole quoted home folder, spaces and apostrophes included", () => {
+    expect(withHomeAsTilde("open '/Users/Ana María' failed")).toBe(
+      "open '~' failed"
+    )
+    expect(withHomeAsTilde("open '/Users/Ana María/notes.md' failed")).toBe(
+      "open '~/notes.md' failed"
+    )
+    expect(withHomeAsTilde(`open "C:\\Users\\O'Brien Smith" failed`)).toBe(
+      `open "~" failed`
+    )
+    expect(
+      withHomeAsTilde(`open "C:\\Users\\O'Brien Smith\\notes.md" failed`)
+    ).toBe(`open "~\\notes.md" failed`)
+  })
+
   it("keeps a URL's path and text with no home in it", () => {
     const text =
       "Client error '404 Not Found' for url 'http://127.0.0.1:8000/users/1/home/2'"
