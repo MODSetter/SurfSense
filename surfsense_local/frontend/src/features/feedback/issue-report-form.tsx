@@ -145,7 +145,7 @@ export function IssueReportForm({
               {intl.formatMessage({
                 id: "feedback_form_note_body",
                 defaultMessage:
-                  "GitHub issues are public. The log is copied for you to paste into “Logs”, so you can remove anything you’d rather not share first.",
+                  "GitHub issues are public. Recent local runtime errors are added to the description and the log is copied for you to paste into “Logs”, so you can remove anything you’d rather not share first.",
               })}
             </FieldDescription>
           </FieldContent>

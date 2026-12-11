@@ -1,5 +1,7 @@
 import { bugReportUrl } from "@/features/about/about-links"
 
+import { runtimeErrors } from "./runtime-errors"
+
 /** A bug form GitHub prefills from the link, and the part the user pastes in. */
 export type PrefilledIssue = {
   url: string
@@ -37,7 +39,10 @@ export function prefilledIssue(report: {
 
   const url = bugReportUrl(what, title)
   if (url.length <= MAX_URL_LENGTH) {
-    return { url, paste: log ? { text: log, into: "logs" } : null }
+    return {
+      url: withRuntimeErrors(what, title, report.log) ?? url,
+      paste: log ? { text: log, into: "logs" } : null,
+    }
   }
   // A long description, or one in a script that takes 9 characters a letter to encode.
   return {
@@ -47,6 +52,27 @@ export function prefilledIssue(report: {
       into: "what",
     },
   }
+}
+
+// The runtime errors the link has room for, newest kept. The log is copied for
+// the Logs field too, but a report that never gets it pasted still says why a
+// local model would not run.
+function withRuntimeErrors(
+  what: string,
+  title: string,
+  log: readonly string[]
+): string | undefined {
+  const errors = runtimeErrors(log)
+  for (let start = 0; start < errors.length; start += 1) {
+    const url = bugReportUrl(
+      `${what}\n\nRecent runtime errors from the session log:\n\`\`\`text\n${errors
+        .slice(start)
+        .join("\n")}\n\`\`\``,
+      title
+    )
+    if (url.length <= MAX_URL_LENGTH) return url
+  }
+  return undefined
 }
 
 // The newest lines are the ones that explain what just went wrong.
