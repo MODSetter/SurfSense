@@ -34,6 +34,7 @@ import type { Mentionables } from "./mentions/mention-items"
 import { sentMessage } from "./mentions/mention-text"
 import { QUESTION_MAX_CHARS } from "./question-limit"
 import {
+  REASONING_KEY,
   readReasoningChoice,
   readThinkingOn,
   writeReasoningChoice,
@@ -785,6 +786,66 @@ describe("chat composer", () => {
     writeReasoningChoice(model, { kind: "effort", value: "max" })
 
     expect(readReasoningChoice(model)).toBeNull()
+  })
+
+  it("keeps a provider effort named default distinct from Model default", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json([]))
+    )
+    const user = userEvent.setup()
+    const model: ModelSelection = {
+      ...MODEL,
+      provider: "openai_compatible",
+      connection_id: 8,
+      name: "default-level-model",
+      reasoning_options: [
+        { kind: "effort", values: ["default", "high"] },
+      ],
+    }
+    render(
+      <TooltipProvider>
+        <Harness model={model} />
+      </TooltipProvider>
+    )
+
+    await user.click(
+      screen.getByRole("button", { name: "Add images, sources, and more" })
+    )
+    const thinking = await screen.findByRole("menuitem", {
+      name: /Thinking.*Model default/,
+    })
+    thinking.focus()
+    await user.keyboard("{ArrowRight}")
+    const providerDefault = await screen.findByRole("menuitemradio", {
+      name: "Default",
+    })
+    fireEvent.click(providerDefault)
+
+    expect(readReasoningChoice(model)).toEqual({
+      kind: "effort",
+      value: "default",
+    })
+  })
+
+  it("recovers when the saved reasoning map is an array", () => {
+    const model: ModelSelection = {
+      ...MODEL,
+      provider: "openai_compatible",
+      connection_id: 8,
+      name: "reasoning-model",
+      reasoning_options: [
+        { kind: "effort", values: ["low", "max"] },
+      ],
+    }
+    localStorage.setItem(REASONING_KEY, "[]")
+
+    writeReasoningChoice(model, { kind: "effort", value: "max" })
+
+    expect(readReasoningChoice(model)).toEqual({
+      kind: "effort",
+      value: "max",
+    })
   })
 
   it("uploads sources picked from the add menu", async () => {

@@ -209,7 +209,6 @@ export function useChatRuntime({
   selectedSourceTitles,
   sourceScope = null,
   readsImages,
-  canSkipThinking,
   model,
   newChatMode = null,
   onAgenticGate,
@@ -228,8 +227,6 @@ export function useChatRuntime({
   readsImages: boolean
   // The selected connection and model, naming the reasoning choice.
   model: ModelSelection | null
-  // Whether the selected model can be told not to think; no other is asked to.
-  canSkipThinking: boolean
   // The mode a new chat opens in; null leaves it to the API's default.
   newChatMode?: NewChatChoice | null
   // A gate the API refused an Agentic chat by, which the model's modes did not say.
@@ -239,6 +236,8 @@ export function useChatRuntime({
   onModelCheck?: () => void
 }) {
   const queryClient = useQueryClient()
+  const currentModel = useRef(model)
+  currentModel.current = model
   const [conversationView, setConversationView] = useState<ConversationView>(
     () => readStoredView(workspaceId)
   )
@@ -686,6 +685,8 @@ export function useChatRuntime({
       }
 
       const runThreadId = threadId
+      const sendingModel = currentModel.current
+      const sendingCanSkipThinking = sendingModel?.provider === "llamacpp"
       const signal = beginRun(runThreadId, {
         workspaceId,
         pair: optimisticPair(
@@ -713,8 +714,8 @@ export function useChatRuntime({
             images,
             selectedDocumentIds,
             sourceScope,
-            !canSkipThinking || readThinkingOn(),
-            readReasoningChoice(model),
+            !sendingCanSkipThinking || readThinkingOn(),
+            readReasoningChoice(sendingModel),
             retryOf,
             mentions,
             signal
@@ -795,11 +796,9 @@ export function useChatRuntime({
     },
     [
       canSend,
-      canSkipThinking,
       conversationView,
       createThreadMutation,
       isRunning,
-      model,
       newChatMode,
       onAgenticGate,
       onModelCheck,

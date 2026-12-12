@@ -23,6 +23,9 @@ import {
   writeThinkingOn,
 } from "./thinking-preference"
 
+const MODEL_DEFAULT_CHOICE = "unset"
+const EFFORT_CHOICE_PREFIX = "effort:"
+
 /**
  * Whether the next answers think first. Read from storage when a message is
  * sent, so this only shows and changes the preference.
@@ -109,8 +112,12 @@ function ReasoningSubmenu({
   })
   const currentLabel = current ? effortLabel(current) : defaultLabel()
   const choose = (value: string) => {
-    const next =
-      value === "default" ? null : { kind: "effort" as const, value }
+    const next = value.startsWith(EFFORT_CHOICE_PREFIX)
+      ? {
+          kind: "effort" as const,
+          value: value.slice(EFFORT_CHOICE_PREFIX.length),
+        }
+      : null
     writeReasoningChoice(model, next)
     setChoice(next)
   }
@@ -134,16 +141,20 @@ function ReasoningSubmenu({
       </MenuItemHint>
       <DropdownMenuSubContent className="w-44">
         <DropdownMenuRadioGroup
-          value={current ?? "default"}
+          value={
+            current === null
+              ? MODEL_DEFAULT_CHOICE
+              : `${EFFORT_CHOICE_PREFIX}${current}`
+          }
           onValueChange={choose}
         >
-          <DropdownMenuRadioItem value="default" closeOnClick>
+          <DropdownMenuRadioItem value={MODEL_DEFAULT_CHOICE} closeOnClick>
             {defaultLabel()}
           </DropdownMenuRadioItem>
           {efforts.map((effort) => (
             <DropdownMenuRadioItem
               key={effort}
-              value={effort}
+              value={`${EFFORT_CHOICE_PREFIX}${effort}`}
               closeOnClick
             >
               {effortLabel(effort)}
@@ -167,7 +178,7 @@ function effortLabel(value: string) {
     {
       id: "chat_composer_reasoning_level_label",
       defaultMessage:
-        "{level, select, none {Off} minimal {Minimal} low {Low} medium {Medium} high {High} xhigh {Extra High} max {Max} ultra {Ultra} ultrathink {Ultra} other {{level}}}",
+        "{level, select, default {Default} none {Off} minimal {Minimal} low {Low} medium {Medium} high {High} xhigh {Extra High} max {Max} ultra {Ultra} ultrathink {Ultra} other {{level}}}",
     },
     { level: value }
   )

@@ -192,7 +192,7 @@
   "chat_composer_provider_offline_placeholder": "भेजने के लिए अपने मॉडल प्रोवाइडर से फिर से कनेक्ट करें",
   "chat_composer_reasoning_choose_tooltip": "चुनें कि यह मॉडल कितना सोचे",
   "chat_composer_reasoning_default_label": "मॉडल डिफ़ॉल्ट",
-  "chat_composer_reasoning_level_label": "{level, select, none {बंद} minimal {न्यूनतम} low {कम} medium {मध्यम} high {अधिक} xhigh {बहुत अधिक} max {अधिकतम} ultra {अल्ट्रा} ultrathink {अल्ट्रा} other {{level}}}",
+  "chat_composer_reasoning_level_label": "{level, select, default {डिफ़ॉल्ट} none {बंद} minimal {न्यूनतम} low {कम} medium {मध्यम} high {अधिक} xhigh {बहुत अधिक} max {अधिकतम} ultra {अल्ट्रा} ultrathink {अल्ट्रा} other {{level}}}",
   "chat_composer_send_aria": "संदेश भेजें",
   "chat_composer_set_up_model_button": "मॉडल सेट अप करें",
   "chat_composer_source_count_label": "{count, plural, one {# स्रोत} other {# स्रोत}}",

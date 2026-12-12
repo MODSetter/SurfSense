@@ -1,4 +1,4 @@
-import { Profiler, useLayoutEffect } from "react"
+import { Profiler, useLayoutEffect, useState } from "react"
 import { INTERNAL, useAui } from "@assistant-ui/react"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, render, waitFor } from "@testing-library/react"
@@ -97,6 +97,7 @@ class FakeApi {
   // Each new chat's request, and a refusal to answer it with instead.
   creates: Array<Record<string, unknown>> = []
   refuseCreate: { status: number; code: string } | null = null
+  private heldCreates: Promise<void> | null = null
   // A refusal to answer the next send with, before any frame.
   refuseSend: { status: number; code: string } | null = null
   sendStreams: Stream[] = []
@@ -126,6 +127,7 @@ class FakeApi {
           { status }
         )
       }
+      await this.heldCreates
       const created = thread(this.threads.length + 1, false, {
         title: "New chat",
       })
@@ -181,6 +183,18 @@ class FakeApi {
     })
     return release
   }
+
+  /** Holds each new-chat response until the returned call releases it. */
+  holdCreates(): () => void {
+    let release = () => {}
+    this.heldCreates = new Promise((resolve) => {
+      release = () => {
+        this.heldCreates = null
+        resolve()
+      }
+    })
+    return release
+  }
 }
 
 let api: FakeApi
@@ -218,6 +232,11 @@ function renderRuntime({
 } = {}) {
   const result = { current: undefined as unknown as Rendered }
   const renders = { page: 0, thread: 0 }
+  const modelControl: {
+    set: (next: ModelSelection | null) => void
+  } = {
+    set: () => {},
+  }
 
   function Probe({ chat }: { chat: ReturnType<typeof useChatRuntime> }) {
     const aui = useAui()
@@ -228,14 +247,17 @@ function renderRuntime({
   }
 
   function Page() {
+    const [activeModel, setActiveModel] = useState(model)
+    useLayoutEffect(() => {
+      modelControl.set = setActiveModel
+    }, [])
     const chat = useChatRuntime({
       workspaceId,
       canSend: true,
       selectedDocumentIds: [],
       selectedSourceTitles: [],
       readsImages,
-      canSkipThinking: false,
-      model,
+      model: activeModel,
       newChatMode,
       onModelRequired: vi.fn(),
       onModelCheck,
@@ -255,7 +277,13 @@ function renderRuntime({
       <Page />
     </QueryClientProvider>
   )
-  return { result, renders }
+  return {
+    result,
+    renders,
+    setModel: (next: ModelSelection | null) => {
+      act(() => modelControl.set(next))
+    },
+  }
 }
 
 function stored(
@@ -304,6 +332,39 @@ function sendIn(
 }
 
 describe("useChatRuntime", () => {
+  it("uses the model selected after a delayed new-thread response", async () => {
+    const first: ModelSelection = {
+      model_type: "text_gen",
+      provider: "openai_compatible",
+      connection_id: 4,
+      name: "first-model",
+      updated_at: "2026-10-05T00:00:00Z",
+      reasoning_options: [{ kind: "effort", values: ["max"] }],
+    }
+    const second: ModelSelection = {
+      ...first,
+      name: "second-model",
+      reasoning_options: [{ kind: "effort", values: ["low"] }],
+    }
+    writeReasoningChoice(first, { kind: "effort", value: "max" })
+    writeReasoningChoice(second, { kind: "effort", value: "low" })
+    const releaseCreate = api.holdCreates()
+    onTestFinished(releaseCreate)
+    const { result, setModel } = renderRuntime({ model: first })
+    await waitFor(() => expect(result.current.isLoadingThreads).toBe(false))
+
+    sendIn(result, "New thread")
+    await waitFor(() => expect(api.creates).toHaveLength(1))
+    setModel(second)
+    releaseCreate()
+
+    await waitFor(() => expect(api.sends).toHaveLength(1))
+    expect(api.sends[0].body.reasoning).toEqual({
+      kind: "effort",
+      value: "low",
+    })
+  })
+
   it("sends the reasoning level remembered for the selected model", async () => {
     const model: ModelSelection = {
       model_type: "text_gen",

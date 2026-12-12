@@ -192,7 +192,7 @@
   "chat_composer_provider_offline_placeholder": "送信するにはモデルプロバイダーに再接続してください",
   "chat_composer_reasoning_choose_tooltip": "このモデルの思考量を選択",
   "chat_composer_reasoning_default_label": "モデルの既定値",
-  "chat_composer_reasoning_level_label": "{level, select, none {オフ} minimal {最小} low {低} medium {中} high {高} xhigh {非常に高い} max {最大} ultra {ウルトラ} ultrathink {ウルトラ} other {{level}}}",
+  "chat_composer_reasoning_level_label": "{level, select, default {デフォルト} none {オフ} minimal {最小} low {低} medium {中} high {高} xhigh {非常に高い} max {最大} ultra {ウルトラ} ultrathink {ウルトラ} other {{level}}}",
   "chat_composer_send_aria": "メッセージを送信",
   "chat_composer_set_up_model_button": "モデルを設定",
   "chat_composer_source_count_label": "{count, plural, other {#件のソース}}",

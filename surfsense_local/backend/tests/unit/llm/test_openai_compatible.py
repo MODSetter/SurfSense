@@ -197,6 +197,28 @@ def test_a_listing_declares_its_reasoning_levels() -> None:
                             "supported_efforts": ["low", "medium", "high"],
                         },
                     },
+                    {
+                        "id": "gateway/supported-strings",
+                        "supported_reasoning_levels": ["low", "high"],
+                    },
+                    {
+                        "id": "gateway/supported-objects",
+                        "supported_reasoning_levels": [
+                            {"effort": "low"},
+                            {"effort": "high"},
+                        ],
+                    },
+                    {
+                        "id": "gateway/malformed",
+                        "reasoning_options": [
+                            {"type": ["effort"], "values": ["low"]},
+                            {"type": "effort", "values": ["low", None, "high"]},
+                        ],
+                    },
+                    {
+                        "id": "gateway/null-only",
+                        "reasoning_options": [{"type": "effort", "values": None}],
+                    },
                 ]
             }
         )
@@ -208,6 +230,16 @@ def test_a_listing_declares_its_reasoning_levels() -> None:
     assert models["openrouter/model"].reasoning_options == (
         {"type": "effort", "values": ["low", "medium", "high"]},
     )
+    assert models["gateway/supported-strings"].reasoning_options == (
+        {"type": "effort", "values": ["low", "high"]},
+    )
+    assert models["gateway/supported-objects"].reasoning_options == (
+        {"type": "effort", "values": ["low", "high"]},
+    )
+    assert models["gateway/malformed"].reasoning_options == (
+        {"type": "effort", "values": ["low", "high"]},
+    )
+    assert models["gateway/null-only"].reasoning_options == ()
 
 
 def test_delta_reads_openai_sse_and_ignores_done() -> None:

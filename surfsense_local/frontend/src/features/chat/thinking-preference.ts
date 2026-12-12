@@ -67,7 +67,9 @@ export function writeReasoningChoice(
   let stored: Record<string, ReasoningChoice> = {}
   try {
     const parsed = JSON.parse(localStorage.getItem(REASONING_KEY) ?? "{}")
-    if (parsed && typeof parsed === "object") stored = parsed
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      stored = parsed
+    }
   } catch {
     stored = {}
   }

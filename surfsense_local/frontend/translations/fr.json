@@ -192,7 +192,7 @@
   "chat_composer_provider_offline_placeholder": "Reconnectez votre fournisseur de modèle pour envoyer",
   "chat_composer_reasoning_choose_tooltip": "Choisissez l’intensité de réflexion du modèle",
   "chat_composer_reasoning_default_label": "Par défaut du modèle",
-  "chat_composer_reasoning_level_label": "{level, select, none {Désactivé} minimal {Minimal} low {Faible} medium {Moyenne} high {Élevée} xhigh {Très élevée} max {Maximale} ultra {Ultra} ultrathink {Ultra} other {{level}}}",
+  "chat_composer_reasoning_level_label": "{level, select, default {Par défaut} none {Désactivé} minimal {Minimal} low {Faible} medium {Moyenne} high {Élevée} xhigh {Très élevée} max {Maximale} ultra {Ultra} ultrathink {Ultra} other {{level}}}",
   "chat_composer_send_aria": "Envoyer le message",
   "chat_composer_set_up_model_button": "Configurer un modèle",
   "chat_composer_source_count_label": "{count, plural, one {# source} many {# sources} other {# sources}}",

@@ -187,7 +187,8 @@ server accepts only a level that the selected connection and model exposed.
 The OpenAI-compatible chat client sends it as `reasoning_effort`, while the
 Responses client sends `reasoning.effort`. An omitted choice keeps the model's
 default. The legacy boolean `thinking: false` still changes only the local
-llama.cpp request.
+llama.cpp request. The Claude-plan client does not advertise effort until its
+session options can carry the selected value.
 
 The composer's "+" menu ([`thinking-menu-item.tsx`](../../surfsense_local/frontend/src/features/chat/thinking-menu-item.tsx)) shows once a model is chosen. A local model keeps the switch under `surfsense:chat-thinking:v1`: only an off preference with a `llamacpp` selection puts `thinking: false` in the request. A remote model with effort levels opens a submenu and remembers the pick per provider, connection and model under `surfsense:chat-reasoning:v1`; "Model default" sends no level. A remote model that declares no effort level keeps the disabled local-only notice. Agentic has no row: its engine does not yet carry this per-turn choice.
 
