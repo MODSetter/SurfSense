@@ -198,7 +198,7 @@ The hosted page at `plugins.surfsense.com/oauth/callback` stays loopback-only: f
 | `runtime` | `app` with the SPA; the image |
 | `frontend-dev` | Node and pnpm as uid 1000, for the dev stack's Vite; never shipped |
 
-- `linux/amd64` only; every staging script knows `linux-x64` only.
+- Published for `linux/amd64` only. The staging scripts also know `linux-arm64`, so `docker build --platform linux/arm64` builds a native image. On arm64 the `backend` stage compiles miniaudio, which has no aarch64 wheel, and the `toolchain` stage compiles with GCC 14, because GCC 13 rejects ggml's `armv9.2-a+sme` CPU variant.
 - Several GB: torch and Docling, plus about 1 GB of bundled models. Generation weights download at run time into `/data`, as on the desktop.
 - `HEALTHCHECK` calls `/api/health` through Caddy, with a start period long enough for the first migration.
 
@@ -279,6 +279,6 @@ The image releases with the desktop app: one version, `surfsense_local/VERSION`,
 ## Known gaps
 
 - Until `dev` reaches `main` and a release moves `latest`, the one-line commands answer 404.
-- CPU only, and `linux/amd64` only; the CUDA variant and arm64 are the [GPU proposal](../proposals/docker-gpu.md).
+- CPU only, and published for `linux/amd64` only. An arm64 image builds, but CI neither builds nor tests it; the CUDA variant and publishing arm64 are the [GPU proposal](../proposals/docker-gpu.md).
 - A plugin whose provider takes only SurfSense's hosted client document cannot finish a sign-in from another device on a LAN name: the hosted page forwards to loopback only, and a paste-back through it is not built. The user's own app works.
 - Not verified against the real services: whether OpenAI accepts a non-loopback HTTPS redirect for ChatGPT, which would replace the paste-back; whether Notion's dynamic registration accepts a LAN HTTPS redirect; the hosted page's forward end to end, which no test exercises ([plugins](plugins.md#known-gaps)).

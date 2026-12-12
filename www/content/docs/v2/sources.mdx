@@ -28,6 +28,7 @@ A file dropped onto a folder in the panel goes into that folder.
 ### What gets skipped
 
 - A file of a type SurfSense cannot read. A folder upload tells you how many it skipped.
+- An online-only Dropbox Paper or Google Drive file (`.paper`, `.papert`, `.gdoc`, `.gsheet`, `.gslides`, `.gdraw`, `.gform`). It holds a link to the document, not the document, and SurfSense names it as an online-only shortcut. Export the document from Dropbox or Google Drive as PDF, Word, Excel or Markdown and add that.
 - A file over 500 MB.
 - A file that is already in the same folder. SurfSense compares the contents, not the name, so two different files called `report.pdf` are both added, and the same file saved twice is added once.
 - When you add a folder: `.git`, `node_modules`, `__pycache__`, `.obsidian` and `.trash` folders, `.DS_Store`, and the hidden lock files Office keeps beside a document it has open.
@@ -147,6 +148,8 @@ What each link becomes:
 |---|---|
 | YouTube video | its transcript, in the language the video speaks, with its title, channel and description |
 | Any other page | the page's text |
+
+When YouTube can't tell which language a video speaks, SurfSense keeps the captions its creator shows by default. If there are none, the desktop app keeps captions in the first language you read that the video has: the one picked under **Settings › General › Language**, then your computer's languages in your order. In Docker it keeps the first captions the video lists instead; see [Differences from the desktop app](/docs/v2/docker/differences#youtube-captions). A source says which captions it kept, beside **Transcript**.
 
 SurfSense reads each page on your own computer and connection, as your browser would, then indexes it like any source. No license is needed. Each one is ready once SurfSense has read it.
 

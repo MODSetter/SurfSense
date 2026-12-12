@@ -7,8 +7,8 @@ resolve-locale.ts) from the preference it stores and the system's languages.
 from collections.abc import Sequence
 from pathlib import Path
 
-from modules.usage_statistics.ui_language.preference import stored_preference
-from modules.usage_statistics.ui_language.system_languages import system_languages
+from modules.user_languages.preference import stored_preference
+from modules.user_languages.system_languages import system_languages
 
 # The catalogs the app ships (frontend/src/i18n/locales.ts), by base language.
 _CATALOG_BASES = {"en", "de", "es", "fr", "hi", "ja", "ko", "pt", "ru", "zh"}

@@ -29,7 +29,10 @@ MIME = {
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "html": "text/html",
+    "summary": "text/markdown",
 }
+# A format whose file does not end in its key.
+EXTENSION = {"summary": "md"}
 
 
 class MadeFileRefusedError(Exception):
@@ -135,13 +138,14 @@ def _stored(artifact: Artifact, title: str, format: str, data: bytes) -> Artifac
     storage = get_storage_settings()
     folder = storage.artifact_dir(artifact.workspace_id, artifact.id)
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{ArtifactFileRole.PRIMARY}.{format}"
+    extension = EXTENSION.get(format, format)
+    path = folder / f"{ArtifactFileRole.PRIMARY}.{extension}"
     path.write_bytes(data)
     stem = sanitize_filename(title, platform="universal") or "document"
     return ArtifactFile(
         role=ArtifactFileRole.PRIMARY,
         storage_key=str(path.relative_to(storage.data_dir)),
-        original_filename=f"{stem}.{format}",
+        original_filename=f"{stem}.{extension}",
         mime_type=MIME.get(format, "application/octet-stream"),
         size_bytes=len(data),
         checksum_sha256=hashlib.sha256(data).hexdigest(),

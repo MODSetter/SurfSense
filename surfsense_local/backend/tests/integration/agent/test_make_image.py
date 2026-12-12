@@ -14,7 +14,7 @@ from PIL import Image
 from sqlalchemy import Engine, update
 from sqlalchemy.exc import OperationalError
 
-from modules.agent.tool_endpoint import make_image
+from modules.agent.tool_endpoint import same_title_documents
 from modules.artifacts.drawn_images import names
 from modules.artifacts.local_image_demand import local_image_demand
 from modules.artifacts.models import Artifact, ArtifactFileRole
@@ -872,13 +872,13 @@ async def test_two_calls_at_once_with_one_title_draw_one_picture(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """opencode runs a step's calls together; the second would bill a second picture."""
-    checked = make_image.refuse_same_title
+    checked = same_title_documents.refuse_same_title
 
     def slowly(*args: object) -> None:
         checked(*args)
         time.sleep(0.3)  # both calls past the check, were they not held apart
 
-    monkeypatch.setattr(make_image, "refuse_same_title", slowly)
+    monkeypatch.setattr(same_title_documents, "refuse_same_title", slowly)
     workspace_id = await tools.workspace()
     tools.default_thread(workspace_id)
     call = {"prompt": "A boat", "title": "Boat"}

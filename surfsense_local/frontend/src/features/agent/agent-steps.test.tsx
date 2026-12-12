@@ -154,9 +154,52 @@ describe("agent steps", () => {
       />
     )
 
-    expect(screen.getByText(/Saved the web page/).textContent).toBe(
-      "Saved the web page Q3 revenue"
+    expect(screen.getByText(/Asked to save the web page/).textContent).toBe(
+      "Asked to save the web page Q3 revenue"
     )
+  })
+
+  it("opens the version a saved Markdown document made in Studio", async () => {
+    const openArtifact = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <OpenArtifactContext.Provider value={openArtifact}>
+        <AgentSteps
+          steps={[
+            rendered({
+              tool: "surfsense_save_markdown",
+              input: { path: "outputs/q3.md", title: "Q3 notes" },
+              artifact: { id: 53, title: "Q3 notes", version: 2 },
+            }),
+          ]}
+        />
+      </OpenArtifactContext.Provider>
+    )
+
+    await user.click(
+      screen.getByRole("button", { name: "Updated Q3 notes to v2" })
+    )
+    expect(openArtifact).toHaveBeenCalledExactlyOnceWith(53)
+  })
+
+  it("names a Markdown save that made nothing by the document it was for", () => {
+    render(
+      <AgentSteps
+        steps={[
+          rendered({
+            tool: "surfsense_save_markdown",
+            status: "error",
+            input: { path: "outputs/q3.md", title: "Q3 notes" },
+            artifact: undefined,
+            output: "The document must be UTF-8 text.",
+          }),
+        ]}
+      />
+    )
+
+    expect(
+      screen.getByText(/Asked to save the Markdown document/).textContent
+    ).toBe("Asked to save the Markdown document Q3 notes")
   })
 
   it("opens the picture a make_image step made", async () => {

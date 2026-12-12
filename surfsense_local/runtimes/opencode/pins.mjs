@@ -17,8 +17,8 @@ export const OPENCODE_LICENCE = {
 }
 
 // x64 takes opencode's `-baseline` build, compiled with `avx2: false`, so a CPU
-// without AVX2 runs it; Linux's needs glibc 2.30 or later. ripgrep's Linux build is
-// static (musl), so it needs no glibc.
+// without AVX2 runs it; Linux's needs glibc 2.30 or later. ripgrep's x64 Linux build is
+// static (musl), so it needs no glibc; 15.1.0 publishes arm64 Linux for glibc only.
 export const HOSTS = {
   "darwin-arm64": {
     opencode: {
@@ -38,6 +38,17 @@ export const HOSTS = {
     ripgrep: {
       url: `${RIPGREP}/ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl.tar.gz`,
       sha256: "1c9297be4a084eea7ecaedf93eb03d058d6faae29bbc57ecdaf5063921491599", // pragma: allowlist secret
+    },
+  },
+  // The Docker image on an arm64 host; the desktop ships no Linux arm64 build.
+  "linux-arm64": {
+    opencode: {
+      url: `${OPENCODE}/cli-linux-arm64/-/cli-linux-arm64-${VERSION}.tgz`,
+      sha256: "d54e3a96d9e32b6ff127836925ed9a393254d0e71e0df7eb8cca2aa962c9bdf1", // pragma: allowlist secret
+    },
+    ripgrep: {
+      url: `${RIPGREP}/ripgrep-${RIPGREP_VERSION}-aarch64-unknown-linux-gnu.tar.gz`,
+      sha256: "2b661c6ef508e902f388e9098d9c4c5aca72c87b55922d94abdba830b4dc885e", // pragma: allowlist secret
     },
   },
   "win32-x64": {

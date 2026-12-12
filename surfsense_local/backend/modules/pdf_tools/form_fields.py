@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import pypdf
-from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
+from pypdf.generic import ArrayObject, BooleanObject, DictionaryObject, IndirectObject
 
 from modules.pdf_tools.refusal import PdfRefusedError
 
@@ -52,9 +52,12 @@ def form_fields(reader: pypdf.PdfReader) -> list[FormField]:
     form = form.get_object() if form is not None else None
     fields = form.get("/Fields") if isinstance(form, DictionaryObject) else None
     fields = fields.get_object() if fields is not None else ArrayObject()
-    if root.get("/NeedsRendering") or (
-        isinstance(form, DictionaryObject) and "/XFA" in form and not fields
-    ):
+    needs_rendering = root.get("/NeedsRendering")
+    if needs_rendering is not None:
+        needs_rendering = needs_rendering.get_object()
+    if (
+        isinstance(needs_rendering, BooleanObject) and needs_rendering.value is True
+    ) or (isinstance(form, DictionaryObject) and "/XFA" in form and not fields):
         raise PdfRefusedError(f"This PDF {XFA_ONLY}")
     terminals = list(_terminals(fields, ""))
     pages = _pages_of(reader)

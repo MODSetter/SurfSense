@@ -15,6 +15,7 @@ from tests.unit.pdf_tools.pdfs import (
     form,
     heavy,
     long_choices,
+    needs_rendering,
     numbered,
     shared_resources,
     texts,
@@ -56,6 +57,25 @@ def test_an_xfa_only_form_is_refused_as_unsupported() -> None:
     """Its fields are not PDF fields, so pypdf cannot fill them."""
     with pytest.raises(PdfRefusedError, match="XFA"):
         form_fields(open_pdf(xfa_only(), "a"))
+
+
+def test_a_form_with_needs_rendering_false_lists_its_fields() -> None:
+    """An explicit false rendering flag still permits standard form fields."""
+    fields = form_fields(open_pdf(needs_rendering(False), "a"))
+
+    assert [field.name for field in fields] == [
+        "name",
+        "agree",
+        "country",
+        "size",
+        "notes",
+    ]
+
+
+def test_a_form_with_needs_rendering_true_is_refused() -> None:
+    """A true rendering flag still requires unsupported XFA rendering."""
+    with pytest.raises(PdfRefusedError, match="XFA"):
+        form_fields(open_pdf(needs_rendering(True), "a"))
 
 
 def test_filling_sets_each_kind_of_field_on_a_copy() -> None:

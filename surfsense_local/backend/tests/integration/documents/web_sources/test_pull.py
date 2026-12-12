@@ -6,6 +6,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import Engine, update
 
+from modules import user_languages
 from modules.documents.models import Document, DocumentStatus
 from modules.documents.web_sources.background_pull.pull_task import pull_web_source
 from shared.queue import ingest_queue, plugins_queue
@@ -279,6 +280,74 @@ async def test_a_video_becomes_its_spoken_languages_transcript_with_its_facts(
     }
     assert [url for url in youtube.asked if "/api/timedtext" in url] == [
         f"https://www.youtube.com/api/timedtext?v={VIDEO_ID}&lang=fr-FR"
+    ]
+
+
+async def test_a_video_without_youtubes_own_track_keeps_the_creators_default(
+    client: AsyncClient, workspace_id: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not the first track YouTube lists: its order says nothing about the video."""
+    youtube = CannedYouTube(
+        monkeypatch,
+        {
+            VIDEO_ID: Video(
+                title="Why tides",
+                channel="Sea School",
+                seconds=60,
+                description="",
+                tracks=(
+                    Track("ar", "Arabic", False, ("القمر يجذب",)),
+                    Track("en", "English", False, ("The moon pulls",)),
+                ),
+                default_track="en",
+            )
+        },
+    )
+    await allow(client, "www.youtube.com")
+    document_id = await added(client, workspace_id, f"https://youtu.be/{VIDEO_ID}")
+
+    await pulled(document_id)
+
+    note = await source(client, workspace_id, document_id)
+    assert note["status"] == "pending", note["error_message"]
+    assert "- **Transcript:** English\n" in note["content"]
+    assert [url for url in youtube.asked if "/api/timedtext" in url] == [
+        f"https://www.youtube.com/api/timedtext?v={VIDEO_ID}&lang=en"
+    ]
+
+
+async def test_a_video_without_a_default_keeps_the_track_in_the_users_language(
+    client: AsyncClient, workspace_id: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The OS's languages, in the user's order; not the first track YouTube lists, nor English."""
+    # The seam, not the environment: macOS and Windows read their own lists.
+    monkeypatch.setattr(user_languages, "system_languages", lambda: ["it", "fr"])
+    youtube = CannedYouTube(
+        monkeypatch,
+        {
+            VIDEO_ID: Video(
+                title="Why tides",
+                channel="Sea School",
+                seconds=60,
+                description="",
+                tracks=(
+                    Track("ar", "Arabic", False, ("القمر يجذب",)),
+                    Track("en", "English", False, ("The moon pulls",)),
+                    Track("fr", "French", False, ("La lune tire",)),
+                ),
+            )
+        },
+    )
+    await allow(client, "www.youtube.com")
+    document_id = await added(client, workspace_id, f"https://youtu.be/{VIDEO_ID}")
+
+    await pulled(document_id)
+
+    note = await source(client, workspace_id, document_id)
+    assert note["status"] == "pending", note["error_message"]
+    assert "- **Transcript:** French\n" in note["content"]
+    assert [url for url in youtube.asked if "/api/timedtext" in url] == [
+        f"https://www.youtube.com/api/timedtext?v={VIDEO_ID}&lang=fr"
     ]
 
 

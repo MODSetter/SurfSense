@@ -1,6 +1,5 @@
 """Draw or edit a picture for the agent, kept in Studio under a name documents can place."""
 
-import threading
 import time
 from dataclasses import dataclass
 from typing import Any, cast
@@ -29,7 +28,7 @@ from modules.agent.tool_endpoint.rendered_label import (
     first_line,
     queued_line,
 )
-from modules.agent.tool_endpoint.same_title_documents import refuse_same_title
+from modules.agent.tool_endpoint.same_title_documents import claiming_title
 from modules.agent.tool_endpoint.tool import (
     InlineImage,
     Tool,
@@ -66,8 +65,6 @@ CALL_SECONDS = TOOL_CALL_SECONDS - 10
 # Bounds what one call uploads; page 1 and a character sheet are what matter.
 MAX_REFERENCES = 4
 _ENDED = (DocumentStatus.READY, DocumentStatus.FAILED, DocumentStatus.CANCELLED)
-
-_starting = threading.Lock()
 
 LISTING: dict[str, Any] = {
     "name": TOOL_NAME,
@@ -167,14 +164,14 @@ def make(
     deadline = began + CALL_SECONDS
     scope.require_known()
     request = _request(arguments)
-    # opencode runs a step's calls together: each must see the row the last one made,
-    # or two with one title would bill two pictures.
-    with _starting:
-        if request.base_artifact_id is None:
-            assert request.title is not None  # _request asked for it
-            refuse_same_title(
-                session, scope.thread_id, request.title, request.picture_type
-            )
+    # Each start must see the row the last one made, or two with one title
+    # would bill two pictures.
+    with claiming_title(
+        session,
+        scope.thread_id,
+        request.title if request.base_artifact_id is None else None,
+        request.picture_type,
+    ):
         made = _start(session, scope, request)
 
     outcome = wait_for_outcome(

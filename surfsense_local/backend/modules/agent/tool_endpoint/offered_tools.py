@@ -27,6 +27,7 @@ from modules.agent.tool_endpoint.read_youtube_transcript import (
 from modules.agent.tool_endpoint.render_document import RENDER_DOCUMENT
 from modules.agent.tool_endpoint.revise_document import REVISE_DOCUMENT
 from modules.agent.tool_endpoint.run_job import RUN_JOB, job_listing
+from modules.agent.tool_endpoint.save_markdown import SAVE_MARKDOWN
 from modules.agent.tool_endpoint.save_page import SAVE_PAGE
 from modules.agent.tool_endpoint.search_sources import SEARCH_SOURCES
 from modules.agent.tool_endpoint.search_web import SEARCH_WEB
@@ -54,6 +55,7 @@ TOOLS: dict[str, Tool] = {
         CREATE_ARTIFACT,
         RENDER_DOCUMENT,
         SAVE_PAGE,
+        SAVE_MARKDOWN,
         MAKE_IMAGE,
         BIND_COMIC,
         READ_DOCUMENT,

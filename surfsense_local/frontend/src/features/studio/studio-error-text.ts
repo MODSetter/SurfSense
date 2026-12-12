@@ -129,6 +129,16 @@ const studioErrorText: Record<string, (detail: Detail) => string | null> = {
           { version }
         )
       : null,
+  artifact_not_ready: () =>
+    intl.formatMessage({
+      id: "studio_error_artifact_not_ready",
+      defaultMessage: "This artifact is not ready to share yet.",
+    }),
+  comic_page_not_shareable: () =>
+    intl.formatMessage({
+      id: "studio_error_comic_page_not_shareable",
+      defaultMessage: "A comic page is shared through its comic.",
+    }),
   needs_chat: () =>
     intl.formatMessage({
       id: "studio_error_needs_chat",

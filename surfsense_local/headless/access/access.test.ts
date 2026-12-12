@@ -148,6 +148,41 @@ test("with a password, every route but the app's files and health needs a sessio
   assert.equal(await verify("/api/documents", { host: "surfsense.lan", client: "192.168.1.30" }), 401)
 })
 
+test("a shared artifact's link opens without a session, and only it", async (t) => {
+  const { verify } = await serve(t, { password: PASSWORD })
+  const token = "abc-DEF_123"
+
+  for (const uri of [
+    `/api/notebook/${token}`,
+    `/api/notebook/${token}/`,
+    `/api/public/notebooks/${token}`,
+    `/api/public/notebooks/${token}/files/primary`,
+    `/api/public/notebooks/${token}/files/preview?download=1`,
+    `/%61pi/notebook/${token}`,
+    `/api/./notebook/${token}`,
+    `/api//notebook//${token}`,
+  ]) {
+    assert.equal(await verify(uri), 200, uri)
+  }
+  // Dot segments and encoded slashes resolve before the match, so they cannot
+  // reach the data from a share path; nothing beside the three routes is open.
+  for (const uri of [
+    "/api/notebook",
+    `/api/notebook/${token}/extra`,
+    "/api/notebook/../documents",
+    `/api/notebook/${token}/../../documents`,
+    "/api/notebook/%2E%2E/documents",
+    `/api/notebook/${token}%2F..%2F..%2Fdocuments`,
+    `/api/notebook/abc%2Fdef`,
+    `/api/public/notebooks/${token}/files/secret`,
+    `/api/public/notebooks/${token}/files/primary/extra`,
+    `/api/public/notebooks/${token}/other`,
+    "/api/public/notebooks",
+  ]) {
+    assert.equal(await verify(uri), 401, uri)
+  }
+})
+
 // The browser may come back on another name than it signed in on, such as
 // 127.0.0.1 after localhost, and so without the cookie. The sign-in's own
 // state and PKCE guard these, not the session (RFC 9700).

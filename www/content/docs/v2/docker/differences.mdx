@@ -54,6 +54,10 @@ docker compose exec -it surfsense claude
 
 In the second, type `/login` and sign in with your Claude account. Claude Code and its sign-in are kept in the data volume, so they survive image updates.
 
+### YouTube captions
+
+When YouTube can't tell which language a video speaks, the desktop app picks captions in your languages. In Docker your language choice stays in your browser, so SurfSense keeps the captions the video's creator shows by default, else the first captions the video lists. A source says which captions it kept, beside **Transcript**. See [Add from the web](/docs/v2/sources#add-from-the-web).
+
 ### The interface
 
 - The sidebar's and the right panel's toggles sit in the top-left and top-right corners of the page, and stay put while the sidebar or panel slides. The desktop has them in the title bar.

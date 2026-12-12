@@ -409,6 +409,49 @@ export function fileUrl(
   )
 }
 
+export type ArtifactShare = {
+  shared: boolean
+  token: string | null
+  path: string | null
+  created_at: string | null
+  expires_at: string | null
+}
+
+export function readArtifactShare(
+  artifactId: number,
+  signal?: AbortSignal
+): Promise<ArtifactShare> {
+  return requestJson<ArtifactShare>(`/artifacts/${artifactId}/share`, { signal })
+}
+
+export function createArtifactShare(
+  artifactId: number,
+  signal?: AbortSignal
+): Promise<ArtifactShare> {
+  return requestJson<ArtifactShare>(`/artifacts/${artifactId}/share`, {
+    method: "POST",
+    signal,
+  })
+}
+
+export function revokeArtifactShare(
+  artifactId: number,
+  signal?: AbortSignal
+): Promise<void> {
+  return requestVoid(`/artifacts/${artifactId}/share`, {
+    method: "DELETE",
+    signal,
+  })
+}
+
+/** The absolute public address for a share path, on the API's own origin. */
+export function artifactShareUrl(path: string): string {
+  const url = apiUrl(path)
+  return /^https?:\/\//.test(url)
+    ? url
+    : new URL(url, window.location.origin).toString()
+}
+
 /** The same file, sent as an attachment. The API is another origin than the
  *  app's window, where a link's `download` attribute is ignored and the file
  *  would open in a window instead of being saved. */

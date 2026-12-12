@@ -4,18 +4,20 @@ import { useEffect, useState } from "react"
 const COPIED_MS = 2000
 
 export function useCopyToClipboard(text: string) {
-  const [copied, setCopied] = useState(false)
+  // Remember the text, not a flag: a confirmation must never describe a newer
+  // value than the one on the clipboard.
+  const [copiedText, setCopiedText] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), COPIED_MS)
+    if (copiedText === null) return
+    const timer = window.setTimeout(() => setCopiedText(null), COPIED_MS)
     return () => window.clearTimeout(timer)
-  }, [copied])
+  }, [copiedText])
 
   const copy = async () => {
     await navigator.clipboard.writeText(text)
-    setCopied(true)
+    setCopiedText(text)
   }
 
-  return { copied, copy }
+  return { copied: copiedText === text, copy }
 }

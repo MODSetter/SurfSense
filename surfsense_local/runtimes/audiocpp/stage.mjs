@@ -31,7 +31,7 @@ function option(name) {
 // Docker image stages this same build (docs/proposals/docker-gpu.md).
 // Absolute: each stage runs its server by path with the stage as its working directory.
 const OUT = resolve(option("out") ?? fileURLToPath(new URL("../../electron/audiocpp", import.meta.url)))
-const HOSTS = ["darwin-arm64", "linux-x64", "win32-x64"]
+const HOSTS = ["darwin-arm64", "linux-arm64", "linux-x64", "win32-x64"]
 
 /** Prove the stage runs from its own directory and finds its CPU library. */
 function verifyStage(stage) {

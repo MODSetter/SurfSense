@@ -25,7 +25,7 @@ from modules.agent.tool_endpoint.rendered_label import (
     first_line,
     queued_line,
 )
-from modules.agent.tool_endpoint.same_title_documents import refuse_same_title
+from modules.agent.tool_endpoint.same_title_documents import claiming_title
 from modules.agent.tool_endpoint.tool import (
     InlineImage,
     Tool,
@@ -116,18 +116,22 @@ def save(
     file = _working_file(scope.folder, request.path)
     page = with_placed_images(session, scope, _page(file), PAGE_BYTES)
     notes = _blocked(page)
-    if request.base_artifact_id is None and scope.known:
-        refuse_same_title(session, scope.thread_id, request.title, "html")
     try:
-        artifact = save_page_version(
+        with claiming_title(
             session,
-            scope.workspace_id,
-            title=request.title,
-            page=without_network(page).encode("utf-8"),
-            working_path=file.relative_to(scope.folder.resolve()).as_posix(),
-            base_artifact_id=request.base_artifact_id,
-            chat_thread_id=scope.thread_id if scope.known else None,
-        )
+            scope.thread_id,
+            request.title if request.base_artifact_id is None and scope.known else None,
+            "html",
+        ):
+            artifact = save_page_version(
+                session,
+                scope.workspace_id,
+                title=request.title,
+                page=without_network(page).encode("utf-8"),
+                working_path=file.relative_to(scope.folder.resolve()).as_posix(),
+                base_artifact_id=request.base_artifact_id,
+                chat_thread_id=scope.thread_id if scope.known else None,
+            )
     except PageRefusedError as refused:
         session.rollback()
         raise ToolCallError(str(refused)) from refused

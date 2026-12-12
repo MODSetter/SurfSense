@@ -17,6 +17,8 @@ test("the Docker image's CPU variant is upstream's plain Ubuntu build at the sam
 
 test("an unknown target or variant is refused rather than guessed", () => {
   assert.throws(() => pinnedBuild("linux-x64", "rocm"), /no pinned llama.cpp/)
+  assert.match(pinnedBuild("linux-arm64", "cpu").asset, /-bin-ubuntu-arm64\.tar\.gz$/)
+  assert.throws(() => pinnedBuild("linux-arm64"), /no pinned llama.cpp/)
   assert.throws(() => pinnedBuild("freebsd-x64"), /no pinned llama.cpp/)
 })
 

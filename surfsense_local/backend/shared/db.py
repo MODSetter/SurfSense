@@ -67,6 +67,7 @@ def import_models() -> None:
     """
     import modules.agent.engines.claude_code.models
     import modules.artifacts.models
+    import modules.artifacts.sharing.models
     import modules.chat.models
     import modules.chunks.models
     import modules.documents.models

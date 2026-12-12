@@ -754,8 +754,9 @@ curated chat build is priced first, from the shape its entry commits and
 through the same estimate its row shows, and one that is `TOO_BIG` here ends the
 job with the refusal a searched build gets; a build that only spills installs
 with no confirmation, as the screen's own rule says. Before any byte moves, the
-files not yet on disk plus 1 GiB must fit in the disk's free space, or the job
-ends with how much room the download needs.
+files not yet on disk, less what their `.part`s already hold, plus 1 GiB must
+fit in the disk's free space, or the job ends with how much room the download
+needs.
 Then the install record is written,
 `reprice()` rewrites the preset, the job waits for the router to list the
 model and forwards its load progress, and with `select` the model becomes the
@@ -1023,3 +1024,4 @@ and the screen in `elsewhere-section.test.tsx`, `download-chat-models.test.tsx`,
 - `template.tools` and `template.reasoning` reach a row's support, which the screen does not show.
 - The `audio` block's `chunk_steps` are committed but nothing reads them: short of memory at the default chunk, a podcast refuses rather than stepping down, until a listening test clears the smaller chunks.
 - Browsing is still split by source, a catalog on the Add model page and one group per server, not the one list with Source and Capability filters the proposal describes.
+- On Windows, audio.cpp loads no model from a folder whose path has a character outside ASCII, which a one-click install's bundled Kokoro and every downloaded voice or recogniser have when the account name does (`C:\Users\José`). Measured on the pinned build on a cp1252 install: a long `path` answers each request with `model path does not exist`, and a short one stops the server at startup, because audio.cpp turns it back into the long path and opens that as UTF-8. So the API writes them long. Electron starts the server by the config's short spelling, so it runs and says why ([runtime](runtime.md#sidecar-flags)). The models need audio.cpp to open paths as wide strings, or a home outside the profile folder.

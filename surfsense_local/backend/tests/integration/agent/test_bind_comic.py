@@ -10,6 +10,7 @@ import pytest
 from pypdf import PdfReader
 from sqlalchemy import Engine, select
 
+from modules.agent.tool_endpoint import same_title_documents
 from modules.artifacts.local_image_demand import local_image_demand
 from modules.artifacts.models import Artifact, ArtifactFileRole
 from modules.documents.models import DocumentStatus
@@ -101,6 +102,35 @@ async def test_the_pages_become_one_comic_in_studio(
     listed = (await tools.client.get(f"/workspaces/{workspace_id}/artifacts")).json()
     row = next(a for a in listed if a["id"] == comic_id)
     assert (row["format"], row["status"]) == ("comic", "ready")
+
+
+async def test_two_calls_at_once_with_one_title_bind_one_comic(
+    tools: ToolEndpoint,
+    painter: Painter,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """opencode runs a step's calls together; the second must see the first's row."""
+    workspace_id = await tools.workspace()
+    first = await _picture(tools, workspace_id, "Cat · page 1")
+    checked = same_title_documents.refuse_same_title
+
+    def slowly(*args: object) -> None:
+        checked(*args)
+        time.sleep(0.3)  # both calls past the check, were they not held apart
+
+    monkeypatch.setattr(same_title_documents, "refuse_same_title", slowly)
+    call = {"title": "Cat", "pages": [{"image": first}]}
+
+    results = await asyncio.gather(
+        tools.call(workspace_id, "bind_comic", call),
+        tools.call(workspace_id, "bind_comic", call),
+    )
+
+    assert sorted(is_error for _, is_error in results) == [False, True]
+    refused = next(text for text, is_error in results if is_error)
+    assert "pass artifact_id" in refused
+    listed = (await tools.client.get(f"/workspaces/{workspace_id}/artifacts")).json()
+    assert [a["format"] for a in listed].count("comic") == 1
 
 
 async def test_binding_again_with_its_id_makes_the_comics_next_version(

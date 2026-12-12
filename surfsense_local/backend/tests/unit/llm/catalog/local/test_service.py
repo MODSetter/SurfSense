@@ -1,6 +1,7 @@
 """The local catalog service: the machine, the models folder, installs."""
 
 import hashlib
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -10,6 +11,7 @@ import pytest
 
 from modules.llm.catalog.local import service as service_module
 from modules.llm.catalog.local.build import Build, BuildFile, FileRole
+from modules.llm.catalog.local.install import disk_room
 from modules.llm.catalog.local.install import download as download_module
 from modules.llm.catalog.local.install.plan import InstallPlan, InstallRefusedError
 from modules.llm.catalog.local.installs import projector_filename, read_installs
@@ -444,6 +446,22 @@ async def test_a_file_already_on_disk_with_its_hash_is_not_fetched_again(
 
     assert not any("ae.safetensors" in url for url in hub_by_path)
     assert steps[-1].completed == build.footprint_bytes
+
+
+async def test_a_resumed_download_needs_room_only_for_what_is_left(
+    image_service, tmp_path, monkeypatch
+) -> None:
+    """The bytes a `.part` holds are already off the disk's free space."""
+    build = diffusion_build("klein")
+    (tmp_path / "images").mkdir()
+    (tmp_path / "images" / "klein-Q4_0.gguf.part").write_bytes(b"klein")
+    free = disk_room.HEADROOM + build.footprint_bytes - len(b"klein")
+    monkeypatch.setattr(
+        disk_room, "disk_usage", lambda _: shutil._ntuple_diskusage(free, 0, free)
+    )
+    plan = InstallPlan(build.runtime_name, build, "sdcpp")
+
+    assert await image_service.check(plan) == plan
 
 
 def test_a_curated_id_resolves_to_its_pinned_build_without_a_check(service) -> None:

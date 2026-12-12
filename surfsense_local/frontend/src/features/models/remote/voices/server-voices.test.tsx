@@ -199,7 +199,7 @@ function hearing(refused: string[] = []) {
       tests.push(voice)
       return refused.includes(voice)
         ? Response.json({ detail: `refused ${voice}` }, { status: 502 })
-        : new Response(new Blob(["clip"], { type: "audio/wav" }))
+        : new Response("clip", { headers: { "Content-Type": "audio/wav" } })
     })
   )
   return tests
@@ -260,7 +260,9 @@ describe("a server that names its voices", () => {
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         if (String(input).endsWith("/speech-test")) {
           tests.push(JSON.parse(String(init?.body)).voice)
-          return new Response(new Blob(["clip"], { type: "audio/wav" }))
+          return new Response("clip", {
+            headers: { "Content-Type": "audio/wav" },
+          })
         }
         return Response.json({
           connection_id: 7,

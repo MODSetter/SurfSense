@@ -26,6 +26,7 @@ import { EDIT_MODEL_SECTION, type EditModelSection } from "./edit-model"
 import { RefineBox } from "./refine-box"
 import { RevisedCopyBar } from "./revised-copy-bar"
 import { RevisedCopyDownloads } from "./revised-copy-downloads"
+import { ShareButton } from "./share-dialog"
 import { VersionSwitcher } from "./version-switcher"
 import { getArtifactViewer } from "./viewers/registry"
 import { studioKeys } from "./query-keys"
@@ -175,6 +176,7 @@ export function ArtifactPanel({
           {/* Where a viewer's own controls (mindmap's fit, pdf's zoom)
               portal in — see ArtifactViewerProps.actionsContainer. */}
           <div ref={setActionsContainer} className="flex items-center gap-1" />
+          {shownReady ? <ShareButton artifactId={artifactId} /> : null}
           {/* A flashcard deck's or quiz's only file is its raw JSON —
               nothing a user should download. */}
           {data && revision ? (

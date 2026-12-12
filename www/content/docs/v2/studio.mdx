@@ -78,6 +78,18 @@ Click an artifact to open it in the right panel.
 
 **Regenerate** makes it again from the same sources.
 
+## Share an artifact
+
+Open an artifact and click **Share**, then **Create link**. The **Public link** opens a read-only page with that artifact's title, text and files. Anyone with the link can read it, and nobody needs a SurfSense account. Your sources, chats and other artifacts are not included.
+
+- **Copy link** puts the address on your clipboard.
+- **Replace link** makes a new address and stops the old one working.
+- **Stop sharing** turns the link off. It stops working at once, though a copy already saved or printed cannot be recalled.
+- Regenerating an artifact stops its link, because the link belongs to the version you shared. Share again for a new one.
+- Only a finished artifact can be shared. A version that is still being made cannot.
+
+The link points at the computer or server running SurfSense. In the desktop app it opens only on that computer, and only while SurfSense is running: the app answers on a local address that changes each time it starts. In the Docker image, anyone who can reach the server can open a shared link without signing in. Nothing is uploaded when you make a link.
+
 ## Versions
 
 A document that changes keeps its earlier versions. The list shows it once, with its newest version's number, such as "v3". In the viewer, the version switcher lists every version under **Versions**, and you can open any of them.

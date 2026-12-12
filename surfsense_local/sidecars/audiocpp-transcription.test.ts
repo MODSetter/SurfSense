@@ -10,15 +10,16 @@ import {
   audiocppTranscriptionSpec,
   TRANSCRIPTION_CONFIG,
 } from "./audiocpp-transcription.ts"
-import { exe } from "./platform.ts"
+import { exe, isWindows } from "./platform.ts"
+import { assertSamePath, shortNameOf } from "./short-name-fixture.ts"
 import type { SidecarContext } from "./types.ts"
 
 /** A staged build and an audio folder, with the API's transcription config written or not. */
-function staged({ config = true, voices = false } = {}): {
+function staged({ config = true, voices = false, home = "" } = {}): {
   ctx: SidecarContext
   audio: string
 } {
-  const root = mkdtempSync(join(tmpdir(), "audiocpp-transcription-"))
+  const root = join(mkdtempSync(join(tmpdir(), "audiocpp-transcription-")), home)
   const runtime = join(root, "resources", "audiocpp")
   const audio = join(root, "audio")
   mkdirSync(runtime, { recursive: true })
@@ -92,7 +93,7 @@ test("reads its own config on its own port, so a voice install never restarts it
   const { ctx, audio } = staged({ voices: true })
   const spec = audiocppTranscriptionSpec(ctx)
   assert.ok(spec)
-  assert.equal(flag(spec.args, "--config"), join(audio, TRANSCRIPTION_CONFIG))
+  assertSamePath(flag(spec.args, "--config"), join(audio, TRANSCRIPTION_CONFIG))
   assert.equal(flag(spec.args, "--host"), "127.0.0.1")
   assert.equal(flag(spec.args, "--port"), "9997")
 })
@@ -144,4 +145,19 @@ test("runs from its own directory, where its ggml libraries are", () => {
 test("does not run without a port of its own", () => {
   const { ctx } = staged()
   assert.equal(audiocppTranscriptionSpec({ ...ctx, transcriptionPort: undefined }), null)
+})
+
+test("reads its config by a short spelling under a folder outside ASCII", { skip: !isWindows }, (t) => {
+  // The voices' server measured: a long --config under C:\Users\张伟 exits 1.
+  const { ctx, audio } = staged({ home: "张伟" })
+  if (shortNameOf(audio) === null) {
+    t.skip("this volume keeps no short names")
+    return
+  }
+
+  const spec = audiocppTranscriptionSpec(ctx)
+
+  assert.ok(spec)
+  assert.match(flag(spec.args, "--config") ?? "", /^[\x20-\x7e]+$/)
+  assertSamePath(flag(spec.args, "--config"), join(audio, TRANSCRIPTION_CONFIG))
 })

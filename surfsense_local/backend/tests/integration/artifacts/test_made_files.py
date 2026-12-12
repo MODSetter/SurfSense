@@ -122,6 +122,31 @@ def test_a_kept_file_that_does_not_open_fails_its_job_without_a_retry(
     assert artifact.document.error_message == ("The kept file does not open as a PDF.")
 
 
+def test_a_markdown_file_that_does_not_open_names_its_format(
+    session: Session, workspace: Workspace
+) -> None:
+    """The failure reads as Markdown, not as Studio's internal format key."""
+    artifact = keep_made_file(
+        session,
+        workspace.id,
+        title="Q3 notes",
+        format="summary",
+        data=b"\xff\xfe not UTF-8",
+        made_by=MADE_BY,
+        document_ids=[11],
+        artifact_ids=[4],
+        chat_thread_id=None,
+    )
+
+    run(artifact.id)
+
+    session.expire_all()
+    assert artifact.document.status is DocumentStatus.FAILED
+    assert artifact.document.error_message == (
+        "The kept file does not open as a Markdown document."
+    )
+
+
 def test_a_file_is_not_kept_before_an_embedding_model_is_chosen(
     unlocked_engine: Engine,
 ) -> None:

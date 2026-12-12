@@ -12,6 +12,8 @@ export type UploadBatch = {
 export type UploadPlan = {
   batches: UploadBatch[]
   unsupported: File[]
+  // Online-only Dropbox Paper and Google Drive files, named apart.
+  cloudShortcuts: File[]
   tooLarge: File[]
   // Folder clutter (.git and the like), skipped without a word per file.
   ignored: number
@@ -38,6 +40,30 @@ const IGNORED_NAMES = new Set([
 // the whole request it is in.
 const OFFICE_OWNER_FILE = /(^|\/)~\$[^/]*$/
 
+// What Dropbox and Google Drive put on disk for a document that lives online:
+// a few lines of JSON holding its link, and for Paper an access token, never
+// the document. Refused like any unsupported file, but named so the person
+// knows to export the document instead.
+const CLOUD_SHORTCUT_EXTENSIONS = new Set([
+  // Dropbox Paper docs and templates.
+  ".paper",
+  ".papert",
+  // Google Drive for desktop: Docs, Sheets, Slides, Drawings, Forms.
+  ".gdoc",
+  ".gsheet",
+  ".gslides",
+  ".gdraw",
+  ".gform",
+])
+
+function isCloudShortcut(file: File) {
+  const dot = file.name.lastIndexOf(".")
+  return (
+    dot >= 0 &&
+    CLOUD_SHORTCUT_EXTENSIONS.has(file.name.slice(dot).toLowerCase())
+  )
+}
+
 function isIgnored(relativePath: string | null) {
   return (
     relativePath !== null &&
@@ -53,6 +79,7 @@ export function planUpload(entries: UploadEntry[]): UploadPlan {
   const plan: UploadPlan = {
     batches: [],
     unsupported: [],
+    cloudShortcuts: [],
     tooLarge: [],
     ignored: 0,
   }
@@ -62,6 +89,10 @@ export function planUpload(entries: UploadEntry[]): UploadPlan {
   for (const { file, relativePath } of entries) {
     if (isIgnored(relativePath)) {
       plan.ignored += 1
+      continue
+    }
+    if (isCloudShortcut(file)) {
+      plan.cloudShortcuts.push(file)
       continue
     }
     if (!isSupportedSourceFile(file)) {
