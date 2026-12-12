@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from modules.chat.budget import QUESTION_CHARS
 from modules.chat.models import MessageRole
 from modules.llm.capability.modes import ChatMode
+from modules.llm.schemas import ReasoningChoice
 from modules.source_scope.mentioned import ticks_of
 from modules.source_scope.schemas import MentionedSources, SourceScope
 
@@ -93,8 +94,9 @@ class MessageCreate(BaseModel):
     retrieves nothing. `mentioned_sources` are what an agent turn's message named
     with `@`, added to the thread's scope; a chat ignores them. `images` reach only a model that reads them; any other
     gets a 409. `thinking` off asks for the answer with no trace, which only the
-    local runtime can be told. `retry_of` names the thread's latest reply when
-    it failed or was cut off, which this turn replaces.
+    local runtime can be told. `reasoning` is one effort level the selected
+    remote model exposes. `retry_of` names the thread's latest reply when it
+    failed or was cut off, which this turn replaces.
     """
 
     text: MessageText
@@ -103,6 +105,7 @@ class MessageCreate(BaseModel):
     mentioned_sources: MentionedSources | None = None
     images: Annotated[list[ImageUpload], Field(max_length=MAX_IMAGES)] = []
     thinking: bool = True
+    reasoning: ReasoningChoice | None = None
     retry_of: Annotated[int, Field(gt=0)] | None = None
 
 

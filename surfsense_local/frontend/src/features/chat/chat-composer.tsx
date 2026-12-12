@@ -34,7 +34,6 @@ import { ModePicker } from "./modes/mode-picker"
 import { useNewChatMode } from "./modes/new-chat-mode"
 import { ModelPicker, modelControlButtonClassName } from "./model-picker"
 import { QUESTION_MAX_CHARS } from "./question-limit"
-import { canSkipThinking } from "./thinking-preference"
 
 function ModelControl({
   model,
@@ -262,7 +261,7 @@ export function ChatComposer({
       agentic={agentic}
       // The agent never reads the switch, open chat or new, so it is not offered.
       thinking={
-        model && !agentic ? { canSkip: canSkipThinking(model) } : undefined
+        model && !agentic ? { model } : undefined
       }
       onUploadSources={onUploadSources}
       isUploadingSources={isUploadingSources}

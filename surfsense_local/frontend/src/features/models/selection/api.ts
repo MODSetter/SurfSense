@@ -15,7 +15,20 @@ export type ModelSelection = {
   reads_images?: boolean
   // The chat model's measured level and agent trial; absent for other slots.
   capability?: ModelCapability | null
+  // Controls the provider declares for this exact connection and model.
+  reasoning_options?: ReasoningControl[]
 }
+
+export type ReasoningControl = {
+  kind: "effort" | "toggle" | "budget_tokens"
+  values: string[]
+  min?: number | null
+  max?: number | null
+}
+
+export type ReasoningChoice =
+  | { kind: "effort"; value: string }
+  | { kind: "toggle"; value: boolean }
 
 /** What a selection write names: a model, and where it runs. */
 export type SelectionTarget = Pick<

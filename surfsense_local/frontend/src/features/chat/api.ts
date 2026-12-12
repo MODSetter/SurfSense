@@ -3,6 +3,7 @@ import type {
   TurnSources,
   UnavailablePlugin,
 } from "@/features/agent/api"
+import type { ReasoningChoice } from "@/features/models/selection/api"
 import type { SourceScope } from "@/features/sources/tree/scope-state"
 
 import { mentionedSourcesOf, type ShownMention } from "./mentions/mention-text"
@@ -199,6 +200,7 @@ export async function* streamMessage(
   documentIds: number[],
   sourceScope: SourceScope | null,
   thinking: boolean,
+  reasoning: ReasoningChoice | null,
   retryOf: number | null,
   mentions: readonly ShownMention[],
   signal: AbortSignal
@@ -221,6 +223,7 @@ export async function* streamMessage(
       ...(images.length > 0 ? { images } : {}),
       // Only when off, for the same reason: on is the API's default.
       ...(thinking ? {} : { thinking: false }),
+      ...(reasoning ? { reasoning } : {}),
       ...(retryOf !== null ? { retry_of: retryOf } : {}),
       ...(mentionedSources ? { mentioned_sources: mentionedSources } : {}),
     }),

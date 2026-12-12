@@ -87,6 +87,42 @@ class RemoteLookup:
                     return "responses"
         return "chat_completions"
 
+    def reasoning_options(
+        self, model_id: str, provider: str | None = None
+    ) -> list[dict] | None:
+        """The reasoning controls the served model states, without guessing.
+
+        A named provider's entry wins. A custom connection falls back to the
+        maker's entry, then to options every carrier of the id reports alike.
+        """
+        candidates = _candidates(model_id)
+        served = self._manifest.providers.get(provider) if provider else None
+        if served is not None:
+            for candidate in candidates:
+                model = served.models.get(candidate)
+                if model is not None:
+                    return model.reasoning_options
+        maker, _, rest = model_id.partition("/")
+        entries = self._manifest.providers.get(maker) if rest else None
+        if entries is not None:
+            for candidate in (rest, model_id):
+                model = entries.models.get(candidate)
+                if model is not None:
+                    return model.reasoning_options
+        for candidate in candidates:
+            carriers = self._carriers.get(candidate, [])
+            if carriers:
+                options = {
+                    repr(model.reasoning_options)
+                    for model in carriers
+                    if model.reasoning_options is not None
+                }
+                if len(options) == 1 and all(
+                    model.reasoning_options is not None for model in carriers
+                ):
+                    return carriers[0].reasoning_options
+        return None
+
     def _maker(self, model_id: str) -> RemoteClassification | None:
         maker, _, rest = model_id.partition("/")
         entries = self._manifest.providers.get(maker) if rest else None

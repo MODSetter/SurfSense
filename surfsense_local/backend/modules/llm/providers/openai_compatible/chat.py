@@ -132,6 +132,7 @@ class OpenAICompatibleChatProvider:
         max_tokens: int | None = None,
         temperature: float | None = None,
         reasoning: bool | None = None,
+        reasoning_effort: str | None = None,
         json_schema: dict | None = None,
         conversation: str | None = None,
     ) -> AsyncIterator[str]:
@@ -142,6 +143,7 @@ class OpenAICompatibleChatProvider:
             max_tokens=max_tokens,
             temperature=temperature,
             reasoning=reasoning,
+            reasoning_effort=reasoning_effort,
             json_schema=json_schema,
             conversation=conversation,
         ):
@@ -156,6 +158,7 @@ class OpenAICompatibleChatProvider:
         max_tokens: int | None = None,
         temperature: float | None = None,
         reasoning: bool | None = None,
+        reasoning_effort: str | None = None,
         json_schema: dict | None = None,
         conversation: str | None = None,
         sampling: dict[str, float | int] | None = None,
@@ -170,6 +173,8 @@ class OpenAICompatibleChatProvider:
             body["max_tokens"] = max_tokens
         if temperature is not None:
             body["temperature"] = temperature
+        if reasoning_effort is not None:
+            body["reasoning_effort"] = reasoning_effort
         if sampling:
             # Fields beyond OpenAI's that llama-server reads, such as top_k.
             body.update(sampling)

@@ -72,6 +72,7 @@ class GenerateRequest(BaseModel):
     max_tokens: Annotated[int, Field(gt=0)] | None = None
     temperature: float | None = None
     reasoning: bool | None = None
+    reasoning_effort: str | None = None
     json_schema: dict[str, Any] | None = None
     # Names calls that share their start, for an endpoint that routes by it.
     conversation: str | None = None

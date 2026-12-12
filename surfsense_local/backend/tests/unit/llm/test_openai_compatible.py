@@ -7,7 +7,10 @@ import pytest
 from modules.llm.connections.service import normalize_base_url, parse_models
 from modules.llm.model_type import ModelType
 from modules.llm.providers.openai_compatible import image_response
-from modules.llm.providers.openai_compatible.chat import _delta
+from modules.llm.providers.openai_compatible.chat import (
+    OpenAICompatibleChatProvider,
+    _delta,
+)
 from modules.llm.providers.openai_compatible.image import (
     NonRetryableImageError,
     OpenAICompatibleImageProvider,
@@ -176,10 +179,98 @@ def test_an_image_model_that_declares_pictures_in_can_edit() -> None:
     assert models["openai/gpt-4o"].types == (ModelType.TEXT_GEN,)
 
 
+def test_a_listing_declares_its_reasoning_levels() -> None:
+    """Gateways can state the levels per model; their names are kept exactly."""
+    models = {
+        model.name: model
+        for model in parse_models(
+            {
+                "data": [
+                    {
+                        "id": "gateway/deepseek",
+                        "reasoning": True,
+                        "reasoning_levels": ["none", "low", "high", "max"],
+                    },
+                    {
+                        "id": "openrouter/model",
+                        "reasoning": {
+                            "supported_efforts": ["low", "medium", "high"],
+                        },
+                    },
+                    {
+                        "id": "gateway/supported-strings",
+                        "supported_reasoning_levels": ["low", "high"],
+                    },
+                    {
+                        "id": "gateway/supported-objects",
+                        "supported_reasoning_levels": [
+                            {"effort": "low"},
+                            {"effort": "high"},
+                        ],
+                    },
+                    {
+                        "id": "gateway/malformed",
+                        "reasoning_options": [
+                            {"type": ["effort"], "values": ["low"]},
+                            {"type": "effort", "values": ["low", None, "high"]},
+                        ],
+                    },
+                    {
+                        "id": "gateway/null-only",
+                        "reasoning_options": [{"type": "effort", "values": None}],
+                    },
+                ]
+            }
+        )
+    }
+
+    assert models["gateway/deepseek"].reasoning_options == (
+        {"type": "effort", "values": ["none", "low", "high", "max"]},
+    )
+    assert models["openrouter/model"].reasoning_options == (
+        {"type": "effort", "values": ["low", "medium", "high"]},
+    )
+    assert models["gateway/supported-strings"].reasoning_options == (
+        {"type": "effort", "values": ["low", "high"]},
+    )
+    assert models["gateway/supported-objects"].reasoning_options == (
+        {"type": "effort", "values": ["low", "high"]},
+    )
+    assert models["gateway/malformed"].reasoning_options == (
+        {"type": "effort", "values": ["low", "high"]},
+    )
+    assert models["gateway/null-only"].reasoning_options == ()
+
+
 def test_delta_reads_openai_sse_and_ignores_done() -> None:
     """Chat streaming retains the existing OpenAI delta behavior."""
     assert _delta('data: {"choices":[{"delta":{"content":"hi"}}]}') == Delta("hi")
     assert _delta("data: [DONE]") is None
+
+
+async def test_chat_sends_the_selected_reasoning_level() -> None:
+    """A level chosen in the composer is the wire field this endpoint reads."""
+    seen: list[dict] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            text='data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n',
+        )
+
+    provider = OpenAICompatibleChatProvider(
+        "https://example.test/v1",
+        transport=httpx.MockTransport(answer),
+    )
+    _ = [
+        delta
+        async for delta in provider.chat_deltas(
+            "model", [], reasoning_effort="xhigh"
+        )
+    ]
+
+    assert seen[0]["reasoning_effort"] == "xhigh"
 
 
 def _provider(connection_id: int) -> OpenAICompatibleImageProvider:

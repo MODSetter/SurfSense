@@ -16,6 +16,7 @@ from modules.llm.connections.opencode_free_models import (
 )
 from modules.llm.model_type import ModelType
 from modules.llm.models import ProviderConnection
+from modules.llm.reasoning.discovery import reasoning_options_of
 from modules.llm.voices.voice import Voice
 
 DISCOVERY_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
@@ -47,6 +48,8 @@ class DiscoveredModel:
     unusable_reason: str | None = None
     # What the endpoint publishes for this model, as OpenRouter's `supported_voices`.
     voices: tuple[Voice, ...] = ()
+    # Levels or switches the listing states for this model.
+    reasoning_options: tuple[dict, ...] = ()
 
     @property
     def capability_known(self) -> bool:
@@ -94,6 +97,7 @@ class _Entry:
     modalities: set[str] = field(default_factory=set)
     inputs: set[str] = field(default_factory=set)
     voices: tuple[str, ...] = ()
+    reasoning_options: tuple[dict, ...] = ()
     free: bool | None = None
 
 
@@ -119,6 +123,9 @@ def _entries(payload: object) -> dict[str, _Entry]:
         listed.modalities.update(_modalities(entry))
         listed.inputs.update(_modalities(entry, "input_modalities"))
         listed.voices = listed.voices or tuple(voices_of(entry))
+        listed.reasoning_options = (
+            listed.reasoning_options or reasoning_options_of(entry)
+        )
         if listed.free is None:
             listed.free = listed_as_free(entry)
     return entries
@@ -129,6 +136,7 @@ def _classify(
     modalities: set[str],
     catalog_provider: str | None = None,
     inputs: frozenset[str] | set[str] = frozenset(),
+    reasoning_options: tuple[dict, ...] = (),
 ) -> DiscoveredModel:
     """Resolve one model against every source, in order, first answer winning.
 
@@ -152,18 +160,41 @@ def _classify(
         if ModelType.IMAGE_GEN in declared and "image" in inputs:
             # A picture in as well as out: it can edit, and keep a reference.
             declared = (*declared, ModelType.IMAGE_EDIT)
-        return DiscoveredModel(name, declared, "declared", unusable)
+        return DiscoveredModel(
+            name,
+            declared,
+            "declared",
+            unusable,
+            reasoning_options=reasoning_options,
+        )
     catalogued = lookup.classify(name, provider=catalog_provider)
     if catalogued.known:
         # Enum order, so a model's types read the same wherever they are shown.
         types = tuple(t for t in ModelType if t in catalogued.types)
-        return DiscoveredModel(name, types, "catalog", unusable)
-    return DiscoveredModel(name, (), "unknown", unusable)
+        return DiscoveredModel(
+            name,
+            types,
+            "catalog",
+            unusable,
+            reasoning_options=reasoning_options,
+        )
+    return DiscoveredModel(
+        name,
+        (),
+        "unknown",
+        unusable,
+        reasoning_options=reasoning_options,
+    )
 
 
 def parse_models(payload: object) -> list[DiscoveredModel]:
     return [
-        _classify(name, listed.modalities, inputs=listed.inputs)
+        _classify(
+            name,
+            listed.modalities,
+            inputs=listed.inputs,
+            reasoning_options=listed.reasoning_options,
+        )
         for name, listed in _entries(payload).items()
     ]
 
@@ -187,7 +218,12 @@ async def _request_entries(
 async def probe_connection(base_url: str, api_key: str | None) -> list[DiscoveredModel]:
     entries = await _request_entries(base_url, api_key)
     return [
-        _classify(name, listed.modalities, inputs=listed.inputs)
+        _classify(
+            name,
+            listed.modalities,
+            inputs=listed.inputs,
+            reasoning_options=listed.reasoning_options,
+        )
         for name, listed in entries.items()
     ]
 
@@ -203,6 +239,9 @@ async def discover_models(connection: ProviderConnection) -> list[DiscoveredMode
         listed.modalities.update(other.modalities)
         listed.inputs.update(other.inputs)
         listed.voices = listed.voices or other.voices
+        listed.reasoning_options = (
+            listed.reasoning_options or other.reasoning_options
+        )
         if listed.free is None:
             listed.free = other.free
     # `custom` names no manifest provider, so its models are read across all.
@@ -213,7 +252,11 @@ async def discover_models(connection: ProviderConnection) -> list[DiscoveredMode
         (
             replace(
                 classified := _classify(
-                    name, listed.modalities, provider, listed.inputs
+                    name,
+                    listed.modalities,
+                    provider,
+                    listed.inputs,
+                    listed.reasoning_options,
                 ),
                 voices=tuple(Voice(v, v, None, ()) for v in listed.voices),
                 unusable_reason=unusable_reason(

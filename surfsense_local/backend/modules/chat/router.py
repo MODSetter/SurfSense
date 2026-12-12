@@ -70,6 +70,11 @@ from modules.llm.capability.modes import ChatMode
 from modules.llm.providers import llamacpp
 from modules.llm.providers.protocols import Generator
 from modules.llm.providers.types import Message, PlanUsage
+from modules.llm.reads_images import connection_catalog_provider
+from modules.llm.reasoning.choice import (
+    UnsupportedReasoningChoiceError,
+    reasoning_effort_for,
+)
 from modules.llm.resolution import (
     ModelResolutionError,
     ResolvedGeneration,
@@ -280,6 +285,14 @@ async def send_message(
     )
     selected = resolved.selection
     generator = resolved.generator
+    try:
+        reasoning_effort = reasoning_effort_for(
+            selected,
+            connection_catalog_provider(session, selected),
+            payload.reasoning,
+        )
+    except UnsupportedReasoningChoiceError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
     # Asked once: it gates attachments and decides whether sources send pictures.
     sees = await generator.sees_images(selected.name)
     images = await _accepted_images(payload.images, sees)
@@ -447,6 +460,7 @@ async def send_message(
                         max_tokens=max_tokens,
                         # None leaves the model to its own default.
                         reasoning=None if payload.thinking else False,
+                        reasoning_effort=reasoning_effort,
                         # An endpoint that routes by it keeps the thread on one cache.
                         conversation=f"surfsense-thread-{thread.id}",
                     ):

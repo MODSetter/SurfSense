@@ -184,3 +184,33 @@ def test_a_model_is_called_on_the_route_its_provider_records(lookup_of) -> None:
     assert lookup.call_route("glm", "router") == "chat_completions"
     assert lookup.call_route("mystery", "router") == "chat_completions"
     assert lookup.call_route("resp", None) == "chat_completions"
+
+
+def test_reasoning_options_follow_the_same_identity_as_the_model(lookup_of) -> None:
+    """A known provider's levels win, while an unprefixed id uses only levels
+    every carrier agrees on. Nothing is inferred from the model name."""
+    from tests.unit.llm.catalog.remote.conftest import model
+
+    effort = [{"type": "effort", "values": ["low", "high"]}]
+    other = [{"type": "effort", "values": ["low", "max"]}]
+    lookup = lookup_of(
+        {
+            "served": {
+                "models": {
+                    "shared": model(reasoning_options=effort),
+                    "different": model(reasoning_options=effort),
+                }
+            },
+            "other": {
+                "models": {
+                    "shared": model(reasoning_options=effort),
+                    "different": model(reasoning_options=other),
+                }
+            },
+        }
+    )
+
+    assert lookup.reasoning_options("shared", "served") == effort
+    assert lookup.reasoning_options("shared") == effort
+    assert lookup.reasoning_options("different") is None
+    assert lookup.reasoning_options("unknown") is None
