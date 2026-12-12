@@ -1,4 +1,4 @@
-"""Revision 0037: WebRouter search, off for every existing install."""
+"""Revision 0038: WebRouter search, off for every existing install."""
 
 from pathlib import Path
 
@@ -25,7 +25,7 @@ def _config(engine: Engine) -> Config:
 def test_a_chosen_server_is_kept_and_webrouter_stays_off(tmp_path: Path) -> None:
     """An upgrade sends no search anywhere it did not before."""
     engine = create_db_engine(tmp_path / "surfsense.db")
-    command.upgrade(_config(engine), "0036")
+    command.upgrade(_config(engine), "0037")
     with engine.begin() as connection:
         connection.execute(
             text(
@@ -34,7 +34,7 @@ def test_a_chosen_server_is_kept_and_webrouter_stays_off(tmp_path: Path) -> None
             )
         )
 
-    command.upgrade(_config(engine), "0037")
+    command.upgrade(_config(engine), "0038")
 
     with engine.connect() as connection:
         row = connection.execute(
@@ -46,9 +46,9 @@ def test_a_chosen_server_is_kept_and_webrouter_stays_off(tmp_path: Path) -> None
 def test_a_downgrade_drops_the_setting(tmp_path: Path) -> None:
     """Back to the server alone."""
     engine = create_db_engine(tmp_path / "surfsense.db")
-    command.upgrade(_config(engine), "0037")
+    command.upgrade(_config(engine), "0038")
 
-    command.downgrade(_config(engine), "0036")
+    command.downgrade(_config(engine), "0037")
 
     with engine.connect() as connection:
         columns = [

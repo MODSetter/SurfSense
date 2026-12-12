@@ -1,6 +1,7 @@
 """The six real vendors, over a stand-in network: each is sent the query at its own host
-only, with no key, no account id, nothing about the machine, through no proxy, and never
-where a redirect points.
+only, with no key, no account id, nothing about the machine, not through Tavily's own
+proxy variables, and never where a redirect points. A system proxy (`HTTPS_PROXY`) is
+not set here: the client keeps httpx's `trust_env`, like the SearXNG search.
 
 The network is stood in for below every vendor's client, so nothing leaves the machine.
 """
@@ -66,7 +67,7 @@ class Network:
 
 @pytest.fixture
 def network(monkeypatch: pytest.MonkeyPatch) -> Network:
-    """Every vendor's key, account id, proxy and client source set for other tools."""
+    """Every vendor's key, account id and client source, and Tavily's proxy, set for other tools."""
     for name, value in OTHER_TOOLS.items():
         monkeypatch.setenv(name, value)
     stand_in = Network()

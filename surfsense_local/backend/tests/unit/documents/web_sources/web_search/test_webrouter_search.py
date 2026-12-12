@@ -4,6 +4,7 @@ A stand-in router answers here, so no vendor is called.
 """
 
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -241,6 +242,29 @@ async def test_each_vendor_but_the_last_gets_at_most_half_the_time_left(
     assert len(timeouts) == len(NAMES)
     assert all(timeout <= TIMEOUT_S * HOP_SHARE for timeout in timeouts[:-1])
     assert timeouts[-1] > TIMEOUT_S * HOP_SHARE
+
+
+async def test_the_time_left_is_read_after_the_host_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The check can wait on the database; that wait is not given to the vendor."""
+    now = [0.0]
+    monkeypatch.setattr(
+        webrouter_search, "time", SimpleNamespace(monotonic=lambda: now[0])
+    )
+    router = routed(monkeypatch, {"nimble": TIDES})
+
+    class SlowCheck(Reached):
+        async def __call__(
+            self, host: str
+        ) -> EgressDeniedError | SearchChangedError | None:
+            now[0] += 5
+            return await super().__call__(host)
+
+    await webrouter_page("tides", 0, SlowCheck())
+
+    ((_, options),) = router.searched
+    assert options["timeout"] == (TIMEOUT_S - 5) * HOP_SHARE
 
 
 def test_the_six_are_webrouters_own_keyless_search_order() -> None:

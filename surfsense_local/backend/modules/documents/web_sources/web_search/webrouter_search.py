@@ -80,8 +80,7 @@ async def webrouter_page(query: str, page: int, reach: Reach) -> list[Found]:
         # query; the other four it builds itself, with redirects pinned off.
         own_clients = {"nimble": nimble, "tavily": tavily}
         for number, (name, _, host) in enumerate(KEYLESS_CHAIN, start=1):
-            left = deadline - time.monotonic()
-            if left <= 0:
+            if deadline - time.monotonic() <= 0:
                 failures.append(DeadlineExceededError(name, TIMEOUT_S))
                 break
             refusal = await reach(host)
@@ -90,6 +89,11 @@ async def webrouter_page(query: str, page: int, reach: Reach) -> list[Found]:
             if refusal is not None:
                 refused.append(host)
                 continue
+            # Read after the host check, which can wait on the database.
+            left = deadline - time.monotonic()
+            if left <= 0:
+                failures.append(DeadlineExceededError(name, TIMEOUT_S))
+                break
             last = number == len(KEYLESS_CHAIN)
             try:
                 response = await router.search(

@@ -2,6 +2,8 @@
 they turned it on, else none. A named server wins, so turning WebRouter on changes nothing
 for someone who already hosts SearXNG."""
 
+import asyncio
+import importlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import partial
@@ -59,11 +61,12 @@ async def _searxng(
     return await searxng_page(server, query, page)
 
 
+_WEBROUTER_SEARCH = "modules.documents.web_sources.web_search.webrouter_search"
+
+
 async def webrouter_page(query: str, page: int, reach: Reach) -> list[Found]:
     # Imported where a search runs: every install starts the API, and most never turn
-    # WebRouter on, so it is not loaded, nor its data files read, until then.
-    from modules.documents.web_sources.web_search.webrouter_search import (
-        webrouter_page as page_through_webrouter,
-    )
-
-    return await page_through_webrouter(query, page, reach)
+    # WebRouter on, so it is not loaded, nor its data files read, until then. The first
+    # import runs in a worker thread so the API's event loop keeps serving meanwhile.
+    module = await asyncio.to_thread(importlib.import_module, _WEBROUTER_SEARCH)
+    return await module.webrouter_page(query, page, reach)
