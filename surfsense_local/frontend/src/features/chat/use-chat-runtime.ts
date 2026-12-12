@@ -19,6 +19,7 @@ import { isOutdatedThreadRefusal } from "@/features/agent/outdated-thread"
 import { isUnsupportedModelRefusal } from "@/features/agent/unsupported-model"
 import { createDictation } from "@/features/dictation/dictation-adapter"
 import { errorToast } from "@/features/feedback/error-toast"
+import type { ModelSelection } from "@/features/models/selection/api"
 import type { SourceScope } from "@/features/sources/tree/scope-state"
 import { subscribeToWorkspaceChanges } from "@/features/workspaces/workspace-changes"
 import { ApiError } from "@/lib/api"
@@ -69,7 +70,7 @@ import { readLastThread, rememberThread } from "./last-thread"
 import { markRead, markUnread, readUnread } from "./runs/unread-replies"
 import type { ChatErrorKind, ChatStreamEvent } from "./sse"
 import { composedThread, isOptimistic, OPTIMISTIC_ID } from "./thread-messages"
-import { readThinkingOn } from "./thinking-preference"
+import { readReasoningChoice, readThinkingOn } from "./thinking-preference"
 
 /** A backend error kind, or a refusal the app recognises before any stream:
  *  a turn on an agent thread that predates per-chat folders. */
@@ -209,6 +210,7 @@ export function useChatRuntime({
   sourceScope = null,
   readsImages,
   canSkipThinking,
+  model,
   newChatMode = null,
   onAgenticGate,
   onModelRequired,
@@ -224,6 +226,8 @@ export function useChatRuntime({
   // Whether the selected model reads images; without it the composer has no
   // attachment adapter, so it takes none.
   readsImages: boolean
+  // The selected connection and model, naming the reasoning choice.
+  model: ModelSelection | null
   // Whether the selected model can be told not to think; no other is asked to.
   canSkipThinking: boolean
   // The mode a new chat opens in; null leaves it to the API's default.
@@ -710,6 +714,7 @@ export function useChatRuntime({
             selectedDocumentIds,
             sourceScope,
             !canSkipThinking || readThinkingOn(),
+            readReasoningChoice(model),
             retryOf,
             mentions,
             signal
@@ -794,6 +799,7 @@ export function useChatRuntime({
       conversationView,
       createThreadMutation,
       isRunning,
+      model,
       newChatMode,
       onAgenticGate,
       onModelCheck,

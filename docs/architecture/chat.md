@@ -169,13 +169,27 @@ A turn can carry images, and a model that reads them receives them; every other 
 - It runs before the answer starts, so the first reply in a new thread waits for it.
 - The title is announced mid-stream as `thread-title-update`, but the rename commits only when the turn ends with answer text, so a failed or stopped first turn never renames its thread. On the local runtime it is admitted like the reply, as interactive work.
 
-## The thinking switch
+## Thinking controls
 
 `thinking` is a field of the turn, on unless the request says `false`; chat has no settings route to hold it. Off, the router passes `reasoning=False` to `chat_deltas`, as title generation does, and the local runtime adds its two request fields ([`local-models/runtime.md`](local-models/runtime.md#turning-thinking-off)), so a thinking model answers with no trace and none is stored. On, nothing is added and the model keeps its own default.
 
-Only the local runtime has a way to be told. A remote endpoint has no portable field for it, so `thinking: false` changes nothing there, and an agent thread does not read the field.
+The local runtime keeps the boolean switch above. A remote model instead
+reports zero or more reasoning controls from its selected connection in
+`SelectionRead.reasoning_options`. The listing's own `reasoning_levels`,
+`supported_reasoning_levels`, `reasoning.supported_efforts` or
+`reasoning_options` wins. A connection that states none falls back to the
+reviewed manifest only when its model identity and controls agree; nothing is
+inferred from a name. `choose_model` saves what its live listing declared on
+the selection, so a custom gateway can expose its real per-model levels.
 
-The Thinking switch is a row of the composer's "+" menu ([`thinking-menu-item.tsx`](../../surfsense_local/frontend/src/features/chat/thinking-menu-item.tsx)), shown once a model is chosen. It holds the preference in `localStorage` under `surfsense:chat-thinking:v1`, for every thread and workspace, the way the last open thread is remembered. It is read when a message is sent, and only an off preference with a `llamacpp` selection puts `thinking: false` in the request. With any other selection the row stays in the menu, on and disabled, and its tooltip says "Only a local model can answer without thinking". Agentic has no row at all, since the agent never reads the field: an agent thread, and a new chat that will open in Agentic, by the mode picked for its model or the model's default, which the composer knows before the first message. The menu stays open when the row is clicked, so the switch is seen to move.
+A Basic turn may carry `reasoning: {"kind": "effort", "value": ...}`. The
+server accepts only a level that the selected connection and model exposed.
+The OpenAI-compatible chat client sends it as `reasoning_effort`, while the
+Responses client sends `reasoning.effort`. An omitted choice keeps the model's
+default. The legacy boolean `thinking: false` still changes only the local
+llama.cpp request.
+
+The composer's "+" menu ([`thinking-menu-item.tsx`](../../surfsense_local/frontend/src/features/chat/thinking-menu-item.tsx)) shows once a model is chosen. A local model keeps the switch under `surfsense:chat-thinking:v1`: only an off preference with a `llamacpp` selection puts `thinking: false` in the request. A remote model with effort levels opens a submenu and remembers the pick per provider, connection and model under `surfsense:chat-reasoning:v1`; "Model default" sends no level. A remote model that declares no effort level keeps the disabled local-only notice. Agentic has no row: its engine does not yet carry this per-turn choice.
 
 What it does not do:
 

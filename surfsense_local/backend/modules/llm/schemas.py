@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -137,6 +138,22 @@ class SelectionWrite(BaseModel):
     allow_unlisted: bool = False
 
 
+class ReasoningControlRead(BaseModel):
+    """One control the selected model accepts, as its provider describes it."""
+
+    kind: Literal["effort", "toggle", "budget_tokens"]
+    values: list[str] = []
+    min: int | None = None
+    max: int | None = None
+
+
+class ReasoningChoice(BaseModel):
+    """One level or switch value chosen for a turn."""
+
+    kind: Literal["effort", "toggle"]
+    value: str | bool
+
+
 class SelectionRead(BaseModel):
     """The model currently chosen for a model type."""
 
@@ -152,6 +169,9 @@ class SelectionRead(BaseModel):
     reads_images: bool = False
     # The text model's measured level and agent trial; None for other slots.
     capability: CapabilityRead | None = None
+    # The text model's provider-declared controls; empty means no selectable
+    # level is known for this connection.
+    reasoning_options: list[ReasoningControlRead] = []
 
 
 class OnboardingStatusRead(BaseModel):

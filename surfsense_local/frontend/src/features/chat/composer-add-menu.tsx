@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/tooltip"
 import { PluginsMenu } from "@/features/plugins/in-thread/plugins-menu"
 import type { PluginsStart } from "@/features/plugins/plugins-settings"
+import type { ModelSelection } from "@/features/models/selection/api"
 import { SOURCE_FILE_ACCEPT } from "@/features/sources/api"
 import { cn } from "@/lib/utils"
 import { intl } from "@/i18n/intl"
@@ -47,7 +48,7 @@ export function ComposerAddMenu({
   // The agent reads no attached images yet, so an Agentic chat takes none.
   agentic?: boolean
   // Absent with no model chosen: there is nothing to tell.
-  thinking?: { canSkip: boolean }
+  thinking?: { model: ModelSelection }
   // Absent, the menu offers no upload.
   onUploadSources?: (files: File[]) => void
   isUploadingSources: boolean
@@ -174,7 +175,7 @@ export function ComposerAddMenu({
                 </DropdownMenuItem>
               </MenuItemHint>
             ) : null}
-            {thinking ? <ThinkingMenuItem canSkip={thinking.canSkip} /> : null}
+            {thinking ? <ThinkingMenuItem model={thinking.model} /> : null}
             {/* Plugins reach Agentic chats only; a Basic chat says so. */}
             {onManagePlugins ? (
               agentic ? (

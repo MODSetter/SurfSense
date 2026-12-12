@@ -196,6 +196,7 @@ function WorkspaceDashboard({
     sourceScope: sources.sourceScope,
     readsImages: selection?.reads_images === true,
     canSkipThinking: canSkipThinking(selection),
+    model: selection,
     newChatMode: useNewChatChoice(selection),
     onAgenticGate,
     onModelRequired,

@@ -325,6 +325,7 @@ class RemoteEndpoint:
     def __init__(self) -> None:
         self.status: int | None = None
         self.stall: threading.Event | None = None
+        self.requests: list[dict] = []
         self.open_streams = 0
         self.most_open = 0
         self.lock = threading.Lock()
@@ -339,6 +340,7 @@ class StubRemoteChat(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        _REMOTE.requests.append(request)
         # A thread's title is a short request of its own; only the reply stalls.
         titling = request.get("max_tokens") == 12
         if _REMOTE.status is not None:

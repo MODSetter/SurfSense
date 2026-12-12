@@ -13,6 +13,7 @@ import {
 } from "vitest"
 
 import { createQueryClient } from "@/lib/query-client"
+import type { ModelSelection } from "@/features/models/selection/api"
 import { toast } from "sonner"
 
 import type { ChatMessage, ChatThread } from "./api"
@@ -28,6 +29,7 @@ import {
 import { readUnread } from "./runs/unread-replies"
 import type { ChatTurnError } from "./use-chat-runtime"
 import { useChatRuntime } from "./use-chat-runtime"
+import { writeReasoningChoice } from "./thinking-preference"
 
 const WORKSPACE = 1
 const OTHER_WORKSPACE = 2
@@ -212,6 +214,7 @@ function renderRuntime({
   // The app's one client, kept across a switch of workspace.
   client = createQueryClient(),
   onModelCheck = vi.fn(),
+  model = null as ModelSelection | null,
 } = {}) {
   const result = { current: undefined as unknown as Rendered }
   const renders = { page: 0, thread: 0 }
@@ -232,6 +235,7 @@ function renderRuntime({
       selectedSourceTitles: [],
       readsImages,
       canSkipThinking: false,
+      model,
       newChatMode,
       onModelRequired: vi.fn(),
       onModelCheck,
@@ -300,6 +304,28 @@ function sendIn(
 }
 
 describe("useChatRuntime", () => {
+  it("sends the reasoning level remembered for the selected model", async () => {
+    const model: ModelSelection = {
+      model_type: "text_gen",
+      provider: "openai_compatible",
+      connection_id: 4,
+      name: "reasoning-model",
+      updated_at: "2026-10-05T00:00:00Z",
+      reasoning_options: [{ kind: "effort", values: ["low", "max"] }],
+    }
+    writeReasoningChoice(model, { kind: "effort", value: "max" })
+    const { result } = renderRuntime({ model })
+    await waitFor(() => expect(result.current.isLoadingThreads).toBe(false))
+
+    sendIn(result, "Think harder")
+
+    await waitFor(() => expect(api.sends).toHaveLength(1))
+    expect(api.sends[0].body.reasoning).toEqual({
+      kind: "effort",
+      value: "max",
+    })
+  })
+
   it("sends a chip as readable text, and its id beside it", async () => {
     const { result } = renderRuntime()
     await waitFor(() => expect(result.current.isLoadingThreads).toBe(false))

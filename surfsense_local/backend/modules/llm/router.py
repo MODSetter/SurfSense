@@ -45,6 +45,7 @@ from modules.llm.reads_images import (
     connection_catalog_provider,
     selection_reads_images,
 )
+from modules.llm.reasoning.options import reasoning_options_for
 from modules.llm.residency import release_unselected, warm_selected
 from modules.llm.schemas import (
     LocalImageRuntimeRead,
@@ -394,4 +395,5 @@ def _read_with_provider(
     catalog_provider = connection_catalog_provider(session, selected)
     if selected.model_type is ModelType.TEXT_GEN:
         read.capability = capability_read(selected, catalog_provider)
+        read.reasoning_options = reasoning_options_for(selected, catalog_provider)
     return read, catalog_provider
