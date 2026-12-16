@@ -1,8 +1,8 @@
 import {
   deleteLocalModel,
-  getModelCatalog,
   type LocalBuild,
   type LocalRow,
+  type ModelCatalog,
 } from "../chat/api"
 
 /** One curated audio model, as audio.cpp's catalog row offers it. */
@@ -51,10 +51,7 @@ function toAudioModel(row: LocalRow): LocalAudioModel | null {
   }
 }
 
-export async function getLocalAudioCatalog(
-  signal?: AbortSignal
-): Promise<LocalAudioCatalog> {
-  const catalog = await getModelCatalog(signal)
+export function localAudioCatalog(catalog: ModelCatalog): LocalAudioCatalog {
   return {
     provider: "audiocpp",
     models: (catalog.rows ?? [])
