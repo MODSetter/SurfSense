@@ -11,7 +11,7 @@ from modules.agent.tool_endpoint.passage_label import opening, without_passage_t
 from modules.agent.tool_endpoint.tool import Tool, ToolCallError
 from modules.agent.tool_endpoint.turn_scope import TurnScope
 from modules.embedding.active import EmbeddingNotChosenError, require_active_index
-from shared.search import Hit, retrieve
+from shared.search import Hit, is_corpus_wide, retrieve, retrieve_covering
 
 # Before onboarding chooses an embedder, or while its files are missing.
 _NOT_READY = (
@@ -32,8 +32,11 @@ LISTING: dict[str, Any] = {
     "name": "search_sources",
     "description": (
         "Search the user's sources by meaning and by keyword. Returns up to 5 "
-        "passages, each with its citation label, the file in sources/ it comes "
-        "from, and its lines in that file."
+        "passages for a specific question; for a summary or other corpus-wide "
+        "question it returns each selected source's opening passage plus the "
+        "best matches, so every selected source is represented. Each passage "
+        "carries its citation label, the file in sources/ it comes from, and "
+        "its lines in that file."
     ),
     "inputSchema": {
         "type": "object",
@@ -65,7 +68,9 @@ def search(session: Session, scope: TurnScope, arguments: dict[str, Any]) -> str
         raise ToolCallError(_NOT_READY.format(files=_GREP_IN)) from error
     if missing_files(index.spec):
         raise ToolCallError(_NOT_READY.format(files=_GREP_IN))
-    hits = retrieve(session, scope.workspace_id, query, document_ids=sorted(selected))
+    hits = (retrieve_covering if is_corpus_wide(query) else retrieve)(
+        session, scope.workspace_id, query, document_ids=sorted(selected)
+    )
     if not hits:
         return _NO_MATCH.format(files=_GREP_IN)
     paths = scope_paths(

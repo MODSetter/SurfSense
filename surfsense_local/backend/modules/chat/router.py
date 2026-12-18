@@ -84,7 +84,7 @@ from modules.usage_statistics.activity_counts import (
     count_chat_answer,
 )
 from modules.workspaces.dependencies import WorkspaceDep
-from shared.search import Hit, retrieve
+from shared.search import Hit, is_corpus_wide, retrieve, retrieve_covering
 
 router = APIRouter(tags=["chat"])
 logger = logging.getLogger(__name__)
@@ -275,8 +275,9 @@ async def send_message(
         # Counted once the engine took the turn; a refused one raised above.
         await count_agent_turn()
         return started
+    covering = is_corpus_wide(payload.text)
     resolved, history, hits, retried, scope_record, indexing = await transact(
-        session, _ground, thread, payload
+        session, _ground, thread, payload, covering
     )
     selected = resolved.selection
     generator = resolved.generator
@@ -286,7 +287,7 @@ async def send_message(
     should_generate_title = (
         not history and (thread.title or "").casefold() == "new chat"
     )
-    grounding = build_context(hits, resolved.tier, indexing)
+    grounding = build_context(hits, resolved.tier, indexing, covering=covering)
     citations = grounding.citations
     logger.info(
         "chat: model %s/%s answering on the %s prompt (%s excerpts)",
@@ -679,7 +680,10 @@ def _stored_turns(session: Session, thread: ChatThread) -> Sequence[ChatMessage]
 
 
 def _ground(
-    session: Session, thread: ChatThread, payload: MessageCreate
+    session: Session,
+    thread: ChatThread,
+    payload: MessageCreate,
+    covering: bool = False,
 ) -> tuple[
     ResolvedGeneration, Sequence[ChatMessage], list[Hit], list[ChatMessage], dict, int
 ]:
@@ -721,7 +725,8 @@ def _ground(
     retried = _retried_turn(history, payload.retry_of)
     if retried:
         history = history[:-2]
-    hits = retrieve(
+    search = retrieve_covering if covering else retrieve
+    hits = search(
         session,
         thread.workspace_id,
         payload.text,
