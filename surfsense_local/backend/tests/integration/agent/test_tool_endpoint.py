@@ -10,6 +10,7 @@ from modules.chunks.models import Chunk
 from modules.documents.models import Document, DocumentStatus, DocumentType
 from modules.llm.model_type import ModelType
 from modules.llm.models import SelectedModel
+from modules.source_scope.schemas import SourceScope
 from shared.db import create_session_factory
 from tests.integration.agent.tool_endpoint_client import ToolEndpoint, endpoint_over
 from worker.ingestion import run
@@ -302,6 +303,67 @@ async def test_a_search_returns_passages_the_agent_can_cite_and_open(
             ),
         }
     ]
+
+
+async def test_a_summary_search_covers_every_selected_source(
+    tools: ToolEndpoint, engine: Engine, real_model: object
+) -> None:
+    """A corpus-wide question needs every selected source, not the five best chunks of one."""
+    workspace_id = await tools.workspace()
+    sources = []
+    for i in range(1, 7):
+        document_id, chunk_id = ingest(
+            engine,
+            workspace_id,
+            f"Source {i}",
+            f"# Source {i}\n\nWe ship on Friday from site {i}.",
+        )
+        sources.append((document_id, chunk_id))
+    thread = tools.thread(
+        workspace_id, SourceScope(document_ids=[document_id for document_id, _ in sources])
+    )
+
+    reply = await tools.request(
+        workspace_id,
+        "tools/call",
+        {"name": "search_sources", "arguments": {"query": "Summarise all the sources"}},
+        thread=thread,
+    )
+
+    assert reply["result"]["isError"] is False
+    text = reply["result"]["content"][0]["text"]
+    for document_id, chunk_id in sources:
+        assert f'cite="[{chunk_id}]"' in text
+        assert f'source="sources/Source {document_id} [{document_id}].md"' in text
+    assert text.count("<passage") == 6
+
+
+async def test_a_specific_search_still_returns_the_best_five(
+    tools: ToolEndpoint, engine: Engine, real_model: object
+) -> None:
+    """A specific question is ranked top-5, not widened to every selected source."""
+    workspace_id = await tools.workspace()
+    documents = []
+    for i in range(1, 7):
+        document_id, _ = ingest(
+            engine,
+            workspace_id,
+            f"Source {i}",
+            f"# Source {i}\n\nWe ship on Friday from site {i}.",
+        )
+        documents.append(document_id)
+    thread = tools.thread(workspace_id, SourceScope(document_ids=documents))
+
+    reply = await tools.request(
+        workspace_id,
+        "tools/call",
+        {"name": "search_sources", "arguments": {"query": "When do we ship?"}},
+        thread=thread,
+    )
+
+    assert reply["result"]["isError"] is False
+    text = reply["result"]["content"][0]["text"]
+    assert text.count("<passage") == 5
 
 
 async def test_a_search_stays_inside_the_workspaces_sources(

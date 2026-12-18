@@ -13,6 +13,18 @@ _HEADER = (
     "source. Cite a chunk with its [n]."
 )
 
+# Corpus-wide requests see every selected source's opening, so the answer must
+# span them all instead of clumping in whichever one or two matched hardest.
+_COVERAGE_HEADER = (
+    "These are excerpts from the user's knowledge base for a corpus-wide "
+    "request. Every selected source is represented by its opening passage, "
+    "plus the passages that best matched the question. Answer across ALL the "
+    "sources below, not only one or two; where a source's excerpt does not "
+    "cover what was asked, say so plainly rather than guessing. Each "
+    "<document> is in excerpt view, not the whole source. Cite a chunk with "
+    "its [n]."
+)
+
 # Replaces the tier instruction when nothing was retrieved: its citation rules
 # cannot apply, and Qwen3 1.7B obeyed them by inventing a [1] in the chat eval.
 _NO_SOURCES = (
@@ -85,7 +97,9 @@ class TurnGrounding:
     citations: list[Citation]
 
 
-def build_context(hits: list[Hit], tier: Tier, indexing: int = 0) -> TurnGrounding:
+def build_context(
+    hits: list[Hit], tier: Tier, indexing: int = 0, covering: bool = False
+) -> TurnGrounding:
     """The instruction, this turn's excerpts and the citations their ids point at.
 
     Hits become `[n]`-labelled excerpts grouped by document. The model cites
@@ -134,8 +148,9 @@ def build_context(hits: list[Hit], tier: Tier, indexing: int = 0) -> TurnGroundi
         lines.append("</document>")
         documents.append("\n".join(lines))
 
+    header = _COVERAGE_HEADER if covering else _HEADER
     excerpts = (
-        f"<retrieved_context>\n{_HEADER}\n"
+        f"<retrieved_context>\n{header}\n"
         + "\n".join(documents)
         + "\n</retrieved_context>"
     )

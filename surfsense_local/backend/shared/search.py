@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -250,3 +251,90 @@ def _best(
         )
         for row in ordered[:top_k]
     ]
+
+
+# A corpus-wide request ("summarise the sources") must be answered from every
+# selected source. The five best-matching chunks clump in one or two documents
+# and leave the rest unseen, which reads as a summary of the whole corpus.
+COVERING_MAX = 28
+
+# A request that asks about the selection as a whole ("summarise the sources")
+# needs every selected source represented, not the five best-matching chunks.
+_CORPUS_WIDE = re.compile(
+    r"\b(summar(?:y|ies|ise|ize|ised|ized|ising|izing)|sum up|overview|"
+    r"rundown|round[- ]up|wrap[- ]up)\b"
+    r"|\b(?:all|every|each|the whole|the entire)\b[^.?!\n]{0,40}?"
+    r"\b(?:sources?|documents?|docs?|files?|corpus|materials?)\b",
+    re.IGNORECASE,
+)
+
+
+def is_corpus_wide(text: str) -> bool:
+    """Whether a request asks about the whole selection rather than one fact."""
+    return bool(_CORPUS_WIDE.search(text))
+
+
+def openings(
+    session: Session,
+    workspace_id: int,
+    document_ids: Sequence[int],
+) -> list[Hit]:
+    """The first chunk of each named document, in document id order.
+
+    Chunks are inserted in reading order, so the lowest id is the opening:
+    the passage that says what the source is. Score is 0 — these are here
+    for coverage, not closeness.
+    """
+    ids = list(dict.fromkeys(document_ids))
+    if not ids:
+        return []
+    sql = (
+        "SELECT c.id, c.document_id, d.title, c.content, c.start_line, c.end_line "
+        "FROM chunks c JOIN documents d ON d.id = c.document_id "
+        "WHERE d.workspace_id = :ws "
+        "AND c.document_id IN (SELECT value FROM json_each(:document_ids)) "
+        "AND c.id IN (SELECT MIN(id) FROM chunks GROUP BY document_id) "
+        "ORDER BY c.document_id"
+    )
+    rows = session.execute(
+        text(sql), {"ws": workspace_id, "document_ids": json.dumps(ids)}
+    ).all()
+    return [
+        Hit(
+            chunk_id=row.id,
+            document_id=row.document_id,
+            content=row.content,
+            start_line=row.start_line,
+            end_line=row.end_line,
+            score=0.0,
+            title=row.title,
+        )
+        for row in rows
+    ]
+
+
+def retrieve_covering(
+    session: Session,
+    workspace_id: int,
+    query: str,
+    top_k: int = 5,
+    document_ids: Sequence[int] | None = None,
+    scope: "ResolvedScope | None" = None,
+) -> list[Hit]:
+    """Every selected source's opening, then the query's best passages.
+
+    For corpus-wide requests: coverage first, so a summary can speak to all
+    the sources, then the best-matching hits on top. Duplicates removed, and
+    the whole capped so a large selection cannot overflow the answer window.
+    """
+    if scope is not None:
+        document_ids = scope.ids
+    if not document_ids:
+        return retrieve(session, workspace_id, query, top_k=top_k, scope=scope)
+    lead = openings(session, workspace_id, document_ids)
+    best = retrieve(
+        session, workspace_id, query, top_k=top_k, document_ids=document_ids
+    )
+    seen = {hit.chunk_id for hit in lead}
+    hits = lead + [hit for hit in best if hit.chunk_id not in seen]
+    return hits[:COVERING_MAX]
