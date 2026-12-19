@@ -50,6 +50,7 @@ class Generator(Protocol):
         max_tokens: int | None = None,
         temperature: float | None = None,
         reasoning: bool | None = None,
+        reasoning_effort: str | None = None,
         json_schema: dict | None = None,
         conversation: str | None = None,
     ) -> AsyncIterator[str]:
@@ -68,6 +69,7 @@ class Generator(Protocol):
         max_tokens: int | None = None,
         temperature: float | None = None,
         reasoning: bool | None = None,
+        reasoning_effort: str | None = None,
         json_schema: dict | None = None,
         conversation: str | None = None,
     ) -> AsyncIterator[Delta]:

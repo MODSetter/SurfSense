@@ -146,6 +146,7 @@ class ResponsesChatProvider:
         max_tokens: int | None = None,
         temperature: float | None = None,
         reasoning: bool | None = None,
+        reasoning_effort: str | None = None,
         json_schema: dict | None = None,
         conversation: str | None = None,
     ) -> AsyncIterator[str]:
@@ -155,6 +156,7 @@ class ResponsesChatProvider:
             max_tokens=max_tokens,
             temperature=temperature,
             reasoning=reasoning,
+            reasoning_effort=reasoning_effort,
             json_schema=json_schema,
             conversation=conversation,
         ):
@@ -169,6 +171,7 @@ class ResponsesChatProvider:
         max_tokens: int | None = None,
         temperature: float | None = None,
         reasoning: bool | None = None,
+        reasoning_effort: str | None = None,
         json_schema: dict | None = None,
         conversation: str | None = None,
     ) -> AsyncIterator[Delta]:
@@ -182,6 +185,8 @@ class ResponsesChatProvider:
             body["max_output_tokens"] = max_tokens
         if temperature is not None:
             body["temperature"] = temperature
+        if reasoning_effort is not None:
+            body["reasoning"] = {"effort": reasoning_effort}
         if json_schema is not None:
             body["text"] = {
                 "format": {

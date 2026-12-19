@@ -95,6 +95,7 @@ async def generate(payload: GenerateRequest, request: Request) -> StreamingRespo
                     max_tokens=payload.max_tokens,
                     temperature=payload.temperature,
                     reasoning=payload.reasoning,
+                    reasoning_effort=payload.reasoning_effort,
                     json_schema=payload.json_schema,
                     conversation=payload.conversation,
                 ):

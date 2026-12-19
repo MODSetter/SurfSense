@@ -55,8 +55,9 @@ class SelectedModel(Base):
     vendor: Mapped[str | None]
     line: Mapped[Line | None] = mapped_column(text_enum(Line))
     # What the user set for this model that no endpoint states, keyed by the
-    # slice that owns each entry: `voices` belongs to `llm/voices`. Null until
-    # something is set, and cleared when the slot takes another model.
+    # slice that owns each entry: `voices` belongs to `llm/voices`, while
+    # provider-declared reasoning controls are kept by `llm/reasoning`. Null
+    # until something is set, and cleared when the slot takes another model.
     settings: Mapped[dict | None] = mapped_column(JSON)
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), onupdate=func.now()

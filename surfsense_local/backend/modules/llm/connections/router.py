@@ -25,7 +25,7 @@ from modules.llm.connections.service import (
 from modules.llm.connections.speech_client import speech_client
 from modules.llm.connections.text_generator import connection_generator
 from modules.llm.model_type import ModelType
-from modules.llm.models import ProviderConnection
+from modules.llm.models import ProviderConnection, SelectedModel
 from modules.llm.providers.elevenlabs.account import ELEVENLABS
 from modules.llm.providers.openai_compatible import (
     NonRetryableImageError,
@@ -39,6 +39,7 @@ from modules.llm.providers.openai_responses import (
 )
 from modules.llm.providers.protocols import SpokenTurn
 from modules.llm.providers.types import Message
+from modules.llm.reasoning.options import forget_reasoning_options
 from modules.llm.schemas import (
     ChatTestRead,
     ConnectionModelRead,
@@ -231,6 +232,10 @@ async def update_connection(
             connection.api_key = new_key
         return await transact(session, _rename, connection, payload)
     label, base_url, submitted_key = _candidate(payload)
+    endpoint_changed = (
+        connection.base_url != base_url
+        or connection.catalog_provider != payload.catalog_provider
+    )
     api_key = (
         submitted_key if "api_key" in payload.model_fields_set else connection.api_key
     )
@@ -240,7 +245,19 @@ async def update_connection(
     connection.base_url = base_url
     connection.catalog_provider = payload.catalog_provider
     connection.api_key = api_key
-    return await transact(session, save_connection, connection)
+    return await transact(
+        session, _save_updated_connection, connection, endpoint_changed
+    )
+
+
+def _save_updated_connection(
+    session: Session, connection: ProviderConnection, endpoint_changed: bool
+) -> ConnectionRead:
+    if endpoint_changed:
+        selected = session.get(SelectedModel, ModelType.TEXT_GEN)
+        if selected is not None and selected.connection_id == connection.id:
+            forget_reasoning_options(selected)
+    return save_connection(session, connection)
 
 
 def _rename(
