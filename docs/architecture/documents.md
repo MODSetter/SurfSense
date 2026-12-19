@@ -28,7 +28,7 @@ A workspace holds a library of sources: uploaded files, notes written in the app
 | `GET` | `/workspaces/{workspace_id}/documents` | list (below) |
 | `POST` | `/workspaces/{workspace_id}/documents` | write a note, with an optional `document_metadata` object and `folder_id`; `201` with its body, `422` for a field it does not know |
 | `POST` | `/workspaces/{workspace_id}/documents/upload` | upload files, with optional `folder_id` and `relative_paths` form fields; `201` with `created`, `duplicates` and `rejected` |
-| `POST` | `/workspaces/{workspace_id}/documents/web/search`, `…/web/open`, `…/documents/web` | search the web through SearXNG, open pasted links into rows, and add links as sources ([sources from the web](web-sources.md)) |
+| `POST` | `/workspaces/{workspace_id}/documents/web/search`, `…/web/open`, `…/documents/web` | search the web through SearXNG or WebRouter, open pasted links into rows, and add links as sources ([sources from the web](web-sources.md)) |
 | `POST` | `/workspaces/{workspace_id}/documents/move` | `{document_ids ≤ 1000, folder_id}`: file sources in a folder; `200` with `moved` and `skipped` ([Folders](#folders)) |
 | `GET` | `/workspaces/{workspace_id}/documents/{document_id}` | one document with its `content` and `document_metadata`; `content` is `null` for a `FILE` the worker has not written yet |
 | `PATCH` | `/workspaces/{workspace_id}/documents/{document_id}` | rename; edit a note's content |

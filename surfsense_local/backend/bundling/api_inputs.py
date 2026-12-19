@@ -11,6 +11,7 @@ from PyInstaller.utils.hooks import (
     collect_submodules,
     copy_metadata,
 )
+from webrouter_inputs import webrouter_inputs
 
 # What an API-only freeze leaves out. Only the listing of modules the API role
 # may import is analysed with these (api_absent_modules.py); the shipped bundle
@@ -128,6 +129,11 @@ def api_inputs() -> tuple[list, list, list]:
     datas += collect_data_files(
         "modules.agent", includes=["prompts/*.md", "skills/**/*.md"]
     )
+
+    # Web search through WebRouter runs in the API: Add from the web and the agent's tool.
+    webrouter_datas, webrouter_hidden = webrouter_inputs()
+    datas += webrouter_datas
+    hiddenimports += webrouter_hidden
 
     # uvicorn loads its loop, protocol, and lifespan implementations by string.
     hiddenimports += collect_submodules("uvicorn")
