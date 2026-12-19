@@ -7,11 +7,12 @@ as the file lands.
 """
 
 import hashlib
+import threading
 
 import httpx
 import pytest
 
-from modules.llm.providers.llamacpp import download_gguf
+from modules.llm.providers.llamacpp import download, download_gguf
 from modules.llm.providers.llamacpp.download import ChecksumMismatchError
 
 pytestmark = pytest.mark.unit
@@ -225,3 +226,29 @@ async def test_a_cancelled_download_leaves_nothing_selectable(tmp_path) -> None:
     await stream.aclose()
 
     assert not (tmp_path / "m.gguf").exists()
+
+
+@pytest.mark.asyncio
+async def test_the_checksum_is_computed_off_the_event_loop(
+    tmp_path, monkeypatch
+) -> None:
+    """Hashing a multi-GB model would otherwise freeze the API while it runs."""
+    seen = []
+    real = download._digest
+
+    def spy(path):
+        seen.append(threading.current_thread())
+        return real(path)
+
+    monkeypatch.setattr(download, "_digest", spy)
+
+    async for _ in download_gguf(
+        "https://hf.invalid/repo/resolve/main/m.gguf",
+        tmp_path / "m.gguf",
+        sha256=DIGEST,
+        transport=serving(BODY),
+    ):
+        pass
+
+    assert seen
+    assert all(t is not threading.main_thread() for t in seen)
