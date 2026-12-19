@@ -21,7 +21,13 @@ BODY = b"GGUF" + b"x" * 4092
 DIGEST = hashlib.sha256(BODY).hexdigest()
 
 
-def serving(body: bytes, *, accept_ranges: bool = True, record: list | None = None):
+def serving(
+    body: bytes,
+    *,
+    accept_ranges: bool = True,
+    record: list | None = None,
+    range_size: int | None = None,
+):
     """A Hugging Face style file endpoint that honours Range when asked."""
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -36,7 +42,9 @@ def serving(body: bytes, *, accept_ranges: bool = True, record: list | None = No
             if start >= len(body):
                 # Hugging Face's CDN refuses a range that starts past the last byte.
                 return httpx.Response(416, headers=headers)
-            return httpx.Response(206, content=body[start:], headers=headers)
+            end = min(start + range_size, len(body)) if range_size else len(body)
+            headers["Content-Range"] = f"bytes {start}-{end - 1}/{len(body)}"
+            return httpx.Response(206, content=body[start:end], headers=headers)
         return httpx.Response(200, content=body, headers=headers)
 
     return httpx.MockTransport(handler)
@@ -92,6 +100,54 @@ async def test_an_interrupted_download_resumes_instead_of_restarting(tmp_path) -
 
     assert ranges == ["bytes=2000-"]
     assert (tmp_path / "m.gguf").read_bytes() == BODY
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sha256", [DIGEST, None])
+async def test_a_resume_can_take_several_ranges(tmp_path, sha256) -> None:
+    """A server can cap each response before the last byte of the file."""
+    (tmp_path / "m.gguf.part").write_bytes(BODY[:2000])
+    ranges: list = []
+
+    steps = [
+        step
+        async for step in download_gguf(
+            "https://hf.invalid/repo/resolve/main/m.gguf",
+            tmp_path / "m.gguf",
+            sha256=sha256,
+            transport=serving(BODY, record=ranges, range_size=1000),
+        )
+    ]
+
+    assert ranges == ["bytes=2000-", "bytes=3000-", "bytes=4000-"]
+    assert all(step.total == len(BODY) for step in steps)
+    assert [step.completed for step in steps if step.status == "complete"] == [len(BODY)]
+    assert (tmp_path / "m.gguf").read_bytes() == BODY
+
+
+@pytest.mark.asyncio
+async def test_a_misaligned_range_leaves_the_part_intact(tmp_path) -> None:
+    """Appending from a different offset would repeat or skip bytes."""
+    partial = tmp_path / "m.gguf.part"
+    partial.write_bytes(BODY[:2000])
+
+    def wrong_range(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            206,
+            headers={"Content-Range": "bytes 1000-4095/4096"},
+            content=BODY[1000:],
+        )
+
+    with pytest.raises(httpx.RemoteProtocolError):
+        async for _ in download_gguf(
+            "https://hf.invalid/repo/resolve/main/m.gguf",
+            tmp_path / "m.gguf",
+            transport=httpx.MockTransport(wrong_range),
+        ):
+            pass
+
+    assert partial.read_bytes() == BODY[:2000]
+    assert not (tmp_path / "m.gguf").exists()
 
 
 @pytest.mark.asyncio

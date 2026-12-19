@@ -567,7 +567,10 @@ The rest of the installer is in [`../packaging.md`](../packaging.md).
 - **An unreadable file in the models directory.** Skipped with a warning when the
   preset is written.
 - **A cancelled download.** The partial file stays as `.part`, the router never
-  discovers it, and the next attempt resumes with a `Range` request. A server
+  discovers it, and the next attempt resumes with a `Range` request. When a
+  `206` covers only part of the remaining file, the downloader takes the total
+  from `Content-Range` and requests the next byte range until it reaches that
+  total. A range starting at the wrong byte leaves the part untouched. A server
   that ignores the range, answering without a `206`, has the held bytes discarded
   rather than appended to. A run stopped between the last byte and the rename
   leaves a part that holds the whole file: its range gets a `416`. A part whose

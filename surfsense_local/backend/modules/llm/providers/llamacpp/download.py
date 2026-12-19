@@ -10,6 +10,7 @@ whole one to a runtime that discovers a directory.
 
 import asyncio
 import hashlib
+import re
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -53,39 +54,46 @@ async def download_gguf(
     """
     partial = partial_path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    already = partial.stat().st_size if partial.exists() else 0
+    done = partial.stat().st_size if partial.exists() else 0
 
-    headers = {"Range": f"bytes={already}-"} if already else {}
-    async with (
-        httpx.AsyncClient(
-            timeout=TIMEOUT, transport=transport, follow_redirects=True
-        ) as client,
-        client.stream("GET", url, headers=headers) as reply,
-    ):
-        # A run stopped between the last byte and the rename leaves the whole file
-        # in the part, so a range from its end is refused; the checksum judges it.
-        if already and reply.status_code == 416:
-            if sha256 is None:
-                # Nothing can vouch for an unpinned part, so the next attempt starts clean.
-                partial.unlink(missing_ok=True)
+    async with httpx.AsyncClient(
+        timeout=TIMEOUT, transport=transport, follow_redirects=True
+    ) as client:
+        while True:
+            headers = {"Range": f"bytes={done}-"} if done else {}
+            async with client.stream("GET", url, headers=headers) as reply:
+                # A run stopped between the last byte and the rename leaves the
+                # whole file in the part. Its checksum can vouch for it.
+                if done and reply.status_code == 416:
+                    if sha256 is None:
+                        partial.unlink(missing_ok=True)
+                        reply.raise_for_status()
+                    total = done
+                    break
+
                 reply.raise_for_status()
-            total = done = already
-        else:
-            reply.raise_for_status()
-            resumed = reply.status_code == 206
-            # The server ignored our Range, so the bytes we have are worthless.
-            total = (already if resumed else 0) + int(
-                reply.headers.get("content-length", 0)
-            )
+                if reply.status_code != 206:
+                    # The server ignored our Range. Start the file over.
+                    done = 0
+                end, total = _response_span(reply, done)
 
-            mode = "ab" if resumed and already else "wb"
-            done = already if resumed else 0
+                with partial.open("ab" if done else "wb") as handle:
+                    async for chunk in reply.aiter_bytes(_CHUNK):
+                        if end is not None and done + len(chunk) > end:
+                            raise httpx.RemoteProtocolError(
+                                "Download exceeds its range"
+                            )
+                        handle.write(chunk)
+                        done += len(chunk)
+                        yield DownloadProgress(
+                            "downloading", completed=done, total=total
+                        )
 
-            with partial.open(mode) as handle:
-                async for chunk in reply.aiter_bytes(_CHUNK):
-                    handle.write(chunk)
-                    done += len(chunk)
-                    yield DownloadProgress("downloading", completed=done, total=total)
+                # A server can cap a range before the end of the file.
+                if end is None or done == total:
+                    break
+                if done != end:
+                    raise httpx.RemoteProtocolError("Incomplete download range")
 
     if sha256 is not None:
         # Off the event loop: a model is gigabytes and hashing it takes seconds.
@@ -96,6 +104,20 @@ async def download_gguf(
 
     partial.replace(destination)
     yield DownloadProgress("complete", completed=done, total=total)
+
+
+def _response_span(reply: httpx.Response, offset: int) -> tuple[int | None, int]:
+    """The exclusive end of this range and the size of the whole file."""
+    span = reply.headers.get("content-range")
+    if reply.status_code != 206 or not span:
+        return None, offset + int(reply.headers.get("content-length", 0))
+
+    match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", span, re.IGNORECASE)
+    if match:
+        start, last, total = map(int, match.groups())
+        if start == offset and start <= last < total:
+            return last + 1, total
+    raise httpx.RemoteProtocolError(f"Unexpected range at byte {offset}: {span}")
 
 
 def _digest(path: Path) -> str:
