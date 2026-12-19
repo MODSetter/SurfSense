@@ -18,6 +18,8 @@ const LIST =
 const PAGE = "https://tides.example/explained"
 const VIDEO = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 const CHANNEL = "https://www.youtube.com/@seaschool"
+const PLAYLIST =
+  "https://www.youtube.com/playlist?list=PLgCcPWUJXIdVmjrc_I-DTrA2-LL2ff1zh"
 
 function row(url: string, title: string, puller = "web_page") {
   return { url, title, description: null, site: new URL(url).hostname, puller }
@@ -445,7 +447,10 @@ describe("adding sources from the web", () => {
 
     await within(dialog).findByRole("button", { name: `Add ${PAGE}` })
     expect(sent).toEqual([
-      { path: "/workspaces/1/documents/web/open", body: { urls: [PAGE] } },
+      {
+        path: "/workspaces/1/documents/web/open",
+        body: { urls: [PAGE], page: 0 },
+      },
     ])
   })
 
@@ -540,7 +545,7 @@ describe("adding sources from the web", () => {
     expect(sent).toEqual([
       {
         path: "/workspaces/1/documents/web/open",
-        body: { urls: [PAGE, CHANNEL] },
+        body: { urls: [PAGE, CHANNEL], page: 0 },
       },
     ])
   })
@@ -561,7 +566,39 @@ describe("adding sources from the web", () => {
       await within(dialog).findByRole("button", { name: `Add ${CHANNEL}` })
     ).toBeTruthy()
     expect(sent).toEqual([
-      { path: "/workspaces/1/documents/web/open", body: { urls: [CHANNEL] } },
+      {
+        path: "/workspaces/1/documents/web/open",
+        body: { urls: [CHANNEL], page: 0 },
+      },
+    ])
+  })
+
+  it("shows another page of playlist videos when available", async () => {
+    const user = userEvent.setup()
+    const sent = serving({
+      open: (body) =>
+        Response.json({
+          results:
+            (body as { page: number }).page === 0
+              ? [row(VIDEO, "First video", "youtube")]
+              : [row(PAGE, "Second video", "youtube")],
+          more: (body as { page: number }).page === 0,
+        }),
+    })
+    render(<WebHarness />)
+    const dialog = await openDialog(user)
+
+    await user.type(box(dialog), PLAYLIST)
+    await user.keyboard("{Enter}")
+    expect(await within(dialog).findByText("First video")).toBeTruthy()
+    await user.click(
+      within(dialog).getByRole("button", { name: "Show more" })
+    )
+
+    expect(await within(dialog).findByText("Second video")).toBeTruthy()
+    expect(sent.map((request) => request.body)).toEqual([
+      { urls: [PLAYLIST], page: 0 },
+      { urls: [PLAYLIST], page: 1 },
     ])
   })
 
