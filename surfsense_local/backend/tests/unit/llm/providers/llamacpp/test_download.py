@@ -94,6 +94,27 @@ async def test_an_interrupted_download_resumes_instead_of_restarting(tmp_path) -
 
 
 @pytest.mark.asyncio
+async def test_progress_total_is_the_whole_file_when_the_range_is_ignored(
+    tmp_path,
+) -> None:
+    """A server that answers 200 resends everything, so the part adds nothing."""
+    (tmp_path / "m.gguf.part").write_bytes(BODY[:2000])
+
+    steps = [
+        s
+        async for s in download_gguf(
+            "https://hf.invalid/repo/resolve/main/m.gguf",
+            tmp_path / "m.gguf",
+            transport=serving(BODY, accept_ranges=False),
+        )
+    ]
+
+    assert all(s.total == len(BODY) for s in steps)
+    assert steps[-1].completed == len(BODY)
+    assert (tmp_path / "m.gguf").read_bytes() == BODY
+
+
+@pytest.mark.asyncio
 async def test_a_part_holding_the_whole_file_is_installed_on_the_next_attempt(
     tmp_path,
 ) -> None:

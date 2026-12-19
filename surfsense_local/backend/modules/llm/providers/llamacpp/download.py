@@ -72,9 +72,11 @@ async def download_gguf(
         else:
             reply.raise_for_status()
             resumed = reply.status_code == 206
-            total = already + int(reply.headers.get("content-length", 0))
-
             # The server ignored our Range, so the bytes we have are worthless.
+            total = (already if resumed else 0) + int(
+                reply.headers.get("content-length", 0)
+            )
+
             mode = "ab" if resumed and already else "wb"
             done = already if resumed else 0
 
