@@ -570,12 +570,13 @@ The rest of the installer is in [`../packaging.md`](../packaging.md).
   discovers it, and the next attempt resumes with a `Range` request. When a
   `206` covers only part of the remaining file, the downloader takes the total
   from `Content-Range` and requests the next byte range until it reaches that
-  total. A range starting at the wrong byte leaves the part untouched. A server
-  that ignores the range, answering without a `206`, has the held bytes discarded
-  rather than appended to. A run stopped between the last byte and the rename
-  leaves a part that holds the whole file: its range gets a `416`. A part whose
-  file has a sha256 is checked and renamed rather than fetched again; one
-  without is deleted, so the next attempt fetches the file whole.
+  total. A `206` with no `Content-Range` or the wrong starting byte fails
+  before any bytes are appended. The part stays intact for the next attempt.
+  If the server ignores the range and returns `200`, the download starts over.
+  A run stopped between the last byte and the rename leaves a part that holds
+  the whole file. Its range gets a `416`. A part whose file has a sha256 is
+  checked and renamed rather than fetched again. Without a sha256, the part
+  is deleted so the next attempt fetches the file whole.
 
 The probe's backend search path, a missing backend dependency and `-ngl`
 disabling the fitter are one failure in different clothes: each produces a

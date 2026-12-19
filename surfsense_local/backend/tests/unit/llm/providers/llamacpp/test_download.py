@@ -121,20 +121,27 @@ async def test_a_resume_can_take_several_ranges(tmp_path, sha256) -> None:
 
     assert ranges == ["bytes=2000-", "bytes=3000-", "bytes=4000-"]
     assert all(step.total == len(BODY) for step in steps)
-    assert [step.completed for step in steps if step.status == "complete"] == [len(BODY)]
+    assert [step.completed for step in steps if step.status == "complete"] == [
+        len(BODY)
+    ]
     assert (tmp_path / "m.gguf").read_bytes() == BODY
 
 
 @pytest.mark.asyncio
-async def test_a_misaligned_range_leaves_the_part_intact(tmp_path) -> None:
-    """Appending from a different offset would repeat or skip bytes."""
+@pytest.mark.parametrize(
+    "headers",
+    [{"Content-Range": "bytes 1000-4095/4096"}, {}],
+    ids=["wrong-start", "missing-content-range"],
+)
+async def test_an_unverified_range_leaves_the_part_intact(tmp_path, headers) -> None:
+    """Only a range that proves it continues the part can be appended."""
     partial = tmp_path / "m.gguf.part"
     partial.write_bytes(BODY[:2000])
 
     def wrong_range(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             206,
-            headers={"Content-Range": "bytes 1000-4095/4096"},
+            headers=headers,
             content=BODY[1000:],
         )
 

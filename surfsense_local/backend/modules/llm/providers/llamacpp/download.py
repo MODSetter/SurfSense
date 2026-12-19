@@ -108,10 +108,12 @@ async def download_gguf(
 
 def _response_span(reply: httpx.Response, offset: int) -> tuple[int | None, int]:
     """The exclusive end of this range and the size of the whole file."""
-    span = reply.headers.get("content-range")
-    if reply.status_code != 206 or not span:
+    if reply.status_code != 206:
         return None, offset + int(reply.headers.get("content-length", 0))
 
+    span = reply.headers.get("content-range")
+    if not span:
+        raise httpx.RemoteProtocolError("Missing Content-Range on a partial download")
     match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", span, re.IGNORECASE)
     if match:
         start, last, total = map(int, match.groups())
