@@ -73,6 +73,7 @@ dependencies = [
     "torch>=2.2",
     "torchvision>=0.17",
     "uvicorn[standard]>=0.34.0",
+    "websockets>=13",
     "xlsxwriter>=3.2.9",
     # A YouTube video's transcript, read from www.youtube.com on the user's
     # own connection (modules/documents/web_sources/video_reading).

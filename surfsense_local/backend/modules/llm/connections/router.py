@@ -27,6 +27,7 @@ from modules.llm.connections.text_generator import connection_generator
 from modules.llm.model_type import ModelType
 from modules.llm.models import ProviderConnection
 from modules.llm.providers.elevenlabs.account import ELEVENLABS
+from modules.llm.providers.gradium.connection import GRADIUM
 from modules.llm.providers.openai_compatible import (
     NonRetryableImageError,
     OpenAICompatibleImageProvider,
@@ -229,6 +230,16 @@ async def update_connection(
                 )
             await require_usable_key(session, connection.base_url, new_key)
             connection.api_key = new_key
+        return await transact(session, _rename, connection, payload)
+    if connection.auth_kind == GRADIUM:
+        # Its address is fixed, and it is nothing without a key.
+        if "api_key" in payload.model_fields_set:
+            if payload.api_key is None:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    "a Gradium connection needs a key; disconnect it to remove it",
+                )
+            connection.api_key = payload.api_key
         return await transact(session, _rename, connection, payload)
     label, base_url, submitted_key = _candidate(payload)
     api_key = (

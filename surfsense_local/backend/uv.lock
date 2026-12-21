@@ -3648,6 +3648,7 @@ dependencies = [
     { name = "trafilatura" },
     { name = "uvicorn", extra = ["standard"] },
     { name = "webrouter" },
+    { name = "websockets" },
     { name = "xlsxwriter" },
     { name = "youtube-transcript-api" },
 ]
@@ -3708,6 +3709,7 @@ requires-dist = [
     { name = "trafilatura", specifier = ">=2.3.1" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34.0" },
     { name = "webrouter", specifier = "==0.17.0" },
+    { name = "websockets", specifier = ">=13" },
     { name = "xlsxwriter", specifier = ">=3.2.9" },
     { name = "youtube-transcript-api", specifier = ">=1.2.4" },
 ]
