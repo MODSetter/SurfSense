@@ -29,6 +29,7 @@ QUIET_TIMEOUT = 120.0
 _CANCEL_CHECK = 1.0
 # Raw 16-bit mono, wrapped here as WAV at the rate `ready` states.
 _OUTPUT_FORMAT = "pcm"
+_SAMPLE_BYTES = 2
 
 
 class GradiumSpeech:
@@ -129,6 +130,8 @@ async def _audio(socket: ClientConnection) -> bytes:
         elif message.get("type") == "end_of_stream":
             if not pcm:
                 raise _failure("it sent no audio")
+            if len(pcm) % _SAMPLE_BYTES:
+                raise _failure("it sent an incomplete sample")
             return bytes(pcm)
 
 
@@ -157,7 +160,7 @@ def _wav(pcm: bytes, rate: int) -> bytes:
     out = io.BytesIO()
     with wave.open(out, "wb") as audio:
         audio.setnchannels(1)
-        audio.setsampwidth(2)
+        audio.setsampwidth(_SAMPLE_BYTES)
         audio.setframerate(rate)
         audio.writeframes(pcm)
     return out.getvalue()

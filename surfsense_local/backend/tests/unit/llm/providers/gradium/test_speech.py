@@ -200,3 +200,13 @@ async def test_cancelling_during_setup_sends_no_script() -> None:
         await voice(stand_in, [SpokenTurn("a", "Hi."), SpokenTurn("b", "Hello.")])
 
     assert [message["type"] for message in stand_in.sessions[0]] == ["setup"]
+
+
+async def test_pcm_samples_may_span_messages_but_must_be_complete() -> None:
+    """A 16-bit sample can arrive one byte at a time."""
+    turn = SpokenTurn("a", "Hi.")
+    with pytest.raises(NonRetryableSpeechError, match="incomplete sample"):
+        await voice(StandIn(audio="AQ=="), [turn])
+
+    audio = await voice(StandIn(audio="AQ=="), [turn, turn])
+    assert frames(audio.content) == (RATE, 1)
