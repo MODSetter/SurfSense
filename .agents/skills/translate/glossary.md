@@ -20,6 +20,7 @@ SurfSense, Studio, Markdown, llama.cpp, GGUF, Hugging Face, API, MCP, MCP's tran
 | source (an added file or folder) | ソース | 소스 | 来源 | स्रोत | Quelle | fuente | source | fonte | источник |
 | note (a source the user writes) | メモ | 메모 | 笔记 | नोट | Notiz | nota | note | nota | заметка |
 | folder (holds sources in the sources panel) | フォルダー | 폴더 | 文件夹 | फ़ोल्डर | Ordner | carpeta | dossier | pasta | папка |
+| item (a folder or source picked with others to move) | 項目 | 항목 | 项 | आइटम | Element | elemento | élément | item | элемент |
 | Library (the top of a workspace's folders) | ライブラリ | 라이브러리 | 资料库 | लाइब्रेरी | Bibliothek | Biblioteca | Bibliothèque | Biblioteca | Библиотека |
 | thinking (a model reasoning before it answers) | 考え中 / 考えました | 생각 | 思考 | सोचना | nachdenken | pensar | réflexion | pensar | размышления |
 | document | ドキュメント | 문서 | 文档 | दस्तावेज़ | Dokument | documento | document | documento | документ |

@@ -26,6 +26,10 @@ import { SkeletonSlabs } from "@/components/ui/skeleton"
 import { GuideLink } from "@/features/guides/guide-link"
 import { AddSourcesMenu, type SourceUploads } from "./add-sources-menu"
 import type { WorkspaceDocument } from "./api"
+import {
+  FolderUploadPickers,
+  type FolderUploadPicker,
+} from "./folder-upload/folder-upload-pickers"
 import type { UploadEntry } from "./folder-upload/upload-plan"
 import {
   NoteEditorDialog,
@@ -61,6 +65,8 @@ import {
 import type { TranscriptionPace } from "./transcription/pace"
 import type { DraggedSource } from "./tree/tree-drag"
 import { useExpandedFolders } from "./tree/use-expanded-folders"
+import { selectionTargets, keyOfTarget } from "./tree/selection-targets"
+import { NO_ROWS } from "./tree/use-row-selection"
 import { TOP_TICK } from "./tree/use-source-scope"
 import { useDragAutoScroll } from "./use-drag-auto-scroll"
 import { useSourcesDrop } from "./use-sources-drop"
@@ -166,7 +172,9 @@ export const SourcesPanel = memo(function SourcesPanel({
   const [folderNameTarget, setFolderNameTarget] =
     useState<FolderNameTarget | null>(null)
   const [folderNameOpen, setFolderNameOpen] = useState(false)
-  const [moveTarget, setMoveTarget] = useState<MoveTarget | null>(null)
+  const [moveTargets, setMoveTargets] = useState<MoveTarget[] | null>(null)
+  // Rows picked to move together, by row key; apart from the ticks.
+  const [selectedRows, setSelectedRows] = useState<ReadonlySet<string>>(NO_ROWS)
   const [moveOpen, setMoveOpen] = useState(false)
   const [folderDeleteTarget, setFolderDeleteTarget] =
     useState<FolderDeleteTarget | null>(null)
@@ -199,25 +207,49 @@ export const SourcesPanel = memo(function SourcesPanel({
   const organizing = folderActions !== undefined && index.rootFolderId !== null
   const filterable = hasFolders || documents.length > 0
 
+  // A row in a selection of several moves with the whole selection.
+  const targetsFor = useStableCallback((source: DraggedSource) =>
+    selectedRows.size > 1 && selectedRows.has(keyOfTarget(source))
+      ? selectionTargets(index, selectedRows)
+      : selectionTargets(index, [keyOfTarget(source)])
+  )
   const moveInto = async (
-    source: DraggedSource,
+    targets: MoveTarget[],
     to: FolderKey
   ): Promise<boolean> => {
     const folderId = folderIdFor(index, to)
     if (!folderActions || folderId === null) return false
-    const moved =
-      source.kind === "document"
-        ? await folderActions.moveDocuments([source.id], folderId)
-        : await folderActions.move(source.id, folderId)
+    const leaving = targets.filter((target) => target.from !== to)
+    const documentIds = leaving.flatMap((target) =>
+      target.kind === "document" ? [target.id] : []
+    )
+    // One request for every source; a folder moves on its own.
+    let moved =
+      documentIds.length === 0 ||
+      (await folderActions.moveDocuments(documentIds, folderId))
+    for (const target of leaving) {
+      if (target.kind === "folder") {
+        moved = (await folderActions.move(target.id, folderId)) && moved
+      }
+    }
     if (moved && to !== null) setFolderExpanded(to, true)
+    if (moved && targets.length > 1) setSelectedRows(NO_ROWS)
     return moved
   }
   const drop = useSourcesDrop({
     panelRef: panel,
     index,
-    onMove: (source, to) => void moveInto(source, to),
+    movingWith: targetsFor,
+    onMove: (source, to) => void moveInto(targetsFor(source), to),
     onDropFiles,
   })
+
+  const uploadPicker = useRef<FolderUploadPicker>(null)
+  const uploadsIntoFolders = upload !== undefined
+  const uploadPicked = useStableCallback(
+    (entries: UploadEntry[], folderId: number) =>
+      onDropFiles?.(entries, folderId)
+  )
 
   const askFolderDelete = useStableCallback((folder: SourceFolder) => {
     // The server's count: it knows the filed outputs the tree never lists.
@@ -253,12 +285,25 @@ export const SourcesPanel = memo(function SourcesPanel({
             },
             onDelete: askFolderDelete,
             onMoveRequest: (target) => {
-              setMoveTarget(target)
+              setMoveTargets(targetsFor(target))
               setMoveOpen(true)
             },
+            onUploadRequest: uploadsIntoFolders
+              ? (folder, kind) =>
+                  uploadPicker.current?.pick(kind, {
+                    id: folder.id,
+                    name: folder.name,
+                  })
+              : undefined,
           }
         : undefined,
-    [organizing, onFolderSelectionChange, askFolderDelete]
+    [
+      organizing,
+      onFolderSelectionChange,
+      askFolderDelete,
+      uploadsIntoFolders,
+      targetsFor,
+    ]
   )
 
   const selectedDocumentIdSet = useMemo(
@@ -443,6 +488,8 @@ export const SourcesPanel = memo(function SourcesPanel({
               dropFolder={drop.dropFolder}
               takesFiles={onDropFiles !== undefined}
               transcriptionPaces={transcriptionPaces}
+              selectedRows={selectedRows}
+              onSelectedRowsChange={setSelectedRows}
             />
           ) : (
             <Empty className="min-h-0 border-0 px-2">
@@ -573,6 +620,13 @@ export const SourcesPanel = memo(function SourcesPanel({
       {web ? (
         <AddFromWebDialog open={webOpen} web={web} onOpenChange={setWebOpen} />
       ) : null}
+      {folderActions && uploadsIntoFolders ? (
+        <FolderUploadPickers
+          ref={uploadPicker}
+          disabled={onDropFiles === undefined}
+          onPicked={uploadPicked}
+        />
+      ) : null}
       {folderActions ? (
         <>
           <FolderNameDialog
@@ -598,13 +652,13 @@ export const SourcesPanel = memo(function SourcesPanel({
           />
           <MoveToDialog
             index={index}
-            target={moveTarget}
+            targets={moveTargets}
             open={moveOpen}
             onOpenChange={setMoveOpen}
             onOpenChangeComplete={(open) => {
-              if (!open) setMoveTarget(null)
+              if (!open) setMoveTargets(null)
             }}
-            onMove={(target, to) => moveInto(target, to)}
+            onMove={(targets, to) => moveInto(targets, to)}
           />
           <DeleteFolderDialog
             target={folderDeleteTarget}

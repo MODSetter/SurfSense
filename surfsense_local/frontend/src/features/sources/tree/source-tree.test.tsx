@@ -393,6 +393,128 @@ describe("source tree", () => {
     ).toBe("2")
   })
 
+  it("moves Ctrl-clicked sources from different folders together with Move to…", async () => {
+    const { writes } = folderApi()
+    const user = userEvent.setup()
+    render(<TreeHarness />)
+    const research = await screen.findByRole("treeitem", { name: "Research" })
+    research.focus()
+    await user.keyboard("{ArrowRight}")
+
+    // One by its name, which on its own would open the file.
+    await user.keyboard("{Control>}")
+    await user.click(
+      within(row("paper.pdf")).getByRole("button", { name: "paper.pdf" })
+    )
+    await user.click(row("notes.md"))
+    await user.keyboard("{/Control}")
+    expect(screen.getByRole("tree").getAttribute("aria-multiselectable")).toBe(
+      "true"
+    )
+    expect(row("paper.pdf").getAttribute("aria-selected")).toBe("true")
+    expect(row("notes.md").getAttribute("aria-selected")).toBe("true")
+    expect(research.getAttribute("aria-selected")).toBe("false")
+    // The selection is not the chat scope: nothing was ticked or unticked.
+    expect(scopeSent()).toEqual(
+      expect.objectContaining({ document_ids: [], excluded_document_ids: [] })
+    )
+
+    await user.click(
+      screen.getByRole("button", { name: "Actions for notes.md" })
+    )
+    await user.click(await screen.findByRole("menuitem", { name: "Move to…" }))
+    const dialog = await screen.findByRole("dialog", { name: "Move 2 items" })
+    await user.click(within(dialog).getByRole("radio", { name: "2024" }))
+    await user.click(within(dialog).getByRole("button", { name: "Move" }))
+
+    await waitFor(() =>
+      expect(writes).toContainEqual({
+        path: "/workspaces/1/documents/move",
+        method: "POST",
+        body: { document_ids: [20, 10], folder_id: 3 },
+      })
+    )
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("treeitem")
+          .filter((item) => item.getAttribute("aria-selected") === "true")
+      ).toEqual([])
+    )
+  })
+
+  it("drags a Shift-click range onto a folder, moving a selected folder's contents with it", async () => {
+    const { writes } = folderApi()
+    const user = userEvent.setup()
+    render(<TreeHarness />)
+    const research = await screen.findByRole("treeitem", { name: "Research" })
+    await user.click(screen.getByRole("button", { name: "Add sources" }))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "New folder" })
+    )
+    const dialog = await screen.findByRole("dialog", { name: "New folder" })
+    await user.type(within(dialog).getByLabelText("Name"), "Archive")
+    await user.click(within(dialog).getByRole("button", { name: "Create" }))
+    const archive = await rowTakingDrops("Archive")
+    research.focus()
+    await user.keyboard("{ArrowRight}")
+
+    await user.click(research)
+    await user.keyboard("{Shift>}")
+    await user.click(row("notes.md"))
+    await user.keyboard("{/Shift}")
+    expect(
+      screen
+        .getAllByRole("treeitem")
+        .filter((item) => item.getAttribute("aria-selected") === "true")
+        .map((item) => item.getAttribute("aria-label"))
+    ).toEqual(["Research", "2024", "paper.pdf", "notes.md"])
+
+    const dataTransfer = fakeDataTransfer()
+    fireEvent.dragStart(row("notes.md"), { dataTransfer })
+    dropOn(archive, dataTransfer)
+
+    await waitFor(() =>
+      expect(writes).toContainEqual({
+        path: "/workspaces/1/documents/move",
+        method: "POST",
+        body: { document_ids: [10], folder_id: 4 },
+      })
+    )
+    expect(writes).toContainEqual({
+      path: "/workspaces/1/folders/2",
+      method: "PATCH",
+      body: { parent_id: 4 },
+    })
+    // 2024 and paper.pdf ride along inside Research.
+    expect(writes.map((write) => write.path)).not.toContain(
+      "/workspaces/1/folders/3"
+    )
+  })
+
+  it("selects with Shift and the arrow keys or Ctrl+A, and Escape clears it", async () => {
+    folderApi()
+    const user = userEvent.setup()
+    render(<TreeHarness />)
+    const research = await screen.findByRole("treeitem", { name: "Research" })
+    const selected = () =>
+      screen
+        .getAllByRole("treeitem")
+        .filter((item) => item.getAttribute("aria-selected") === "true")
+        .map((item) => item.getAttribute("aria-label"))
+
+    research.focus()
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}")
+    expect(document.activeElement).toBe(row("notes.md"))
+    expect(selected()).toEqual(["Research", "notes.md"])
+
+    await user.keyboard("{Escape}")
+    expect(selected()).toEqual([])
+
+    await user.keyboard("{Control>}a{/Control}")
+    expect(selected()).toEqual(["Research", "notes.md"])
+  })
+
   it("keeps a folder from moving inside itself", async () => {
     folderApi()
     const user = userEvent.setup()
@@ -578,6 +700,64 @@ describe("source tree", () => {
       (write) => write.path === "/workspaces/1/documents/upload"
     )?.body as FormData
     expect(sent.get("folder_id")).toBeNull()
+    expect(JSON.parse(String(sent.get("relative_paths")))).toEqual([
+      "Trip/a.md",
+    ])
+  })
+
+  it("uploads files picked from a folder's menu into that folder", async () => {
+    const { writes } = folderApi()
+    const user = userEvent.setup()
+    render(<TreeHarness />)
+    const a = new File(["a"], "a.md", { type: "text/markdown" })
+
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for folder Research" })
+    )
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Upload files here…" })
+    )
+    await user.upload(screen.getByLabelText("Upload files into Research"), a)
+
+    await waitFor(() =>
+      expect(
+        writes.some((write) => write.path === "/workspaces/1/documents/upload")
+      ).toBe(true)
+    )
+    const sent = writes.find(
+      (write) => write.path === "/workspaces/1/documents/upload"
+    )?.body as FormData
+    expect(sent.getAll("files")).toEqual([a])
+    expect(sent.get("folder_id")).toBe("2")
+    expect(sent.get("relative_paths")).toBeNull()
+  })
+
+  it("uploads a folder picked from a folder's menu under that folder, with each file's path", async () => {
+    const { writes } = folderApi()
+    const user = userEvent.setup()
+    render(<TreeHarness />)
+    const a = new File(["a"], "a.md", { type: "text/markdown" })
+    Object.defineProperty(a, "webkitRelativePath", { value: "Trip/a.md" })
+
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for folder Research" })
+    )
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Upload folder here…" })
+    )
+    const picker = screen.getByLabelText("Upload a folder into Research")
+    expect(picker.hasAttribute("webkitdirectory")).toBe(true)
+    await user.upload(picker, a)
+
+    await waitFor(() =>
+      expect(
+        writes.some((write) => write.path === "/workspaces/1/documents/upload")
+      ).toBe(true)
+    )
+    const sent = writes.find(
+      (write) => write.path === "/workspaces/1/documents/upload"
+    )?.body as FormData
+    expect(sent.get("folder_id")).toBe("2")
     expect(JSON.parse(String(sent.get("relative_paths")))).toEqual([
       "Trip/a.md",
     ])

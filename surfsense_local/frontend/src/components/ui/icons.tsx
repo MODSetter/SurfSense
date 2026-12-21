@@ -47,6 +47,7 @@ import {
   EllipsisIcon as EllipsisIconData,
   EqualIcon as EqualIconData,
   File02Icon as File02IconData,
+  Files02Icon as Files02IconData,
   FilePlusCornerIcon,
   FileIcon as FileIconData,
   FileTextIcon as FileTextIconData,
@@ -189,6 +190,7 @@ export const Edit02Icon = createIcon(Edit02IconData)
 export const EllipsisIcon = createIcon(EllipsisIconData)
 export const EqualIcon = createIcon(EqualIconData)
 export const File02Icon = createIcon(File02IconData)
+export const Files02Icon = createIcon(Files02IconData)
 export const FileIcon = createIcon(FileIconData)
 export const FilePlus2Icon = createIcon(FilePlusCornerIcon)
 export const FileTextIcon = createIcon(FileTextIconData)
