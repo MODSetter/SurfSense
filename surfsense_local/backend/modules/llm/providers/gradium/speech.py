@@ -44,6 +44,8 @@ class GradiumSpeech:
         self, turns: list[SpokenTurn], language: str
     ) -> SynthesizedAudio:
         spoken = [turn for turn in turns if turn.text.strip()]
+        if not spoken:
+            raise NonRetryableSpeechError("The Gradium script has no spoken text")
         # Speaker ids follow first appearance.
         voices = list(dict.fromkeys(turn.voice for turn in spoken))
         if len(voices) > _MAX_SPEAKERS:

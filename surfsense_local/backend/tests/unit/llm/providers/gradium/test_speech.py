@@ -179,3 +179,11 @@ def test_only_a_gradium_connection_gets_this_client() -> None:
 
     assert isinstance(speech_client(gradium, "full-duplex-tts"), GradiumSpeech)
     assert isinstance(speech_client(other, "full-duplex-tts"), RemoteSpeech)
+
+
+async def test_a_blank_script_is_refused_before_connecting() -> None:
+    """Whitespace alone cannot supply a speaker for setup."""
+    stand_in = StandIn()
+    with pytest.raises(NonRetryableSpeechError, match="no spoken text"):
+        await voice(stand_in, [SpokenTurn("a", " \t ")])
+    assert stand_in.sessions == []
