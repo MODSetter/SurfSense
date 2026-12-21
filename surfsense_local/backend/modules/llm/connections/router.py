@@ -234,12 +234,7 @@ async def update_connection(
     if connection.auth_kind == GRADIUM:
         # Its address is fixed, and it is nothing without a key.
         if "api_key" in payload.model_fields_set:
-            if payload.api_key is None:
-                raise HTTPException(
-                    status.HTTP_422_UNPROCESSABLE_CONTENT,
-                    "a Gradium connection needs a key; disconnect it to remove it",
-                )
-            connection.api_key = payload.api_key
+            connection.api_key = gradium_key(payload.api_key)
         return await transact(session, _rename, connection, payload)
     label, base_url, submitted_key = _candidate(payload)
     api_key = (
@@ -252,6 +247,17 @@ async def update_connection(
     connection.catalog_provider = payload.catalog_provider
     connection.api_key = api_key
     return await transact(session, save_connection, connection)
+
+
+def gradium_key(value: str | None) -> str:
+    """A Gradium connection always needs a key, even when edited."""
+    key = (value or "").strip()
+    if not key:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "a Gradium connection needs a key; disconnect it to remove it",
+        )
+    return key
 
 
 def _rename(

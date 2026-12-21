@@ -3,7 +3,7 @@ from pydantic import BaseModel
 
 from api.dependencies import SessionDep, transact
 from modules.llm.catalog.remote.rows import CUSTOM
-from modules.llm.connections.router import save_connection
+from modules.llm.connections.router import gradium_key, save_connection
 from modules.llm.models import ProviderConnection
 from modules.llm.providers.gradium.connection import API_URL, GRADIUM
 from modules.llm.schemas import ConnectionRead
@@ -31,6 +31,6 @@ async def connect_gradium(payload: GradiumWrite, session: SessionDep) -> Connect
         catalog_provider=CUSTOM,
         auth_kind=GRADIUM,
     )
-    connection.api_key = payload.api_key
+    connection.api_key = gradium_key(payload.api_key)
     session.add(connection)
     return await transact(session, save_connection, connection)

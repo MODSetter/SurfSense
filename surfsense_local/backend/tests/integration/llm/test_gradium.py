@@ -65,13 +65,16 @@ async def test_editing_renames_and_keeps_the_address(client: AsyncClient) -> Non
     assert renamed.json()["base_url"] == ADDRESS
 
 
-async def test_an_edit_cannot_leave_it_with_no_key(client: AsyncClient) -> None:
+@pytest.mark.parametrize("key", [None, "", "   "])
+async def test_an_edit_cannot_leave_it_with_no_key(
+    client: AsyncClient, key: str | None
+) -> None:
     """Null clears a key elsewhere, but this connection is nothing without one."""
     saved = await _connect(client)
 
     reply = await client.put(
         f"/llm/connections/{saved['id']}",
-        json={"label": "Renamed", "base_url": ADDRESS, "api_key": None},
+        json={"label": "Renamed", "base_url": ADDRESS, "api_key": key},
     )
 
     assert reply.status_code == 422
@@ -90,3 +93,21 @@ async def test_labels_are_trimmed_before_validation_and_uniqueness_checks(
     assert saved.status_code == 201
     assert saved.json()["label"] == "Duplex"
     assert (await create("Duplex")).status_code == 409
+
+
+@pytest.mark.parametrize("key", ["", "   "])
+async def test_creation_requires_a_key(client: AsyncClient, key: str) -> None:
+    """A blank key cannot authenticate speech."""
+    reply = await client.post(URL, json={"label": "Duplex", "api_key": key})
+    assert reply.status_code == 422
+
+
+async def test_renaming_without_a_key_keeps_it(client: AsyncClient) -> None:
+    """A rename does not require the user to enter the key again."""
+    saved = await _connect(client)
+    reply = await client.put(
+        f"/llm/connections/{saved['id']}",
+        json={"label": "Renamed", "base_url": ADDRESS},
+    )
+    assert reply.status_code == 200
+    assert reply.json()["has_api_key"] is True

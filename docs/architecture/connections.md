@@ -176,8 +176,8 @@ ElevenLabs does not speak the OpenAI API, so it has its own client ([`providers/
 
 Gradium does not speak the OpenAI API either, so it has its own client ([`providers/gradium/`](../../surfsense_local/backend/modules/llm/providers/gradium/)) behind the same connection, with `auth_kind = 'gradium'`. It fills `audio_gen` alone ([`serves.py`](../../surfsense_local/backend/modules/llm/connections/serves.py)).
 
-- `POST /llm/connections/gradium` with `{label, api_key}` creates one at the fixed `https://api.gradium.ai/api`. The label is trimmed and a blank label returns `422`. Nothing is asked of Gradium first, so the key is not checked until it voices.
-- `PUT` takes a new name and, when one is sent, a new key. The address cannot be edited, and a `null` key is a `422`.
+- `POST /llm/connections/gradium` with `{label, api_key}` creates one at the fixed `https://api.gradium.ai/api`. The label and key are trimmed and either being blank returns `422`. Nothing is asked of Gradium first, so the key is not checked until it voices.
+- `PUT` takes a new name and, when one is sent, a new key. The address cannot be edited, and a supplied key is trimmed and rejected with `422` if null or blank.
 - `connection_models()` answers with `full-duplex-tts` without asking, since Gradium lists no models. Gradium lists no voices at a route the app reads either, so each voice is added by id.
 - [`speech_client()`](../../surfsense_local/backend/modules/llm/connections/speech_client.py) gives it Gradium's client, which voices the whole episode in one WebSocket session ([Studio](studio.md#on-a-server)).
 - No screen creates it yet: Settings offers no Gradium option.
