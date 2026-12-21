@@ -1,4 +1,4 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
 from api.dependencies import SessionDep, transact
@@ -18,8 +18,13 @@ class GradiumWrite(BaseModel):
 
 @router.post("/gradium", status_code=status.HTTP_201_CREATED)
 async def connect_gradium(payload: GradiumWrite, session: SessionDep) -> ConnectionRead:
+    label = payload.label.strip()
+    if not label:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "label must not be empty"
+        )
     connection = ProviderConnection(
-        label=payload.label,
+        label=label,
         # What the table's check takes; `auth_kind` says which API it speaks.
         provider="openai_compatible",
         base_url=API_URL,

@@ -75,3 +75,18 @@ async def test_an_edit_cannot_leave_it_with_no_key(client: AsyncClient) -> None:
     )
 
     assert reply.status_code == 422
+
+
+async def test_labels_are_trimmed_before_validation_and_uniqueness_checks(
+    client: AsyncClient,
+) -> None:
+    """Creation and rename must agree on which names are distinct."""
+
+    async def create(label: str):
+        return await client.post(URL, json={"label": label, "api_key": "secret"})
+
+    assert (await create("   ")).status_code == 422
+    saved = await create(" Duplex ")
+    assert saved.status_code == 201
+    assert saved.json()["label"] == "Duplex"
+    assert (await create("Duplex")).status_code == 409
