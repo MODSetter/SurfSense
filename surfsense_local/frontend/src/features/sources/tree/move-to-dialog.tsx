@@ -31,10 +31,13 @@ export type MoveTarget = {
 
 type Destination = { key: FolderKey; name: string; level: number }
 
-function destinationsFor(index: SourceIndex, target: MoveTarget) {
+function destinationsFor(index: SourceIndex, targets: MoveTarget[]) {
   // A folder can't go inside itself.
-  const barred =
-    target.kind === "folder" ? subtreeOf(index, target.id) : new Set<number>()
+  const barred = new Set(
+    targets.flatMap((target) =>
+      target.kind === "folder" ? [...subtreeOf(index, target.id)] : []
+    )
+  )
   const destinations: Destination[] = [
     {
       key: TOP,
@@ -60,33 +63,45 @@ function destinationsFor(index: SourceIndex, target: MoveTarget) {
   return destinations
 }
 
-/** The keyboard's way to move a row: pick a folder, then Move. */
+// Where the rows already are, when they all share one folder.
+function sharedFolder(targets: MoveTarget[]): FolderKey | undefined {
+  const from = new Set(targets.map((target) => target.from))
+  return from.size === 1 ? targets[0].from : undefined
+}
+
+/** The keyboard's way to move rows: pick a folder, then Move. */
 export function MoveToDialog({
   index,
-  target,
+  targets,
   open,
   onOpenChange,
   onOpenChangeComplete,
   onMove,
 }: {
   index: SourceIndex
-  target: MoveTarget | null
+  // One row, or every row of a selection.
+  targets: MoveTarget[] | null
   open: boolean
   onOpenChange: (open: boolean) => void
   onOpenChangeComplete: (open: boolean) => void
-  onMove: (target: MoveTarget, to: FolderKey) => Promise<boolean>
+  onMove: (targets: MoveTarget[], to: FolderKey) => Promise<boolean>
 }) {
   const [picked, setPicked] = useState<FolderKey | undefined>(undefined)
   const [moving, setMoving] = useState(false)
-  const destinations = target ? destinationsFor(index, target) : []
-  const chosen = picked === undefined ? target?.from : picked
-  const canMove = target !== null && chosen !== target.from && !moving
+  const destinations = targets ? destinationsFor(index, targets) : []
+  const chosen =
+    picked === undefined && targets ? sharedFolder(targets) : picked
+  const canMove =
+    targets !== null &&
+    chosen !== undefined &&
+    targets.some((target) => target.from !== chosen) &&
+    !moving
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
-    if (!target || chosen === undefined || !canMove) return
+    if (!targets || chosen === undefined || !canMove) return
     setMoving(true)
-    const moved = await onMove(target, chosen)
+    const moved = await onMove(targets, chosen)
     setMoving(false)
     if (moved) onOpenChange(false)
   }
@@ -107,19 +122,33 @@ export function MoveToDialog({
         >
           <DialogHeader>
             <DialogTitle>
-              {intl.formatMessage(
-                {
-                  id: "sources_move_dialog_title",
-                  defaultMessage: "Move {name}",
-                },
-                { name: target?.name ?? "" }
-              )}
+              {targets && targets.length > 1
+                ? intl.formatMessage(
+                    {
+                      id: "sources_move_dialog_many_title",
+                      defaultMessage:
+                        "Move {count, plural, one {# item} other {# items}}",
+                    },
+                    { count: targets.length }
+                  )
+                : intl.formatMessage(
+                    {
+                      id: "sources_move_dialog_title",
+                      defaultMessage: "Move {name}",
+                    },
+                    { name: targets?.[0]?.name ?? "" }
+                  )}
             </DialogTitle>
             <DialogDescription>
-              {intl.formatMessage({
-                id: "sources_move_dialog_body",
-                defaultMessage: "Choose the folder to move it to.",
-              })}
+              {targets && targets.length > 1
+                ? intl.formatMessage({
+                    id: "sources_move_dialog_many_body",
+                    defaultMessage: "Choose the folder to move them to.",
+                  })
+                : intl.formatMessage({
+                    id: "sources_move_dialog_body",
+                    defaultMessage: "Choose the folder to move it to.",
+                  })}
             </DialogDescription>
           </DialogHeader>
           <ScrollFade className="max-h-72 min-h-0">
@@ -135,7 +164,7 @@ export function MoveToDialog({
                 <label
                   key={destination.key ?? "top"}
                   className={cn(
-                    "flex h-8 cursor-pointer items-center gap-2 rounded-md pr-2 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring/50",
+                    "flex h-8 cursor-pointer items-center gap-2 rounded-md pr-2 text-sm select-none has-focus-visible:ring-2 has-focus-visible:ring-ring/50",
                     chosen === destination.key
                       ? "bg-primary/5 text-foreground"
                       : "hover:bg-muted"

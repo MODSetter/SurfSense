@@ -25,13 +25,32 @@ import {
   type DraggedSource,
 } from "./tree/tree-drag"
 
-/** Whether moving this row into that folder changes anything and is allowed. */
-function canMove(index: SourceIndex, source: DraggedSource, into: FolderKey) {
-  if (source.kind === "document") {
-    return index.folderOfDocument.get(source.id) !== into
-  }
-  if (index.parentOf.get(source.id) === into) return false
-  return into === TOP || !subtreeOf(index, source.id).has(into)
+/** Whether moving this row into that folder changes anything. */
+function changes(index: SourceIndex, source: DraggedSource, into: FolderKey) {
+  return source.kind === "document"
+    ? index.folderOfDocument.get(source.id) !== into
+    : index.parentOf.get(source.id) !== into
+}
+
+// A folder can't go inside itself.
+function allowed(index: SourceIndex, source: DraggedSource, into: FolderKey) {
+  return (
+    source.kind === "document" ||
+    into === TOP ||
+    !subtreeOf(index, source.id).has(into)
+  )
+}
+
+/** Whether moving these rows into that folder changes anything and is allowed. */
+function canMove(
+  index: SourceIndex,
+  sources: DraggedSource[],
+  into: FolderKey
+) {
+  return (
+    sources.every((source) => allowed(index, source, into)) &&
+    sources.some((source) => changes(index, source, into))
+  )
 }
 
 type Location = {
@@ -49,20 +68,23 @@ const intoOf = (location: Location) =>
 export function useSourcesDrop({
   panelRef,
   index,
+  movingWith,
   onMove,
   onDropFiles,
 }: {
   panelRef: RefObject<HTMLElement | null>
   index: SourceIndex
+  // Every row a drag of this one carries: itself, or the selection it is in.
+  movingWith: (source: DraggedSource) => DraggedSource[]
   onMove: (source: DraggedSource, into: FolderKey) => void
   // Absent, files are refused: the caller withholds it while an upload runs.
   onDropFiles?: (entries: UploadEntry[], into: FolderKey) => void
 }) {
   const [filesOver, setFilesOver] = useState(false)
   const [dropFolder, setDropFolder] = useState<FolderKey | undefined>()
-  const latest = useRef({ index, onMove, onDropFiles })
+  const latest = useRef({ index, movingWith, onMove, onDropFiles })
   useEffect(() => {
-    latest.current = { index, onMove, onDropFiles }
+    latest.current = { index, movingWith, onMove, onDropFiles }
   })
 
   useEffect(() => {
@@ -76,7 +98,7 @@ export function useSourcesDrop({
       const into = intoOf(at)
       return source &&
         into !== undefined &&
-        canMove(latest.current.index, source, into)
+        canMove(latest.current.index, latest.current.movingWith(source), into)
         ? { source, into }
         : null
     }

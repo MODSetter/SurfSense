@@ -14,8 +14,10 @@ import {
   ChevronRightIcon,
   EllipsisIcon,
   Folder01Icon,
+  FilePlus2Icon,
   FolderAddIcon,
   FolderTransferIcon,
+  FolderUploadIcon,
   PencilIcon,
   Trash2Icon,
 } from "@/components/ui/icons"
@@ -49,6 +51,8 @@ export const FolderRow = memo(function FolderRow({
   hasChildren,
   tick,
   dropping,
+  inSelection,
+  dragCount,
   movable,
   takesFiles,
   events,
@@ -63,6 +67,10 @@ export const FolderRow = memo(function FolderRow({
   tick: Tick
   // A drag is over this folder, and dropping would put it here.
   dropping: boolean
+  // Picked to move with other rows; absent where rows cannot be picked.
+  inSelection?: boolean
+  // How many rows a drag of this one carries.
+  dragCount: number
   // Absent folders to move into, the row neither drags nor takes rows.
   movable: boolean
   // False while an upload runs, as the panel refuses files then.
@@ -90,6 +98,7 @@ export const FolderRow = memo(function FolderRow({
     rowRef: element,
     source: { kind: "folder", id: folder.id },
     name: folder.name,
+    count: dragCount,
     drag: { into: folder.id, movable, takesFiles },
   })
 
@@ -106,17 +115,25 @@ export const FolderRow = memo(function FolderRow({
       from: parent,
     })
   const onDelete = () => actions?.onDelete(folder)
+  const { onUploadRequest } = actions ?? {}
 
   return (
     <li
       {...treeItemProps(
         { rowKey, level, setSize, posInSet, tabbable },
-        { label: folder.name, checked: ARIA_TICK[tick], expanded },
+        {
+          label: folder.name,
+          checked: ARIA_TICK[tick],
+          expanded,
+          selected: inSelection,
+        },
         events
       )}
       ref={ref}
       className={cn(
         "group/source relative flex h-8 w-full min-w-0 items-center gap-1 overflow-hidden rounded-lg border border-transparent pr-2 pl-1 outline-none select-none hover:bg-muted focus-visible:border-ring dark:hover:bg-muted/50",
+        inSelection &&
+          "bg-primary/10 hover:bg-primary/15 dark:hover:bg-primary/15",
         (menuOpen || dropping) && "bg-muted dark:bg-muted/50",
         dropping && "border-ring"
       )}
@@ -180,6 +197,7 @@ export const FolderRow = memo(function FolderRow({
             static
             type="button"
             tabIndex={-1}
+            data-row-title=""
             className={cn(
               "sidebar-row-title-fade flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-sm text-left text-sm font-normal whitespace-nowrap",
               menuOpen && "sidebar-row-title-fade-actions"
@@ -235,6 +253,31 @@ export const FolderRow = memo(function FolderRow({
                   defaultMessage: "Move to…",
                 })}
               </DropdownMenuItem>
+              {onUploadRequest ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled={!takesFiles}
+                    onClick={() => onUploadRequest(folder, "files")}
+                  >
+                    <FilePlus2Icon />
+                    {intl.formatMessage({
+                      id: "sources_folder_menu_upload_files_label",
+                      defaultMessage: "Upload files here…",
+                    })}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={!takesFiles}
+                    onClick={() => onUploadRequest(folder, "folder")}
+                  >
+                    <FolderUploadIcon />
+                    {intl.formatMessage({
+                      id: "sources_folder_menu_upload_folder_label",
+                      defaultMessage: "Upload folder here…",
+                    })}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={onDelete}>
                 <Trash2Icon />

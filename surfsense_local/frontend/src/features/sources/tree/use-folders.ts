@@ -13,9 +13,13 @@ import {
   listFolders,
   moveDocuments,
   updateFolder,
+  type DocumentMoveOutcome,
   type FolderSummary,
   type SourceFolder,
 } from "./folders-api"
+
+// The move route takes at most this many ids per request.
+const MOVE_BATCH = 1000
 
 function messageOf(cause: unknown) {
   return cause instanceof Error
@@ -156,13 +160,25 @@ export function useFolders(workspaceId: number, onSourcesMoved: () => void) {
             { count: documentIds.length }
           ),
           async () => {
-            const outcome = await moveDocuments(
-              workspaceId,
-              documentIds,
-              folderId
-            )
-            sourcesMoved()
-            if (outcome.skipped.length > 0) {
+            const skipped: DocumentMoveOutcome["skipped"] = []
+            try {
+              for (
+                let start = 0;
+                start < documentIds.length;
+                start += MOVE_BATCH
+              ) {
+                const outcome = await moveDocuments(
+                  workspaceId,
+                  documentIds.slice(start, start + MOVE_BATCH),
+                  folderId
+                )
+                skipped.push(...outcome.skipped)
+              }
+            } finally {
+              // A batch that failed leaves the earlier ones moved.
+              sourcesMoved()
+            }
+            if (skipped.length > 0) {
               toast.info(
                 intl.formatMessage(
                   {
@@ -170,7 +186,7 @@ export function useFolders(workspaceId: number, onSourcesMoved: () => void) {
                     defaultMessage:
                       "{count, plural, one {# source was already in that folder} other {# sources were already in that folder}}",
                   },
-                  { count: outcome.skipped.length }
+                  { count: skipped.length }
                 )
               )
             }

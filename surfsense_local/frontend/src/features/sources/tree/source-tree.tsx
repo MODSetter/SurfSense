@@ -15,6 +15,7 @@ import { intl } from "@/i18n/intl"
 
 import type { WorkspaceDocument } from "../api"
 import { downloadsOriginals } from "../download-original"
+import type { PickKind } from "../folder-upload/folder-upload-pickers"
 import type { TranscriptionPace } from "../transcription/pace"
 import { DocumentRow } from "./document-row"
 import { FolderRow } from "./folder-row"
@@ -23,6 +24,7 @@ import type { Tick } from "./scope-state"
 import { TOP, type FolderKey, type SourceIndex } from "./source-index"
 import type { MoveTarget } from "./move-to-dialog"
 import type { TreeRowEvents } from "./tree-item"
+import { useRowSelection } from "./use-row-selection"
 import { documentKey, visibleRows, type TreeRow } from "./visible-rows"
 
 export type DocumentRowActions = {
@@ -46,6 +48,8 @@ export type FolderRowActions = {
   onRename: (folder: SourceFolder) => void
   onDelete: (folder: SourceFolder) => void
   onMoveRequest: (target: MoveTarget) => void
+  // Absent, a folder's menu offers no upload into it.
+  onUploadRequest?: (folder: SourceFolder, kind: PickKind) => void
 }
 
 // Memoized, and every row too: a row renders again only when its own values
@@ -65,6 +69,8 @@ export const SourceTree = memo(function SourceTree({
   takesFiles,
   labelledBy,
   transcriptionPaces,
+  selectedRows,
+  onSelectedRowsChange,
 }: {
   index: SourceIndex
   expanded: ReadonlySet<number>
@@ -83,6 +89,9 @@ export const SourceTree = memo(function SourceTree({
   labelledBy: string
   // Each running transcription's speed, by document id.
   transcriptionPaces?: ReadonlyMap<number, TranscriptionPace>
+  // Rows picked to move together, by row key; apart from the ticks.
+  selectedRows: ReadonlySet<string>
+  onSelectedRowsChange: (next: ReadonlySet<string>) => void
 }) {
   const rows = useMemo(
     () => visibleRows(index, expanded, filter),
@@ -96,6 +105,17 @@ export const SourceTree = memo(function SourceTree({
   // Absent folders, there is nowhere to move a source to.
   const onMoveRequest =
     index.folders.size > 0 ? folderActions?.onMoveRequest : undefined
+  // Picking rows is for moving them, so it needs folders to move into.
+  const selecting = onMoveRequest !== undefined
+  const selection = useRowSelection({
+    rows,
+    selected: selectedRows,
+    onChange: onSelectedRowsChange,
+    enabled: selecting,
+  })
+  // Each picked row drags the whole selection, and says how many.
+  const dragCountOf = (key: string) =>
+    selectedRows.has(key) ? selectedRows.size : 1
 
   useEffect(() => {
     if (highlightedDocumentId === null) return
@@ -107,10 +127,14 @@ export const SourceTree = memo(function SourceTree({
       })
   }, [highlightedDocumentId])
 
-  const focusRow = (row: TreeRow | undefined) => {
-    if (!row) return
+  const moveFocus = (row: TreeRow) => {
     setActiveKey(row.key)
     rowElements.current.get(row.key)?.focus()
+  }
+  const focusRow = (row: TreeRow | undefined) => {
+    if (!row) return
+    selection.reached(row.key)
+    moveFocus(row)
   }
 
   const tickRow = (row: TreeRow) => {
@@ -149,6 +173,12 @@ export const SourceTree = memo(function SourceTree({
     if (event.target !== event.currentTarget) return
     const row = rows[at]
     const handled = () => event.preventDefault()
+    const picked = selection.keyed(event, at)
+    if (picked.handled) {
+      handled()
+      if (picked.focus) moveFocus(picked.focus)
+      return
+    }
     switch (event.key) {
       case "ArrowDown":
         handled()
@@ -223,13 +253,15 @@ export const SourceTree = memo(function SourceTree({
       if (rowElements.current.get(key) === node) rowElements.current.delete(key)
     }
   }, [])
+  const clickOnRow = useStableCallback(selection.clicked)
   const rowEvents = useMemo<TreeRowEvents>(
     () => ({
       register: registerRow,
       focused: setActiveKey,
       keyDown: keyDownOnRow,
+      clicked: clickOnRow,
     }),
-    [registerRow, keyDownOnRow]
+    [registerRow, keyDownOnRow, clickOnRow]
   )
 
   if (rows.length === 0) {
@@ -250,6 +282,7 @@ export const SourceTree = memo(function SourceTree({
     <ul
       role="tree"
       aria-labelledby={labelledBy}
+      aria-multiselectable={selecting || undefined}
       className="flex list-none flex-col gap-1"
     >
       {rows.map((row) =>
@@ -267,6 +300,8 @@ export const SourceTree = memo(function SourceTree({
             hasChildren={row.hasChildren}
             tick={folderTicks.get(row.folder.id) ?? "unchecked"}
             dropping={dropFolder === row.folder.id}
+            inSelection={selecting ? selectedRows.has(row.key) : undefined}
+            dragCount={dragCountOf(row.key)}
             movable={movable}
             takesFiles={takesFiles}
             events={rowEvents}
@@ -285,6 +320,8 @@ export const SourceTree = memo(function SourceTree({
             parent={row.parent}
             selected={selectedDocumentIds.has(row.document.id)}
             highlighted={highlightedDocumentId === row.document.id}
+            inSelection={selecting ? selectedRows.has(row.key) : undefined}
+            dragCount={dragCountOf(row.key)}
             isDeleting={isDeleting}
             movable={movable}
             takesFiles={takesFiles}

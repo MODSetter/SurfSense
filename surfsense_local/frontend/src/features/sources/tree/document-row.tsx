@@ -60,6 +60,8 @@ export const DocumentRow = memo(function DocumentRow({
   parent,
   selected,
   highlighted,
+  inSelection,
+  dragCount,
   isDeleting,
   movable,
   takesFiles,
@@ -73,6 +75,10 @@ export const DocumentRow = memo(function DocumentRow({
   parent: FolderKey
   selected: boolean
   highlighted: boolean
+  // Picked to move with other rows; absent where rows cannot be picked.
+  inSelection?: boolean
+  // How many rows a drag of this one carries.
+  dragCount: number
   isDeleting: boolean
   // Absent folders to move into, the row neither drags nor takes rows.
   movable: boolean
@@ -124,6 +130,7 @@ export const DocumentRow = memo(function DocumentRow({
     rowRef: element,
     source: { kind: "document", id: document.id },
     name: document.title,
+    count: dragCount,
     drag: { into: parent, movable, takesFiles },
   })
 
@@ -155,7 +162,11 @@ export const DocumentRow = memo(function DocumentRow({
           <li
             {...treeItemProps(
               { rowKey, level, setSize, posInSet, tabbable },
-              { label: document.title, checked: ready ? selected : undefined },
+              {
+                label: document.title,
+                checked: ready ? selected : undefined,
+                selected: inSelection,
+              },
               events
             )}
             ref={ref}
@@ -164,6 +175,8 @@ export const DocumentRow = memo(function DocumentRow({
             className={cn(
               "group group/source relative flex w-full min-w-0 flex-col overflow-hidden rounded-lg border border-transparent pr-2 pl-1 select-none hover:bg-muted dark:hover:bg-muted/50",
               highlighted && "border-ring",
+              inSelection &&
+                "bg-primary/10 hover:bg-primary/15 dark:hover:bg-primary/15",
               dropdownOpen && "bg-muted dark:bg-muted/50"
             )}
             onMouseEnter={(event) => {
@@ -273,6 +286,7 @@ export const DocumentRow = memo(function DocumentRow({
                     variant="bare"
                     static
                     type="button"
+                    data-row-title=""
                     disabled={!titleActionable}
                     className={cn(
                       "sidebar-row-title-fade min-w-0 flex-1 overflow-hidden rounded-sm text-left text-sm font-normal whitespace-nowrap focus-visible:ring-2 disabled:pointer-events-auto disabled:cursor-default disabled:opacity-100",

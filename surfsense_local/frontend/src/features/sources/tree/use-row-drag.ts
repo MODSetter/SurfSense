@@ -32,6 +32,7 @@ export type RowDrag = {
 type Latest = RefObject<{
   source: DraggedSource
   name: string
+  count: number
   into: FolderKey
 }>
 
@@ -54,10 +55,12 @@ function moveRows(element: HTMLElement, latest: Latest) {
           getOffset: pointerOutsideOfPreview({ x: "12px", y: "8px" }),
           render: ({ container }) => {
             const root = createRoot(container)
-            const { source, name } = latest.current
+            const { source, name, count } = latest.current
             // The browser takes its picture as the drag starts.
             flushSync(() =>
-              root.render(createElement(DragChip, { kind: source.kind, name }))
+              root.render(
+                createElement(DragChip, { kind: source.kind, name, count })
+              )
             )
             return () => root.unmount()
           },
@@ -79,17 +82,20 @@ export function useRowDrag({
   rowRef,
   source,
   name,
+  count,
   drag: { into, movable, takesFiles },
 }: {
   rowRef: RefObject<HTMLLIElement | null>
   source: DraggedSource
   name: string
+  // The rows the drag carries: more than one when this row is in a selection.
+  count: number
   drag: RowDrag
 }) {
   // Read when a drag starts, so a rename re-registers nothing.
-  const latest = useRef({ source, name, into })
+  const latest = useRef({ source, name, count, into })
   useEffect(() => {
-    latest.current = { source, name, into }
+    latest.current = { source, name, count, into }
   })
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import type { HTMLAttributes, KeyboardEvent } from "react"
+import type { HTMLAttributes, KeyboardEvent, MouseEvent } from "react"
 
 // Each level indents by this much, past the first.
 const INDENT_PX = 16
@@ -12,6 +12,8 @@ export type TreeRowEvents = {
   register: (key: string, node: HTMLLIElement) => () => void
   focused: (key: string) => void
   keyDown: (event: KeyboardEvent<HTMLLIElement>, key: string) => void
+  // Before the row's own controls see it, so a modifier click only selects.
+  clicked: (event: MouseEvent<HTMLLIElement>, key: string) => void
 }
 
 /** Where a row sits, as plain values a memoized row compares cheaply. */
@@ -31,11 +33,14 @@ export function treeItemProps(
     label,
     checked,
     expanded,
+    selected,
   }: {
     label: string
     // The row has focus, not its checkbox, so the row says what Space ticks.
     checked: boolean | "true" | "false" | "mixed" | undefined
     expanded?: boolean
+    // Picked to move with others; absent where rows cannot move.
+    selected?: boolean
   },
   events: TreeRowEvents
 ): HTMLAttributes<HTMLLIElement> {
@@ -46,6 +51,7 @@ export function treeItemProps(
     "aria-posinset": posInSet,
     "aria-expanded": expanded,
     "aria-checked": checked,
+    "aria-selected": selected,
     "aria-label": label,
     tabIndex: tabbable ? 0 : -1,
     style:
@@ -56,5 +62,6 @@ export function treeItemProps(
       if (event.target === event.currentTarget) events.focused(rowKey)
     },
     onKeyDown: (event) => events.keyDown(event, rowKey),
+    onClickCapture: (event) => events.clicked(event, rowKey),
   }
 }
