@@ -53,7 +53,6 @@ class GradiumSpeech:
                 f"Gradium voices at most {_MAX_SPEAKERS} speakers; "
                 f"this script has {len(voices)}"
             )
-        # A session in flight cannot be stopped; one not yet opened can.
         cancellation.raise_if_cancelled()
         logger.info("speech: gradium session, %s turns", len(spoken))
         return SynthesizedAudio(await self._session(spoken, voices), "audio/wav")
@@ -71,6 +70,7 @@ class GradiumSpeech:
                 await socket.send(json.dumps(_setup(self._model, voices)))
                 rate = await _ready_rate(socket)
                 for turn in turns:
+                    cancellation.raise_if_cancelled()
                     await socket.send(
                         json.dumps(
                             {
@@ -80,6 +80,7 @@ class GradiumSpeech:
                             }
                         )
                     )
+                cancellation.raise_if_cancelled()
                 await socket.send(json.dumps({"type": "end_of_stream"}))
                 return _wav(await _audio(socket), rate)
         except InvalidStatus as error:

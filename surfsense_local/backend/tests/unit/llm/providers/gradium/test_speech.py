@@ -135,16 +135,15 @@ async def test_a_cancel_while_audio_is_awaited_hangs_up(monkeypatch) -> None:
     """One session voices the whole episode, so a cancel cannot wait for its end."""
     monkeypatch.setattr(speech_module, "_CANCEL_CHECK", 0.01)
     stand_in = StandIn(stall=True)
-    checks = 0
 
-    def cancel_on_third_check() -> None:
-        nonlocal checks
-        checks += 1
-        if checks >= 3:
+    def cancel_after_submission() -> None:
+        if stand_in.sessions and stand_in.sessions[0][-1:] == [
+            {"type": "end_of_stream"}
+        ]:
             raise JobCancelledError
 
     with (
-        cancellation.watching(cancel_on_third_check),
+        cancellation.watching(cancel_after_submission),
         pytest.raises(JobCancelledError),
     ):
         await voice(stand_in, [SpokenTurn("a", "Hi.")])
@@ -187,3 +186,17 @@ async def test_a_blank_script_is_refused_before_connecting() -> None:
     with pytest.raises(NonRetryableSpeechError, match="no spoken text"):
         await voice(stand_in, [SpokenTurn("a", " \t ")])
     assert stand_in.sessions == []
+
+
+async def test_cancelling_during_setup_sends_no_script() -> None:
+    """A ready reply can arrive after the job was cancelled."""
+    stand_in = StandIn(stall=True)
+
+    def cancel_after_setup() -> None:
+        if stand_in.sessions and stand_in.sessions[0]:
+            raise JobCancelledError
+
+    with cancellation.watching(cancel_after_setup), pytest.raises(JobCancelledError):
+        await voice(stand_in, [SpokenTurn("a", "Hi."), SpokenTurn("b", "Hello.")])
+
+    assert [message["type"] for message in stand_in.sessions[0]] == ["setup"]
