@@ -6,6 +6,7 @@ from pathlib import Path, PurePath
 import pytest
 from web_router.registry import _BUILTIN_PROVIDERS
 
+from modules.documents.web_sources.web_search import chosen_search
 from modules.documents.web_sources.web_search.webrouter_search import KEYLESS_CHAIN
 
 pytestmark = pytest.mark.unit
@@ -20,7 +21,14 @@ def test_every_vendor_a_search_tries_ships() -> None:
 
     tried = {_BUILTIN_PROVIDERS[name][0] for name, _, _ in KEYLESS_CHAIN}
 
-    assert tried == set(hiddenimports)
+    assert tried == set(hiddenimports) - {chosen_search._WEBROUTER_SEARCH}
+
+
+def test_the_search_module_loaded_by_name_ships() -> None:
+    """chosen_search imports the search with import_module, which the analyser cannot follow."""
+    _, hiddenimports = webrouter_inputs()
+
+    assert chosen_search._WEBROUTER_SEARCH in hiddenimports
 
 
 def test_the_files_a_search_reads_ship_and_the_vendor_catalog_does_not() -> None:

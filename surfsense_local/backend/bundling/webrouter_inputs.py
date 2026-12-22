@@ -14,6 +14,11 @@ _VENDOR_MODULES = [
     "web_router.providers.keenable",
 ]
 
+# The app loads its own WebRouter search with importlib.import_module (in a worker
+# thread, chosen_search._WEBROUTER_SEARCH), which the analyser cannot follow either.
+# Naming it brings in the modules it imports with plain import statements.
+_SEARCH_MODULE = "modules.documents.web_sources.web_search.webrouter_search"
+
 
 def webrouter_inputs() -> tuple[list, list]:
     """(datas, hiddenimports) the API role needs to search through WebRouter."""
@@ -22,4 +27,4 @@ def webrouter_inputs() -> tuple[list, list]:
     datas = collect_data_files(
         "web_router", includes=["data/chains.json", "data/prices.json"]
     )
-    return datas, list(_VENDOR_MODULES)
+    return datas, [*_VENDOR_MODULES, _SEARCH_MODULE]
