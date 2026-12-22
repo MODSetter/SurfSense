@@ -12,6 +12,7 @@ from proprietary.scraping.config import Config
 from proprietary.scraping.proxy.base import ProxyProvider
 from proprietary.scraping.proxy.providers.dataimpulse import DataImpulseProvider
 from proprietary.scraping.proxy.providers.nodemaven import NodeMavenProvider
+from proprietary.scraping.proxy.providers.proxylane import ProxyLaneProvider
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +20,7 @@ logger = logging.getLogger(__name__)
 _PROVIDERS: dict[str, type[ProxyProvider]] = {
     DataImpulseProvider.name: DataImpulseProvider,
     NodeMavenProvider.name: NodeMavenProvider,
+    ProxyLaneProvider.name: ProxyLaneProvider,
 }
 
 

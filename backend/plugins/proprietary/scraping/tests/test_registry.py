@@ -6,6 +6,7 @@ from proprietary.scraping.config import Config
 from proprietary.scraping.proxy import get_proxy_url, get_sticky_proxy_url, registry
 from proprietary.scraping.proxy.providers.dataimpulse import DataImpulseProvider
 from proprietary.scraping.proxy.providers.nodemaven import NodeMavenProvider
+from proprietary.scraping.proxy.providers.proxylane import ProxyLaneProvider
 
 
 @pytest.fixture(autouse=True)
@@ -33,6 +34,11 @@ def test_resolves_dataimpulse(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_resolves_nodemaven(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Config, "PROXY_PROVIDER", " nodemaven ")
     assert isinstance(registry.get_active_provider(), NodeMavenProvider)
+
+
+def test_resolves_proxylane(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(Config, "PROXY_PROVIDER", " proxylane ")
+    assert isinstance(registry.get_active_provider(), ProxyLaneProvider)
 
 
 def test_an_unknown_provider_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
