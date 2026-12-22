@@ -105,6 +105,19 @@ async def test_creation_requires_a_key(client: AsyncClient, key: str) -> None:
     assert reply.status_code == 422
 
 
+async def test_a_key_a_header_cannot_carry_is_refused(client: AsyncClient) -> None:
+    """Saved, it would fail every catalog read and voicing before reaching Gradium."""
+    created = await client.post(URL, json={"label": "Duplex", "api_key": "clé"})
+    saved = await _connect(client)
+    edited = await client.put(
+        f"/llm/connections/{saved['id']}",
+        json={"label": "Duplex", "base_url": ADDRESS, "api_key": "clé"},
+    )
+
+    assert created.status_code == 422
+    assert edited.status_code == 422
+
+
 async def test_renaming_without_a_key_keeps_it(client: AsyncClient) -> None:
     """A rename does not require the user to enter the key again."""
     saved = await _connect(client)

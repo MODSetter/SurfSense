@@ -257,6 +257,12 @@ def gradium_key(value: str | None) -> str:
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "a Gradium connection needs a key; disconnect it to remove it",
         )
+    # It travels as the `x-api-key` header, which carries ASCII alone.
+    if not key.isascii():
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "a Gradium key has only ASCII characters; paste it again from Gradium Studio",
+        )
     return key
 
 
