@@ -172,7 +172,12 @@ export type VoicesProblem = {
 }
 
 /** The server that voices a podcast. */
-export type VoicedBy = { server: string; model: string }
+export type VoicedBy = {
+  server: string
+  model: string
+  /** Where the user picks voices to add, when the server lists none. */
+  voices_page?: string | null
+}
 
 /** The brief to review. `voices` is empty only for a server model with none
  *  added yet; `languages` is what the brief may use. */
@@ -421,7 +426,9 @@ export function readArtifactShare(
   artifactId: number,
   signal?: AbortSignal
 ): Promise<ArtifactShare> {
-  return requestJson<ArtifactShare>(`/artifacts/${artifactId}/share`, { signal })
+  return requestJson<ArtifactShare>(`/artifacts/${artifactId}/share`, {
+    signal,
+  })
 }
 
 export function createArtifactShare(

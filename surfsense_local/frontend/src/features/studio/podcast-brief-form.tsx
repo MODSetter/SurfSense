@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button"
 import { PlusIcon, Trash2Icon } from "@/components/ui/icons"
 import { Input } from "@/components/ui/input"
 import { Select } from "@/components/ui/select"
+import { ExternalLink } from "@/features/about/external-link"
+import { GRADIUM_STUDIO_URL } from "@/features/models/remote/connections/gradium/api"
 import { intl } from "@/i18n/intl"
 
 import {
@@ -226,26 +228,42 @@ export function PodcastBriefForm({
         {server}
         <div className="space-y-3 rounded-xl border border-dashed p-5 text-sm">
           <p className="text-muted-foreground">
-            {voicesProblem?.code === "no_usable_voices"
-              ? intl.formatMessage({
-                  id: "studio_podcast_brief_no_usable_voices_body",
+            {voicesProblem?.code === "no_usable_voices" ? (
+              intl.formatMessage({
+                id: "studio_podcast_brief_no_usable_voices_body",
+                defaultMessage:
+                  "This account has no voices its plan can use through the API. Upgrade your plan, or add a voice ID it can use.",
+              })
+            ) : voicesProblem ? (
+              intl.formatMessage(
+                {
+                  id: "studio_podcast_brief_voices_failed_body",
                   defaultMessage:
-                    "This account has no voices its plan can use through the API. Upgrade your plan, or add a voice ID it can use.",
-                })
-              : voicesProblem
-                ? intl.formatMessage(
-                    {
-                      id: "studio_podcast_brief_voices_failed_body",
-                      defaultMessage:
-                        "Couldn’t read this server’s voices: {reason}",
-                    },
-                    { reason: voicesProblem.message }
-                  )
-                : intl.formatMessage({
-                    id: "studio_podcast_brief_no_voices_body",
-                    defaultMessage:
-                      "This model needs voices before it can voice a podcast. The server doesn’t list them, so add the ones you want.",
+                    "Couldn’t read this server’s voices: {reason}",
+                },
+                { reason: voicesProblem.message }
+              )
+            ) : voicedBy?.voices_page === GRADIUM_STUDIO_URL ? (
+              <>
+                {intl.formatMessage({
+                  id: "studio_podcast_brief_gradium_voices_body",
+                  defaultMessage:
+                    "This model needs voices before it can voice a podcast. Pick them in Gradium Studio, then add their IDs.",
+                })}{" "}
+                <ExternalLink href={GRADIUM_STUDIO_URL}>
+                  {intl.formatMessage({
+                    id: "studio_podcast_brief_gradium_studio_link",
+                    defaultMessage: "Open Gradium Studio",
                   })}
+                </ExternalLink>
+              </>
+            ) : (
+              intl.formatMessage({
+                id: "studio_podcast_brief_no_voices_body",
+                defaultMessage:
+                  "This model needs voices before it can voice a podcast. The server doesn’t list them, so add the ones you want.",
+              })
+            )}
           </p>
           <Button type="button" size="sm" onClick={onSetUpVoices}>
             {intl.formatMessage({

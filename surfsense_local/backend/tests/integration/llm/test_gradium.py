@@ -6,6 +6,9 @@ import pytest
 from httpx import AsyncClient
 
 from modules.llm.connections import gradium_router
+from modules.llm.providers.gradium.catalog import CatalogReadError
+from modules.llm.voices import roster
+from modules.llm.voices.voice import Voice
 
 pytestmark = pytest.mark.integration
 
@@ -111,3 +114,98 @@ async def test_renaming_without_a_key_keeps_it(client: AsyncClient) -> None:
     )
     assert reply.status_code == 200
     assert reply.json()["has_api_key"] is True
+
+
+async def test_it_is_offered_only_where_it_voices(client: AsyncClient) -> None:
+    """The screen asks which slots offer it, so no picker decides."""
+    reply = await client.get(URL)
+
+    assert reply.status_code == 200, reply.text
+    assert reply.json() == {"serves": ["audio_gen"]}
+
+
+async def test_connecting_asks_for_gradium_first_and_saves_nothing_until_allowed(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The app turns this refusal into its Allow question, as for ElevenLabs."""
+    monkeypatch.setattr(gradium_router, "API_URL", "https://api.gradium.ai/api")
+
+    denied = await client.post(URL, json={"label": "Duplex", "api_key": "secret"})
+
+    assert denied.status_code == 403
+    assert denied.json()["detail"]["destination"] == "host:api.gradium.ai"
+    assert (await client.get("/llm/connections")).json() == []
+
+    allowed = await client.put(
+        "/egress",
+        json={"destinations": ["host:api.gradium.ai"], "enabled": True},
+    )
+    assert allowed.status_code == 200, allowed.text
+    saved = await client.post(URL, json={"label": "Duplex", "api_key": "secret"})
+    assert saved.status_code == 201, saved.text
+
+
+CATALOG = [
+    Voice("owen-id", "Owen", "male", ("en",)),
+    Voice("laurel-id", "Laurel", "female", ("en",)),
+]
+
+
+async def _choose(client: AsyncClient) -> int:
+    """Gradium's model in the audio slot, and a workspace to brief a podcast in."""
+    saved = await _connect(client)
+    chosen = await client.put(
+        "/llm/selection/audio_gen",
+        json={
+            "provider": "openai_compatible",
+            "connection_id": saved["id"],
+            "name": "full-duplex-tts",
+        },
+    )
+    assert chosen.status_code == 200, chosen.text
+    return (await client.post("/workspaces", json={"name": "Pod"})).json()["id"]
+
+
+async def test_its_catalog_is_offered_beside_the_ids_the_user_added(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A voice not in the catalog, such as the default, can still be typed."""
+    monkeypatch.setattr(roster, "catalog_voices", lambda base, key: CATALOG)
+    monkeypatch.setattr(roster, "saved_voices", lambda selected: ["typed-id"])
+    workspace = await _choose(client)
+
+    voices = (await client.get("/llm/selection/audio_gen/voices")).json()
+    brief = (await client.get(f"/workspaces/{workspace}/studio/podcast/brief")).json()
+
+    assert voices["source"] == "published"
+    assert [v["id"] for v in voices["voices"]] == ["owen-id", "laurel-id", "typed-id"]
+    assert voices["added"] == ["typed-id"]
+    assert voices["voices_page"] is None
+    assert brief["voices_source"] == "published"
+    assert [(v["id"], v["gender"]) for v in brief["voices"][:2]] == [
+        ("owen-id", "male"),
+        ("laurel-id", "female"),
+    ]
+    assert brief["voiced_by"]["voices_page"] is None
+
+
+async def test_an_unread_catalog_says_why_and_sends_the_user_to_gradium_studio(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The voices typed so far stand, and another can still be typed."""
+
+    def refused(base: str, key: str | None) -> list[Voice]:
+        raise CatalogReadError("Invalid API key")
+
+    monkeypatch.setattr(roster, "catalog_voices", refused)
+    monkeypatch.setattr(roster, "saved_voices", lambda selected: ["typed-id"])
+    workspace = await _choose(client)
+
+    voices = (await client.get("/llm/selection/audio_gen/voices")).json()
+    brief = (await client.get(f"/workspaces/{workspace}/studio/podcast/brief")).json()
+
+    assert voices["source"] == "saved"
+    assert [v["id"] for v in voices["voices"]] == ["typed-id"]
+    assert voices["problem"] == {"code": "list_failed", "message": "Invalid API key"}
+    assert voices["voices_page"] == "https://studio.gradium.ai/"
+    assert brief["voiced_by"]["voices_page"] == "https://studio.gradium.ai/"

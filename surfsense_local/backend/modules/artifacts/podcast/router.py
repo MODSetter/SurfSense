@@ -16,6 +16,8 @@ router = APIRouter(tags=["studio"])
 class VoicedByRead(BaseModel):
     server: str
     model: str
+    # Where the user picks voices to add, when the server lists none.
+    voices_page: str | None = None
 
 
 class BriefRead(BaseModel):
@@ -42,7 +44,11 @@ def podcast_brief(workspace: WorkspaceDep, session: SessionDep) -> BriefRead:
         brief=brief,
         voices=roster.voices,
         voices_source=roster.source,
-        voiced_by=VoicedByRead(server=by.server, model=by.model) if by else None,
+        voiced_by=VoicedByRead(
+            server=by.server, model=by.model, voices_page=by.voices_page
+        )
+        if by
+        else None,
         languages=languages(roster.voices),
         problem=roster.problem,
     )

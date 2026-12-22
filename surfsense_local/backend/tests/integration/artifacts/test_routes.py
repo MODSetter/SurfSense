@@ -187,7 +187,11 @@ async def test_a_server_that_lists_its_voices_fills_the_brief(
     brief_url = f"/workspaces/{workspace_id}/studio/podcast/brief"
     opened = (await client.get(brief_url)).json()
     assert opened["voices_source"] == "server"
-    assert opened["voiced_by"] == {"server": "speech server", "model": "kokoro"}
+    assert opened["voiced_by"] == {
+        "server": "speech server",
+        "model": "kokoro",
+        "voices_page": None,
+    }
     assert [v["id"] for v in opened["voices"]] == ["af_heart", "am_adam"]
     assert {v["gender"] for v in opened["voices"]} == {None}
     assert "fr" in opened["languages"]

@@ -331,6 +331,36 @@ describe("podcast brief form", () => {
     expect(setUp).toHaveBeenCalledOnce()
   })
 
+  it("sends a Gradium model's user to Gradium Studio for voices", () => {
+    render(
+      <PodcastBriefForm
+        brief={{
+          ...brief,
+          language: "en",
+          speakers: [{ name: "Host", role: "host", voice: "" }],
+        }}
+        voices={[]}
+        languages={["en"]}
+        voicesSource="saved"
+        voicedBy={{
+          server: "Gradium",
+          model: "full-duplex-tts",
+          voices_page: "https://studio.gradium.ai/",
+        }}
+        onSetUpVoices={() => undefined}
+        onChange={() => undefined}
+      />
+    )
+
+    expect(screen.getByText(/Pick them in Gradium Studio/)).toBeTruthy()
+    expect(screen.queryByText(/doesn’t list them/)).toBeNull()
+    expect(
+      screen
+        .getByRole("link", { name: "Open Gradium Studio" })
+        .getAttribute("href")
+    ).toBe("https://studio.gradium.ai/")
+  })
+
   it.each([
     {
       problem: { code: "no_usable_voices", message: "in English" },
