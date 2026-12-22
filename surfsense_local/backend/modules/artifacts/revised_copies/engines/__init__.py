@@ -1,9 +1,9 @@
 """The engines that edit a copy of the user's file, one per format: pure functions over files.
 
-Imported on use, so each format loads only its own engine.
+Imported on use, so each format loads only its own engine, and by statement: PyInstaller
+leaves a module loaded by a name built at run time out of the installed app.
 """
 
-import importlib
 from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any
@@ -11,12 +11,19 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from modules.artifacts.revised_copies.engines.report import Report
 
-_ENGINES = {"docx": "word", "xlsx": "excel", "pptx": "powerpoint"}
-
 
 def engine_for(format: str) -> ModuleType:
     """The engine module for an artifact format: `apply`, and for Word its accept, reject and counts."""
-    return importlib.import_module(f"{__name__}.{_ENGINES[format]}")
+    match format:
+        case "docx":
+            from modules.artifacts.revised_copies.engines import word as engine
+        case "xlsx":
+            from modules.artifacts.revised_copies.engines import excel as engine
+        case "pptx":
+            from modules.artifacts.revised_copies.engines import powerpoint as engine
+        case _:
+            raise ValueError(f"no engine edits the format {format!r}")
+    return engine
 
 
 def apply_operations(
