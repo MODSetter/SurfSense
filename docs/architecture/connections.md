@@ -174,7 +174,7 @@ ElevenLabs does not speak the OpenAI API, so it has its own client ([`providers/
 
 ## Gradium
 
-Gradium does not speak the OpenAI API either, so it has its own client ([`providers/gradium/`](../../surfsense_local/backend/modules/llm/providers/gradium/)) behind the same connection, with `auth_kind = 'gradium'`. It fills `audio_gen` alone ([`serves.py`](../../surfsense_local/backend/modules/llm/connections/serves.py)).
+Gradium does not speak the OpenAI API either, so it has its own client ([`providers/gradium/`](../../surfsense_local/backend/modules/llm/providers/gradium/)) behind the same connection, with `auth_kind = 'gradium'` ([ADR 0099](../adr/0099-gradium-is-a-second-connection-with-its-own-client.md)). It fills `audio_gen` alone ([`serves.py`](../../surfsense_local/backend/modules/llm/connections/serves.py)).
 
 - `GET /llm/connections/gradium` says which slots offer it, and `POST` with `{label, api_key}` creates one at the fixed `https://api.gradium.ai/api`. The label and key are trimmed and either being blank returns `422`. It requires the `host:api.gradium.ai` grant first, as ElevenLabs does, so the app asks **Allow** at Connect rather than when the models fail to list; a refusal saves nothing. Nothing is asked of Gradium, so the key is not checked until it voices.
 - `PUT` takes a new name and, when one is sent, a new key. The address cannot be edited, and a supplied key is trimmed and rejected with `422` if null or blank.
