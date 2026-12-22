@@ -70,9 +70,7 @@ def _entries(
                 batch = reply.json()
             except ValueError:
                 batch = None
-            if not isinstance(batch, list) or not all(
-                isinstance(entry, dict) and entry.get("uid") for entry in batch
-            ):
+            if not isinstance(batch, list) or not all(map(_is_voice, batch)):
                 raise CatalogReadError(
                     "Gradium answered with something other than voices"
                 )
@@ -80,6 +78,19 @@ def _entries(
             if len(batch) < _PAGE_SIZE:
                 break
     return entries
+
+
+def _is_voice(entry: object) -> bool:
+    """An id, and text or nothing where a voice's name, gender and language go."""
+    return (
+        isinstance(entry, dict)
+        and isinstance(entry.get("uid"), str)
+        and bool(entry["uid"])
+        and all(
+            isinstance(entry.get(field), str | None)
+            for field in ("name", "gender", "language")
+        )
+    )
 
 
 def _refusal(reply: httpx.Response) -> str:

@@ -91,3 +91,33 @@ def test_a_reply_that_is_not_a_list_is_refused() -> None:
 
     with pytest.raises(CatalogReadError):
         catalog_voices(BASE, "k", transport=httpx.MockTransport(handler))
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"uid": ["a"], "name": "Lea"},
+        {"uid": "a", "name": ["Lea"]},
+        {"uid": "a", "name": "Lea", "gender": ["Female"]},
+        {"uid": "a", "name": "Lea", "language": {"code": "fr"}},
+    ],
+)
+def test_a_voice_with_a_field_of_the_wrong_kind_is_refused(entry: dict) -> None:
+    """Refused as unreadable, so the roster falls back to the typed ids."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[entry])
+
+    with pytest.raises(CatalogReadError):
+        catalog_voices(BASE, "k", transport=httpx.MockTransport(handler))
+
+
+def test_a_voice_stating_only_its_id_is_read() -> None:
+    """Name, gender and language are optional."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[{"uid": "a", "name": None}])
+
+    voices = catalog_voices(BASE, "k", transport=httpx.MockTransport(handler))
+
+    assert voices == [Voice("a", "a", None, ())]
