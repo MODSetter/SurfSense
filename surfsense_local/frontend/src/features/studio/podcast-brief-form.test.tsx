@@ -361,6 +361,36 @@ describe("podcast brief form", () => {
     ).toBe("https://studio.gradium.ai/")
   })
 
+  it("keeps Gradium Studio in reach when its catalog can’t be read", () => {
+    render(
+      <PodcastBriefForm
+        brief={{
+          ...brief,
+          language: "en",
+          speakers: [{ name: "Host", role: "host", voice: "" }],
+        }}
+        voices={[]}
+        languages={["en"]}
+        voicesSource="saved"
+        voicesProblem={{ code: "list_failed", message: "Invalid API key" }}
+        voicedBy={{
+          server: "Gradium",
+          model: "full-duplex-tts",
+          voices_page: "https://studio.gradium.ai/",
+        }}
+        onSetUpVoices={() => undefined}
+        onChange={() => undefined}
+      />
+    )
+
+    expect(screen.getByText(/Invalid API key/)).toBeTruthy()
+    expect(
+      screen
+        .getByRole("link", { name: "Open Gradium Studio" })
+        .getAttribute("href")
+    ).toBe("https://studio.gradium.ai/")
+  })
+
   it("adds no more speakers than the model voices", async () => {
     // Gradium voices three, though four voices are free.
     const four: Voice[] = ["a", "b", "c", "d"].map((id) => ({

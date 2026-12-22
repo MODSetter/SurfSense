@@ -224,6 +224,7 @@ export function PodcastBriefForm({
     update({ speakers: brief.speakers.filter((_, at) => at !== index) })
 
   const server = voicedBy ? <VoicedByLine voicedBy={voicedBy} /> : null
+  const studio = voicedBy?.voices_page === GRADIUM_STUDIO_URL
 
   if (voicesSource === "saved" && voices.length === 0) {
     return (
@@ -246,20 +247,12 @@ export function PodcastBriefForm({
                 },
                 { reason: voicesProblem.message }
               )
-            ) : voicedBy?.voices_page === GRADIUM_STUDIO_URL ? (
-              <>
-                {intl.formatMessage({
-                  id: "studio_podcast_brief_gradium_voices_body",
-                  defaultMessage:
-                    "This model needs voices before it can voice a podcast. Pick them in Gradium Studio, then add their IDs.",
-                })}{" "}
-                <ExternalLink href={GRADIUM_STUDIO_URL}>
-                  {intl.formatMessage({
-                    id: "studio_podcast_brief_gradium_studio_link",
-                    defaultMessage: "Open Gradium Studio",
-                  })}
-                </ExternalLink>
-              </>
+            ) : studio ? (
+              intl.formatMessage({
+                id: "studio_podcast_brief_gradium_voices_body",
+                defaultMessage:
+                  "This model needs voices before it can voice a podcast. Pick them in Gradium Studio, then add their IDs.",
+              })
             ) : (
               intl.formatMessage({
                 id: "studio_podcast_brief_no_voices_body",
@@ -267,6 +260,18 @@ export function PodcastBriefForm({
                   "This model needs voices before it can voice a podcast. The server doesn’t list them, so add the ones you want.",
               })
             )}
+            {/* Beside an unread catalog too: Studio is where its voices are picked. */}
+            {studio ? (
+              <>
+                {" "}
+                <ExternalLink href={GRADIUM_STUDIO_URL}>
+                  {intl.formatMessage({
+                    id: "studio_podcast_brief_gradium_studio_link",
+                    defaultMessage: "Open Gradium Studio",
+                  })}
+                </ExternalLink>
+              </>
+            ) : null}
           </p>
           <Button type="button" size="sm" onClick={onSetUpVoices}>
             {intl.formatMessage({
