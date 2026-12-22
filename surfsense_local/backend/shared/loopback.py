@@ -6,7 +6,7 @@ from the system's proxy setting too, with no exception for loopback: Python's
 host, a request to a runtime on 127.0.0.1 then goes to that proxy, which cannot
 reach it, and a running runtime reads as down. Every client that only talks to
 the app's own processes is made with `trust_env=False`; a configurable one takes
-`skip_proxy_for_loopback`'s options.
+`skip_proxy_for_loopback`'s options. httpx2, the plugins' client, is the same in this.
 """
 
 from ipaddress import ip_address
@@ -35,12 +35,13 @@ def is_loopback_url(url: str) -> bool:
         return False
 
 
-def skip_proxy_for_loopback(url: str) -> dict[str, Any]:
+def skip_proxy_for_loopback(url: str = "") -> dict[str, Any]:
     """Options for an httpx client of a URL a user or a model chose. httpx routes
     each request on its own, redirects included: one to this machine goes straight
     there, and one to any other host keeps the environment's proxy. The client
     keeps `trust_env`, so the certificates `SSL_CERT_FILE` or `SSL_CERT_DIR` names
-    still count."""
+    still count. `url`: where it starts, for a loopback address of its own such as
+    127.0.0.2."""
     mounts: dict[str, None] = dict.fromkeys(LOOPBACK_PATTERNS)
     if is_loopback_url(url):
         host = urlsplit(url).hostname or ""

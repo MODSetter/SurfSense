@@ -25,6 +25,7 @@ from modules.plugins.remote.sign_in.oauth.oauth_credential import (
     read_credential,
     write_credential,
 )
+from shared.loopback import skip_proxy_for_loopback
 
 REFRESH_TIMEOUT_SECONDS = 30
 
@@ -115,7 +116,10 @@ async def _refreshed_tokens(credential: OAuthCredential) -> OAuthToken:
         and client.token_endpoint_auth_method == "client_secret_post"
     ):
         form["client_secret"] = client.client_secret
-    async with httpx2.AsyncClient(timeout=REFRESH_TIMEOUT_SECONDS) as http:
+    async with httpx2.AsyncClient(
+        timeout=REFRESH_TIMEOUT_SECONDS,
+        **skip_proxy_for_loopback(credential.token_endpoint),
+    ) as http:
         answer = await http.post(credential.token_endpoint, data=form, headers=headers)
     if answer.status_code in (400, 401):
         raise _RefusedError

@@ -7,6 +7,7 @@ endpoints); a request to one not yet asked about is refused here, before it leav
 import httpx2
 
 from modules.egress.service import host_destination
+from shared.loopback import skip_proxy_for_loopback
 
 SIGN_IN_TIMEOUT_SECONDS = 30
 
@@ -24,5 +25,7 @@ def consented_client(allowed_hosts: set[str]) -> httpx2.AsyncClient:
             raise HostNotAllowedError(host)
 
     return httpx2.AsyncClient(
-        timeout=SIGN_IN_TIMEOUT_SECONDS, event_hooks={"request": [refuse_unasked]}
+        timeout=SIGN_IN_TIMEOUT_SECONDS,
+        event_hooks={"request": [refuse_unasked]},
+        **skip_proxy_for_loopback(),
     )

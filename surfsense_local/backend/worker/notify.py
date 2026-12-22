@@ -65,6 +65,7 @@ def _notify(
             f"http://{host}:{port}/internal/events",
             json=notice,
             timeout=2.0,
+            trust_env=False,
         )
     except Exception as error:
         logger.warning(

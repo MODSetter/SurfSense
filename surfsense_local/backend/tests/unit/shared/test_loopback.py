@@ -9,18 +9,27 @@ import base64
 import json
 import socket
 import threading
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx
 import pytest
 
+from modules.agent.model_endpoint.model_address import ModelAddress
+from modules.agent.model_endpoint.relay import relay
+from modules.documents.models import Document, DocumentStatus, DocumentType
+from modules.documents.web_sources.web_search.searxng import searxng_page
+from modules.llm.connections.service import probe_connection
 from modules.llm.providers.llamacpp import RouterClient
 from modules.llm.providers.openai_compatible import (
     OpenAICompatibleChatProvider,
     OpenAICompatibleImageProvider,
 )
+from modules.plugins.remote.mcp_client.session import McpSession
 from shared.loopback import is_loopback_url, skip_proxy_for_loopback
+from tests.mcp_test_server import notes_server, serving
+from worker.ingestion.audio.transcription_api import TranscriptionApi
+from worker.notify import notify_document_updates
 
 pytestmark = pytest.mark.unit
 
@@ -35,11 +44,22 @@ PICTURE = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
 )
 
+# The API's answer to a worker that asks whether it can transcribe.
+SPEECH_STATUS = json.dumps(
+    {
+        "ready": True,
+        "reason": None,
+        "model": "a-speech-model",
+        "language_intent": "auto",
+        "languages": [],
+    }
+).encode()
+
 
 class _Runtime(BaseHTTPRequestHandler):
-    """Answers `/v1/models` with no models, and a picture request with a link to
-    its picture on the same server: `/picture.png`, or under `/moved/`
-    `/moved.png`, which redirects to ELSEWHERE. Anything else is ok."""
+    """Answers `/v1/models` with no models, a search with no results, and a picture
+    request with a link to its picture on the same server: `/picture.png`, or under
+    `/moved/` `/moved.png`, which redirects to ELSEWHERE. Anything else is ok."""
 
     def do_GET(self) -> None:
         if self.path.endswith("/picture.png"):
@@ -51,6 +71,10 @@ class _Runtime(BaseHTTPRequestHandler):
             self.end_headers()
         elif self.path.endswith("/models"):
             self._answer(b'{"data": []}')
+        elif self.path.startswith("/search"):
+            self._answer(b'{"results": []}')
+        elif self.path == "/llm/transcription/status":
+            self._answer(SPEECH_STATUS)
         else:
             self._answer(b'{"ok": 1}')
 
@@ -164,6 +188,62 @@ async def test_a_picture_on_this_machine_is_drawn_past_a_proxy(runtime: str) -> 
     provider = OpenAICompatibleImageProvider(0, f"{runtime}/v1")
     image = await provider.generate("sd", "a lighthouse")
     assert image.content == PICTURE
+
+
+async def _agent_turn(server: str) -> bool:
+    async def done() -> None:
+        pass
+
+    address = ModelAddress(f"{server}/v1/chat/completions", {}, "gemma", ("gemma",))
+    return (await relay(address, {"messages": []}, done)).status_code == 200
+
+
+async def _connection_added(server: str) -> bool:
+    return await probe_connection(f"{server}/v1", None) == []
+
+
+async def _web_search(server: str) -> bool:
+    return await searxng_page(server, "lighthouses", 0) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("dead_proxy")
+@pytest.mark.parametrize("reaches", [_agent_turn, _connection_added, _web_search])
+async def test_a_server_the_user_named_here_is_reached_past_a_proxy(
+    runtime: str, reaches: Callable[[str], Awaitable[bool]]
+) -> None:
+    """An agent turn on a local model, adding Ollama, and a SearXNG of the user's."""
+    assert await reaches(runtime)
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("dead_proxy")
+async def test_a_plugin_on_this_machine_is_reached_past_a_proxy() -> None:
+    """Its server speaks through httpx2, which reads the proxy the same way."""
+    with serving(notes_server().streamable_http_app()) as base:
+        tools = await McpSession(f"{base}/mcp").list_tools()
+    assert [tool.name for tool in tools] == ["search", "count"]
+
+
+@pytest.mark.usefixtures("dead_proxy")
+def test_a_worker_reaches_the_api_past_a_proxy(
+    runtime: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """To transcribe, and to say that a document changed."""
+    assert TranscriptionApi(runtime).status().ready
+
+    monkeypatch.setenv("SURFSENSE_LOCAL_HOST", "127.0.0.1")
+    monkeypatch.setenv("SURFSENSE_LOCAL_PORT", runtime.rsplit(":", 1)[1])
+    notify_document_updates(
+        Document(
+            id=1,
+            workspace_id=1,
+            title="n",
+            document_type=DocumentType.NOTE,
+            status=DocumentStatus.READY,
+        )
+    )
+    assert "could not notify" not in caplog.text
 
 
 @pytest.mark.asyncio

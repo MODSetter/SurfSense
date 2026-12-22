@@ -546,18 +546,22 @@ The rest of the installer is in [`../packaging.md`](../packaging.md).
   Python reads without its bypass list, so nothing exempts 127.0.0.1. A proxy on
   another host cannot reach the runtime, and a running one read as down: "The
   local runtime is not running". Every client the API and workers use for the
-  app's own processes (llama-server, sd-server, audio.cpp, opencode and the API's
-  model route) is made with `trust_env=False`. Every client of an
-  OpenAI-compatible connection (chat, pictures, picture edits, speech and its
-  voice lists, and the download of a picture it links to) sends a request for a
-  loopback address straight there, through `skip_proxy_for_loopback()` in
-  [`shared/loopback.py`](../../../surfsense_local/backend/shared/loopback.py).
-  httpx routes each request on its own, redirects included, so the app's own
-  sd-server, and Ollama or LM Studio on the same machine, are reached directly,
-  while a request for any other host, even one a local server redirects to,
-  still follows the proxy. These clients keep the certificates `SSL_CERT_FILE`
-  or `SSL_CERT_DIR` names. When the runtime does not answer a
-  local choice, the API logs the cause.
+  app's own processes (llama-server, sd-server, audio.cpp, opencode, and the API
+  itself, which the workers call) is made with `trust_env=False`. Every client of
+  an address somebody chose sends a request for a loopback address straight there,
+  through `skip_proxy_for_loopback()` in
+  [`shared/loopback.py`](../../../surfsense_local/backend/shared/loopback.py): a
+  connection (its model list, chat, the agent's relay to it, pictures, picture
+  edits, speech and its voice lists, and the download of a picture it links to), a
+  SearXNG server, and a plugin's server with its sign-in. httpx routes each request
+  on its own, redirects included, so the app's own sd-server, and Ollama or LM
+  Studio on the same machine, are reached directly, while a request for any other
+  host, even one a local server redirects to, still follows the proxy. These clients
+  keep the certificates `SSL_CERT_FILE` or `SSL_CERT_DIR` names.
+  [`test_http_clients.py`](../../../surfsense_local/backend/tests/unit/shared/test_http_clients.py)
+  fails on a client that does neither, unless it is listed there as reaching the
+  internet alone. When the runtime does not answer a local choice, the API logs the
+  cause.
 - **No Vulkan loader.** `dlopen` fails, ggml skips the backend silently, and the
   CPU runs. The `.deb` recommends `libvulkan1` and the `.rpm` `vulkan-loader`,
   so apt and dnf install the loader by default, and the snap stages it; a user

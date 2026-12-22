@@ -17,6 +17,7 @@ from modules.llm.connections.opencode_free_models import (
 from modules.llm.model_type import ModelType
 from modules.llm.models import ProviderConnection
 from modules.llm.voices.voice import Voice
+from shared.loopback import skip_proxy_for_loopback
 
 DISCOVERY_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 
@@ -178,6 +179,7 @@ async def _request_entries(
     async with httpx.AsyncClient(
         timeout=DISCOVERY_TIMEOUT,
         headers=key_headers(base_url, api_key),
+        **skip_proxy_for_loopback(base_url),
     ) as client:
         reply = await client.get(model_list_url(base_url), params=params)
         reply.raise_for_status()

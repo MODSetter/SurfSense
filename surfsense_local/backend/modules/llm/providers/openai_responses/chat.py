@@ -33,6 +33,7 @@ from modules.llm.providers.openai_responses.retry import (
 )
 from modules.llm.providers.stream_deadline import with_deadlines
 from modules.llm.providers.types import Delta, Message, Model
+from shared.loopback import skip_proxy_for_loopback
 
 
 class ResponsesChatProvider:
@@ -72,7 +73,10 @@ class ResponsesChatProvider:
         self, headers: dict[str, str], timeout: httpx.Timeout
     ) -> httpx.AsyncClient:
         return httpx.AsyncClient(
-            timeout=timeout, headers=headers, transport=self._transport
+            timeout=timeout,
+            headers=headers,
+            transport=self._transport,
+            **skip_proxy_for_loopback(self._base_url),
         )
 
     async def health(self) -> bool:
