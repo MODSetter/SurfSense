@@ -19,4 +19,4 @@ The current gateway cannot offer that. `/audio/speech` takes one text and one vo
 
 ## Consequences
 
-- An episode is one request, so a failure late in the session voices nothing, where a per-line client keeps the lines it had. A cancel is looked for every second while it runs.
+- An episode is one request, so a failure late in the session voices nothing. A cancel is looked for every second while it runs.
