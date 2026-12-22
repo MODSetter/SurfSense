@@ -58,6 +58,7 @@ class WebLinksOpen(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     urls: list[WebLink] = Field(min_length=1, max_length=MAX_LINKS)
+    page: int = Field(default=0, ge=0, le=4)
 
 
 class WebLinksAdd(BaseModel):
