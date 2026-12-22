@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from shared.loopback import skip_proxy_for_loopback
+
 # A server waits on its engines for a few seconds; past this it is not answering.
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 # SearXNG's bot detection turns away a request with no Accept-Language, and one
@@ -56,6 +58,7 @@ async def searxng_page(server: str, query: str, page: int) -> list[Found]:
             headers=_HEADERS,
             follow_redirects=True,
             event_hooks={"request": [same_host]},
+            **skip_proxy_for_loopback(server),
         ) as client:
             response = await client.get(
                 f"{server}/search",

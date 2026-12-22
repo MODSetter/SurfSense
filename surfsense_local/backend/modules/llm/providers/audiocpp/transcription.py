@@ -93,8 +93,12 @@ class AudioCppTranscriber:
             logger.warning("transcription: could not unload; the idle timer will")
 
     def _client(self, timeout: httpx.Timeout) -> httpx.AsyncClient:
+        # The app's own runtime: never through a proxy (shared/loopback.py).
         return httpx.AsyncClient(
-            base_url=self._base_url, timeout=timeout, transport=self._transport
+            base_url=self._base_url,
+            timeout=timeout,
+            transport=self._transport,
+            trust_env=False,
         )
 
     async def _post_once_more_if_restarting(

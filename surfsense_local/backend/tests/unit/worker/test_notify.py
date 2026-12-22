@@ -28,7 +28,7 @@ def test_it_posts_the_change_when_the_api_address_is_set(
     monkeypatch.setenv("SURFSENSE_LOCAL_PORT", "8123")
     sent: dict = {}
 
-    def fake_post(url: str, *, json: dict, timeout: float) -> None:
+    def fake_post(url: str, *, json: dict, **options: object) -> None:
         sent["url"] = url
         sent["json"] = json
 
@@ -68,7 +68,7 @@ def test_a_transcribed_window_carries_its_progress(
     monkeypatch.setenv("SURFSENSE_LOCAL_PORT", "8123")
     sent: dict = {}
 
-    def fake_post(url: str, *, json: dict, timeout: float) -> None:
+    def fake_post(url: str, *, json: dict, **options: object) -> None:
         sent.update(json)
 
     monkeypatch.setattr(notify.httpx, "post", fake_post)

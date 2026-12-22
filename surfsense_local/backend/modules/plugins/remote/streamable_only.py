@@ -14,6 +14,7 @@ from modules.plugins.remote.connect_refusal import GONE
 from modules.plugins.remote.mcp_client.server_error import ServerError
 from modules.plugins.remote.mcp_client.transports import NOT_STREAMABLE, SSE_ONLY
 from modules.plugins.remote.source import RemoteMcpSource
+from shared.loopback import skip_proxy_for_loopback
 
 # Long enough for a server's first byte, as connecting allows a listing.
 _PROBE_SECONDS = 10.0
@@ -47,7 +48,9 @@ async def _stream_answer(url: str, headers: dict[str, str]) -> str | int | None:
     """SSE_ONLY for an event stream, GONE for a retired address, None for anything else."""
     try:
         async with (
-            httpx.AsyncClient(timeout=_PROBE_SECONDS) as http,
+            httpx.AsyncClient(
+                timeout=_PROBE_SECONDS, **skip_proxy_for_loopback(url)
+            ) as http,
             http.stream(
                 "GET", url, headers={**headers, "accept": "text/event-stream"}
             ) as reply,

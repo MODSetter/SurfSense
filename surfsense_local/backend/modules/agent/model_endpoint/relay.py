@@ -20,6 +20,7 @@ from modules.agent.model_endpoint.error_replies import as_error_body, error_repl
 from modules.agent.model_endpoint.model_address import ModelAddress
 from modules.llm.providers.openai_responses.stream_endings import ENDINGS
 from modules.llm.providers.sse_lines import Lines, whole_lines
+from shared.loopback import skip_proxy_for_loopback
 
 # Connecting is the one step with a budget: a runtime that is not running
 # refuses at once, and a remote host that cannot be reached should say so.
@@ -91,7 +92,7 @@ async def relay(
     refusal: Refusal = _passed_on,
 ) -> Response:
     """Send `body` to the model and answer with its reply; `done` runs once it is over."""
-    client = httpx.AsyncClient(timeout=TIMEOUT)
+    client = httpx.AsyncClient(timeout=TIMEOUT, **skip_proxy_for_loopback(address.url))
     try:
         reply = await _send(client, address.url, body, address.headers)
         if reply.status_code == 401 and reauthorize is not None:

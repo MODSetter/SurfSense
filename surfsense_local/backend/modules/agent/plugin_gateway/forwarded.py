@@ -11,6 +11,8 @@ from starlette.background import BackgroundTask
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 
+from shared.loopback import skip_proxy_for_loopback
+
 # What MCP needs carried each way; a runtime's own authorization is never sent on, and a
 # server's `WWW-Authenticate` never reaches the runtime, which would start a sign-in of its own.
 _TO_SERVER = (
@@ -45,7 +47,10 @@ async def send_on(
     carried = {
         name: request.headers[name] for name in _TO_SERVER if name in request.headers
     }
-    http = httpx2.AsyncClient(timeout=httpx2.Timeout(None, connect=CONNECT_SECONDS))
+    http = httpx2.AsyncClient(
+        timeout=httpx2.Timeout(None, connect=CONNECT_SECONDS),
+        **skip_proxy_for_loopback(url),
+    )
     try:
         sent = http.build_request(
             request.method, url, headers={**carried, **headers}, content=body

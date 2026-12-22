@@ -49,8 +49,12 @@ async def watch_models(
     resubscribes.
     """
     async with (
+        # The app's own runtime: never through a proxy (shared/loopback.py).
         httpx.AsyncClient(
-            base_url=base_url.rstrip("/"), timeout=TIMEOUT, transport=transport
+            base_url=base_url.rstrip("/"),
+            timeout=TIMEOUT,
+            transport=transport,
+            trust_env=False,
         ) as client,
         client.stream("GET", "/models/sse") as reply,
     ):

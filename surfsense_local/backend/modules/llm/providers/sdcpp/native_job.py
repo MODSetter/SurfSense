@@ -27,8 +27,9 @@ async def run_native_job(
     interval: float,
     transport: httpx.AsyncBaseTransport | None,
 ) -> GeneratedImage:
+    # The app's own runtime: never through a proxy (shared/loopback.py).
     async with httpx.AsyncClient(
-        base_url=root_url, timeout=_TIMEOUT, transport=transport
+        base_url=root_url, timeout=_TIMEOUT, transport=transport, trust_env=False
     ) as client:
         reply = await _call(client.post("/sdcpp/v1/img_gen", json=body))
         job = reply.json()["id"]

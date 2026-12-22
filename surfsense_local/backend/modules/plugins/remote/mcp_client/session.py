@@ -20,6 +20,7 @@ from modules.plugins.remote.mcp_client.scope_challenge import challenged_scopes
 from modules.plugins.remote.mcp_client.sdk_errors import translated
 from modules.plugins.remote.mcp_client.session_expired import SessionExpiredError
 from modules.plugins.remote.mcp_client.unwrapped import unwrapped
+from shared.loopback import skip_proxy_for_loopback
 
 
 class McpSession:
@@ -78,7 +79,11 @@ class McpSession:
     ) -> AsyncIterator[Client]:
         hooks = {"response": [on_response]}
         async with (
-            httpx2.AsyncClient(headers=self._headers, event_hooks=hooks) as http,
+            httpx2.AsyncClient(
+                headers=self._headers,
+                event_hooks=hooks,
+                **skip_proxy_for_loopback(self._url),
+            ) as http,
             Client(streamable_http_client(self._url, http_client=http)) as client,
         ):
             yield client

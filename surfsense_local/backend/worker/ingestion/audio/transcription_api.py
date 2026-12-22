@@ -103,7 +103,9 @@ class TranscriptionApi:
     ) -> httpx.Response:
         try:
             with httpx.Client(
-                timeout=httpx.Timeout(timeout, connect=5.0), transport=self._transport
+                timeout=httpx.Timeout(timeout, connect=5.0),
+                transport=self._transport,
+                trust_env=False,
             ) as client:
                 return client.request(method, f"{self._base_url}{path}", **content)
         except httpx.TransportError as error:

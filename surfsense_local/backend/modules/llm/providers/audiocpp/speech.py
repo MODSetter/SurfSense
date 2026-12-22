@@ -100,10 +100,12 @@ class AudioCppSpeech:
         async with self._give_up_text_runtime():
             await self._wait_for_memory(MEMORY_WAIT_SECONDS)
             speaks = {voice.id: voice.languages for voice in self.voices()}
+            # The app's own runtime: never through a proxy (shared/loopback.py).
             async with httpx.AsyncClient(
                 base_url=self._base_url,
                 timeout=_TURN_TIMEOUT,
                 transport=self._transport,
+                trust_env=False,
             ) as client:
                 try:
                     voiced = await self._voice_each(client, turns, language, speaks)
