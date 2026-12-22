@@ -141,6 +141,7 @@ export function PodcastBriefForm({
   voicesSource,
   voicesProblem = null,
   voicedBy,
+  maxSpeakers = MAX_SPEAKERS,
   onSetUpVoices,
   onChange,
 }: {
@@ -152,6 +153,8 @@ export function PodcastBriefForm({
   voicesProblem?: VoicesProblem | null
   /** The server that voices it; null for a model on this computer. */
   voicedBy: VoicedBy | null
+  /** The most speakers its model voices, at most the brief's own limit. */
+  maxSpeakers?: number
   /** Opens where a server model's voices are added. */
   onSetUpVoices: () => void
   onChange: (brief: PodcastBrief) => void
@@ -202,7 +205,7 @@ export function PodcastBriefForm({
     })
 
   const addSpeaker = () => {
-    if (!canAdd) return
+    if (!canAdd || brief.speakers.length >= maxSpeakers) return
     const slot = brief.speakers.length
     const role = ROLE_BY_SLOT[slot] ?? "guest"
     update({
@@ -362,7 +365,7 @@ export function PodcastBriefForm({
             type="button"
             variant="ghost"
             size="xs"
-            disabled={!canAdd || brief.speakers.length >= MAX_SPEAKERS}
+            disabled={!canAdd || brief.speakers.length >= maxSpeakers}
             onClick={addSpeaker}
           >
             <PlusIcon data-icon="inline-start" />

@@ -189,6 +189,8 @@ export type OpenedBrief = {
   languages: string[]
   /** Why a server model has no voices, when it is not simply that it lists none. */
   problem?: VoicesProblem | null
+  /** The most speakers its model voices: three on Gradium. */
+  max_speakers: number
 }
 
 export function readPodcastBrief(

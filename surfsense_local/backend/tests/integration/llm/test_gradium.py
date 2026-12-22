@@ -200,6 +200,7 @@ async def test_its_catalog_is_offered_beside_the_ids_the_user_added(
         ("laurel-id", "female"),
     ]
     assert brief["voiced_by"]["voices_page"] is None
+    assert brief["max_speakers"] == 3
 
 
 async def test_an_unread_catalog_says_why_and_sends_the_user_to_gradium_studio(

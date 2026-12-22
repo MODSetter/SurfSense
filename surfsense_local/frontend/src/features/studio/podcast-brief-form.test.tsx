@@ -361,6 +361,44 @@ describe("podcast brief form", () => {
     ).toBe("https://studio.gradium.ai/")
   })
 
+  it("adds no more speakers than the model voices", async () => {
+    // Gradium voices three, though four voices are free.
+    const four: Voice[] = ["a", "b", "c", "d"].map((id) => ({
+      id,
+      label: id,
+      gender: null,
+      languages: ["en"],
+    }))
+    const user = userEvent.setup()
+    function Capped() {
+      const [value, setValue] = useState<PodcastBrief>({
+        ...brief,
+        language: "en",
+        speakers: [{ name: "Host", role: "host", voice: "a" }],
+      })
+      return (
+        <PodcastBriefForm
+          brief={value}
+          voices={four}
+          languages={["en"]}
+          voicesSource="published"
+          voicedBy={{ server: "Gradium", model: "full-duplex-tts" }}
+          maxSpeakers={3}
+          onSetUpVoices={() => undefined}
+          onChange={setValue}
+        />
+      )
+    }
+    render(<Capped />)
+
+    const add = screen.getByRole("button", { name: "Add speaker" })
+    await user.click(add)
+    await user.click(add)
+
+    expect(screen.getAllByRole("group", { name: /Speaker \d/ })).toHaveLength(3)
+    expect(add.hasAttribute("disabled")).toBe(true)
+  })
+
   it.each([
     {
       problem: { code: "no_usable_voices", message: "in English" },

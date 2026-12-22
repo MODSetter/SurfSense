@@ -11,6 +11,7 @@ from modules.llm.providers import audiocpp
 from modules.llm.providers.elevenlabs.account import ELEVENLABS
 from modules.llm.providers.gradium.catalog import CatalogReadError, catalog_voices
 from modules.llm.providers.gradium.connection import GRADIUM, STUDIO_URL
+from modules.llm.providers.gradium.connection import MAX_SPEAKERS as GRADIUM_SPEAKERS
 from modules.llm.providers.openai_compatible.published_voices import published_voices
 from modules.llm.providers.openai_compatible.voice_list import listed_voices
 from modules.llm.resolution import local_speech, selected_audio, stored_connection
@@ -53,6 +54,8 @@ class SpeechRoster:
     voiced_by: VoicedBy | None
     # Why a server has no voices to offer, when it is not simply that it lists none.
     problem: VoicesProblem | None = None
+    # Fewer speakers than a brief allows, where the model voices no more.
+    max_speakers: int | None = None
 
 
 @dataclass(frozen=True)
@@ -81,6 +84,7 @@ def speech_voices(session: Session) -> SpeechRoster:
             else None,
         ),
         roster.problem,
+        GRADIUM_SPEAKERS if connection.auth_kind == GRADIUM else None,
     )
 
 

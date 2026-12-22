@@ -13,6 +13,7 @@ from urllib.parse import urlsplit, urlunsplit
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import InvalidStatus, WebSocketException
 
+from modules.llm.providers.gradium.connection import MAX_SPEAKERS
 from modules.llm.providers.openai_compatible.speech import NonRetryableSpeechError
 from modules.llm.providers.protocols import SpokenTurn, SynthesizedAudio
 from shared import cancellation
@@ -21,7 +22,6 @@ __all__ = ["GradiumSpeech"]
 
 logger = logging.getLogger(__name__)
 
-_MAX_SPEAKERS = 3
 CONNECT_TIMEOUT = 10.0
 # Between two messages; audio arrives in 80 ms chunks once it starts.
 QUIET_TIMEOUT = 120.0
@@ -49,9 +49,9 @@ class GradiumSpeech:
             raise NonRetryableSpeechError("The Gradium script has no spoken text")
         # Speaker ids follow first appearance.
         voices = list(dict.fromkeys(turn.voice for turn in spoken))
-        if len(voices) > _MAX_SPEAKERS:
+        if len(voices) > MAX_SPEAKERS:
             raise NonRetryableSpeechError(
-                f"Gradium voices at most {_MAX_SPEAKERS} speakers; "
+                f"Gradium voices at most {MAX_SPEAKERS} speakers; "
                 f"this script has {len(voices)}"
             )
         cancellation.raise_if_cancelled()

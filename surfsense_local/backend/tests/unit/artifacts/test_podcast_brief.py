@@ -1,6 +1,7 @@
 import pytest
 
 from modules.artifacts.podcast import brief
+from modules.llm.voices.roster import SpeechRoster
 from modules.llm.voices.voice import Voice
 
 pytestmark = pytest.mark.unit
@@ -50,6 +51,35 @@ def test_speaker_count_is_bounded() -> None:
     raw = {"language": "en-US", "speakers": []}
     with pytest.raises(ValueError, match="speakers"):
         brief.validated(VOICES, raw)
+
+
+def test_a_model_voicing_fewer_speakers_caps_the_brief() -> None:
+    """Gradium voices three, so a fourth is refused before any drafting."""
+    voices = [Voice(f"v{n}", f"V{n}", None, ()) for n in range(4)]
+    raw = {
+        "language": "en",
+        "speakers": [_speaker(f"S{n}", f"v{n}", "guest") for n in range(4)],
+    }
+
+    assert len(brief.validated(voices, raw).speakers) == 4
+    with pytest.raises(ValueError, match="at most 3"):
+        brief.validated(voices, raw, max_speakers=3)
+
+
+def test_a_job_is_checked_against_its_models_speaker_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The format hook refuses it at creation, before outline and drafting."""
+    voices = [Voice(f"v{n}", f"V{n}", None, ()) for n in range(4)]
+    roster = SpeechRoster(voices, "published", None, max_speakers=3)
+    monkeypatch.setattr(brief, "speech_voices", lambda session: roster)
+    raw = {
+        "language": "en",
+        "speakers": [_speaker(f"S{n}", f"v{n}", "guest") for n in range(4)],
+    }
+
+    with pytest.raises(ValueError, match="at most 3"):
+        brief.validate_options(None, raw)  # type: ignore[arg-type]
 
 
 def test_a_valid_brief_round_trips_as_a_plain_dict() -> None:
