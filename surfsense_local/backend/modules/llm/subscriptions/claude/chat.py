@@ -104,6 +104,7 @@ class ClaudePlanProvider:
         max_tokens: int | None = None,
         temperature: float | None = None,
         reasoning: bool | None = None,
+        reasoning_effort: str | None = None,
         json_schema: dict | None = None,
         conversation: str | None = None,
     ) -> AsyncIterator[str]:
@@ -111,6 +112,7 @@ class ClaudePlanProvider:
             model,
             messages,
             reasoning=reasoning,
+            reasoning_effort=reasoning_effort,
             json_schema=json_schema,
             conversation=conversation,
         ):
@@ -125,6 +127,7 @@ class ClaudePlanProvider:
         max_tokens: int | None = None,
         temperature: float | None = None,
         reasoning: bool | None = None,
+        reasoning_effort: str | None = None,
         json_schema: dict | None = None,
         conversation: str | None = None,
     ) -> AsyncIterator[Delta]:

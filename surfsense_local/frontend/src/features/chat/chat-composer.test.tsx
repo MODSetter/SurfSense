@@ -33,7 +33,12 @@ import { ChatComposer } from "./chat-composer"
 import type { Mentionables } from "./mentions/mention-items"
 import { sentMessage } from "./mentions/mention-text"
 import { QUESTION_MAX_CHARS } from "./question-limit"
-import { readThinkingOn } from "./thinking-preference"
+import {
+  REASONING_KEY,
+  readReasoningChoice,
+  readThinkingOn,
+  writeReasoningChoice,
+} from "./thinking-preference"
 
 const MODEL: ModelSelection = {
   model_type: "text_gen" as const,
@@ -725,6 +730,122 @@ describe("chat composer", () => {
     await user.click(toggle)
 
     expect(readThinkingOn()).toBe(true)
+  })
+
+  it("shows the selected model’s reasoning levels and remembers the pick", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json([]))
+    )
+    const user = userEvent.setup()
+    const model: ModelSelection = {
+      ...MODEL,
+      provider: "openai_compatible",
+      connection_id: 8,
+      name: "reasoning-model",
+      reasoning_options: [
+        { kind: "effort", values: ["low", "high", "max"] },
+      ],
+    }
+    render(
+      <TooltipProvider>
+        <Harness model={model} />
+      </TooltipProvider>
+    )
+
+    await user.click(
+      screen.getByRole("button", { name: "Add images, sources, and more" })
+    )
+    const thinking = await screen.findByRole("menuitem", {
+      name: /Thinking.*Model default/,
+    })
+    thinking.focus()
+    await user.keyboard("{ArrowRight}")
+    const high = await screen.findByRole("menuitemradio", { name: "High" })
+    expect(
+      screen.queryByRole("menuitemradio", { name: "Medium" })
+    ).toBeNull()
+    fireEvent.click(high)
+
+    expect(readReasoningChoice(model)).toEqual({
+      kind: "effort",
+      value: "high",
+    })
+  })
+
+  it("drops a saved level the current model no longer offers", () => {
+    const model: ModelSelection = {
+      ...MODEL,
+      provider: "openai_compatible",
+      connection_id: 8,
+      name: "reasoning-model",
+      reasoning_options: [
+        { kind: "effort", values: ["low", "high"] },
+      ],
+    }
+    writeReasoningChoice(model, { kind: "effort", value: "max" })
+
+    expect(readReasoningChoice(model)).toBeNull()
+  })
+
+  it("keeps a provider effort named default distinct from Model default", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json([]))
+    )
+    const user = userEvent.setup()
+    const model: ModelSelection = {
+      ...MODEL,
+      provider: "openai_compatible",
+      connection_id: 8,
+      name: "default-level-model",
+      reasoning_options: [
+        { kind: "effort", values: ["default", "high"] },
+      ],
+    }
+    render(
+      <TooltipProvider>
+        <Harness model={model} />
+      </TooltipProvider>
+    )
+
+    await user.click(
+      screen.getByRole("button", { name: "Add images, sources, and more" })
+    )
+    const thinking = await screen.findByRole("menuitem", {
+      name: /Thinking.*Model default/,
+    })
+    thinking.focus()
+    await user.keyboard("{ArrowRight}")
+    const providerDefault = await screen.findByRole("menuitemradio", {
+      name: "Default",
+    })
+    fireEvent.click(providerDefault)
+
+    expect(readReasoningChoice(model)).toEqual({
+      kind: "effort",
+      value: "default",
+    })
+  })
+
+  it("recovers when the saved reasoning map is an array", () => {
+    const model: ModelSelection = {
+      ...MODEL,
+      provider: "openai_compatible",
+      connection_id: 8,
+      name: "reasoning-model",
+      reasoning_options: [
+        { kind: "effort", values: ["low", "max"] },
+      ],
+    }
+    localStorage.setItem(REASONING_KEY, "[]")
+
+    writeReasoningChoice(model, { kind: "effort", value: "max" })
+
+    expect(readReasoningChoice(model)).toEqual({
+      kind: "effort",
+      value: "max",
+    })
   })
 
   it("uploads sources picked from the add menu", async () => {

@@ -75,6 +75,7 @@ class RoutedGenerator:
         max_tokens: int | None = None,
         temperature: float | None = None,
         reasoning: bool | None = None,
+        reasoning_effort: str | None = None,
         json_schema: dict | None = None,
         conversation: str | None = None,
     ) -> AsyncIterator[str]:
@@ -84,6 +85,7 @@ class RoutedGenerator:
             "max_tokens": max_tokens,
             "temperature": temperature,
             "reasoning": reasoning,
+            "reasoning_effort": reasoning_effort,
             "json_schema": json_schema,
             "conversation": conversation,
             "priority": self._priority,
@@ -119,6 +121,7 @@ class RoutedGenerator:
         max_tokens: int | None = None,
         temperature: float | None = None,
         reasoning: bool | None = None,
+        reasoning_effort: str | None = None,
         json_schema: dict | None = None,
         conversation: str | None = None,
     ) -> AsyncIterator[Delta]:
@@ -128,6 +131,7 @@ class RoutedGenerator:
             max_tokens=max_tokens,
             temperature=temperature,
             reasoning=reasoning,
+            reasoning_effort=reasoning_effort,
             json_schema=json_schema,
             conversation=conversation,
         ):

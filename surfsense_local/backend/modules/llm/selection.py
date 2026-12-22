@@ -22,6 +22,7 @@ from modules.llm.providers import audiocpp, get_provider, llamacpp
 from modules.llm.providers.openai_compatible import OpenAICompatibleChatProvider
 from modules.llm.providers.openai_responses import SignInRequiredError
 from modules.llm.providers.sdcpp import provider as sdcpp
+from modules.llm.reasoning.options import remember_reasoning_options
 from modules.llm.selectable import selectable_for
 
 logger = logging.getLogger(__name__)
@@ -74,6 +75,7 @@ async def choose_model(
         model_name,
         fingerprint,
         takes_pictures,
+        listed.reasoning_options if listed is not None else (),
     )
     if model_type is ModelType.SPEECH_TO_TEXT:
         # Recordings uploaded before any speech model waited for this one.
@@ -123,6 +125,7 @@ def _store(
     model_name: str,
     fingerprint: Fingerprint,
     takes_pictures: bool = False,
+    reasoning_options: tuple[dict, ...] = (),
 ) -> SelectedModel:
     selected = session.get(SelectedModel, model_type)
     if selected is None:
@@ -144,6 +147,8 @@ def _store(
     selected.line = fingerprint.line
     if model_type is ModelType.IMAGE_GEN:
         keep_takes_pictures(selected, takes_pictures)
+    if model_type is ModelType.TEXT_GEN:
+        remember_reasoning_options(selected, reasoning_options)
     session.flush()
     # updated_at is set by the database; load it here rather than lazily on the loop.
     session.refresh(selected)

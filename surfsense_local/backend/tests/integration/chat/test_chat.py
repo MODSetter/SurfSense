@@ -102,6 +102,7 @@ async def _send(
     text: str,
     document_ids: list[int] | None = None,
     thinking: bool | None = None,
+    reasoning: dict | None = None,
 ) -> list[dict]:
     events: list[dict] = []
     body: dict = {"text": text}
@@ -109,6 +110,8 @@ async def _send(
         body["document_ids"] = document_ids
     if thinking is not None:
         body["thinking"] = thinking
+    if reasoning is not None:
+        body["reasoning"] = reasoning
     async with client.stream(
         "POST", f"/chat/threads/{thread_id}/messages", json=body
     ) as reply:
@@ -125,6 +128,51 @@ async def _send(
             events.append(json.loads(payload))
     assert saw_done, "the stream must end with the [DONE] sentinel"
     return events
+
+
+async def test_reasoning_choice_reaches_the_remote_request(
+    client: AsyncClient,
+    engine: Engine,
+    real_model: object,
+    remote_endpoint: RemoteEndpoint,
+) -> None:
+    """A Basic turn carries the chosen effort to its OpenAI-compatible host."""
+    from modules.llm.models import ProviderConnection
+
+    with create_session_factory(engine)() as session:
+        workspace = Workspace(name="w")
+        session.add(workspace)
+        session.flush()
+        document = Document(
+            workspace_id=workspace.id,
+            title="note",
+            document_type=DocumentType.NOTE,
+            content=FINANCE,
+        )
+        session.add(document)
+        session.flush()
+        selected = session.get(SelectedModel, ModelType.TEXT_GEN)
+        assert selected is not None and selected.connection_id is not None
+        selected.name = "gpt-5.6-sol"
+        connection = session.get(ProviderConnection, selected.connection_id)
+        assert connection is not None
+        connection.catalog_provider = "openai"
+        session.commit()
+        workspace_id = workspace.id
+        document_id = document.id
+    run(document_id)
+    thread_id = await _open_thread(client, workspace_id)
+
+    events = await _send(
+        client,
+        thread_id,
+        "Think harder.",
+        reasoning={"kind": "effort", "value": "max"},
+    )
+
+    assert any(event["type"] == "completed" for event in events)
+    reply = next(request for request in remote_endpoint.requests if request.get("max_tokens") != 12)
+    assert reply["reasoning_effort"] == "max"
 
 
 async def test_a_thread_can_be_renamed(client: AsyncClient) -> None:

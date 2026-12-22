@@ -27,7 +27,6 @@ import {
 } from "@/features/chat/modes/new-chat-mode"
 import { NewChatModeProvider } from "@/features/chat/modes/new-chat-mode-provider"
 import { rememberNextNewChatMode } from "@/features/chat/modes/next-new-chat-mode"
-import { canSkipThinking } from "@/features/chat/thinking-preference"
 import { ThreadPanel } from "@/features/chat/thread-panel"
 import { useChatRuntime } from "@/features/chat/use-chat-runtime"
 import { useThreadScope } from "@/features/chat/use-thread-scope"
@@ -195,7 +194,7 @@ function WorkspaceDashboard({
     selectedSourceTitles,
     sourceScope: sources.sourceScope,
     readsImages: selection?.reads_images === true,
-    canSkipThinking: canSkipThinking(selection),
+    model: selection,
     newChatMode: useNewChatChoice(selection),
     onAgenticGate,
     onModelRequired,

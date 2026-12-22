@@ -111,6 +111,26 @@ async def test_a_plans_request_drops_the_cap_and_temperature_and_keeps_the_schem
     ]
 
 
+async def test_responses_send_a_reasoning_level_as_effort() -> None:
+    """The unified composer level maps to Responses' nested effort field."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, text=_text("ok"))
+
+    _ = [
+        delta
+        async for delta in _provider(handler).chat_deltas(
+            "gpt-6.2-sol",
+            [Message("user", "Think harder.")],
+            reasoning_effort="max",
+        )
+    ]
+
+    assert json.loads(seen[0].content)["reasoning"] == {"effort": "max"}
+
+
 async def test_a_conversation_goes_with_its_cache_key() -> None:
     """Requests sharing a key are routed to the machine likeliest to hold their
     prompt. The plan's endpoint rejects `prompt_cache_retention`, not the key."""
