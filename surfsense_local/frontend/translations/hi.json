@@ -1795,6 +1795,7 @@
   "sources_tree_filter_empty": "“{filter}” से कोई स्रोत मेल नहीं खाता",
   "sources_unexpected_error": "एक अनपेक्षित त्रुटि हुई",
   "sources_upload_added_toast": "{count, plural, one {# स्रोत जोड़ा गया} other {# स्रोत जोड़े गए}}",
+  "sources_upload_cloud_shortcut_body": "{count, plural, one {सिर्फ़ ऑनलाइन शॉर्टकट, इसमें कोई दस्तावेज़ नहीं है: {files}। दस्तावेज़ को Dropbox या Google Drive से ऐसी फ़ाइल के रूप में एक्सपोर्ट करें जिसे SurfSense पढ़ सकता है, जैसे PDF, Word, Excel या Markdown, और उसे जोड़ें।} other {सिर्फ़ ऑनलाइन शॉर्टकट, इनमें कोई दस्तावेज़ नहीं है: {files}। दस्तावेज़ों को Dropbox या Google Drive से ऐसी फ़ाइलों के रूप में एक्सपोर्ट करें जिन्हें SurfSense पढ़ सकता है, जैसे PDF, Word, Excel या Markdown, और उन्हें जोड़ें।}}",
   "sources_upload_duplicates_body": "पहले से मौजूद: {files}",
   "sources_upload_failed_toast": "{count, plural, one {आपका स्रोत नहीं जोड़ा जा सका} other {आपके स्रोत नहीं जोड़े जा सके}}",
   "sources_upload_folder_duplicates_body": "{count, plural, one {# फ़ाइल पहले से अपने फ़ोल्डर में थी।} other {# फ़ाइलें पहले से अपने फ़ोल्डरों में थीं।}}",

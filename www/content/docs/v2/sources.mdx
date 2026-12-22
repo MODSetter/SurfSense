@@ -28,6 +28,7 @@ A file dropped onto a folder in the panel goes into that folder.
 ### What gets skipped
 
 - A file of a type SurfSense cannot read. A folder upload tells you how many it skipped.
+- An online-only Dropbox Paper or Google Drive file (`.paper`, `.papert`, `.gdoc`, `.gsheet`, `.gslides`, `.gdraw`, `.gform`). It holds a link to the document, not the document, and SurfSense names it as an online-only shortcut. Export the document from Dropbox or Google Drive as PDF, Word, Excel or Markdown and add that.
 - A file over 500 MB.
 - A file that is already in the same folder. SurfSense compares the contents, not the name, so two different files called `report.pdf` are both added, and the same file saved twice is added once.
 - When you add a folder: `.git`, `node_modules`, `__pycache__`, `.obsidian` and `.trash` folders, `.DS_Store`, and the hidden lock files Office keeps beside a document it has open.

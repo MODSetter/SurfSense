@@ -1795,6 +1795,7 @@
   "sources_tree_filter_empty": "Keine Quelle passt zu „{filter}“",
   "sources_unexpected_error": "Ein unerwarteter Fehler ist aufgetreten",
   "sources_upload_added_toast": "{count, plural, one {# Quelle hinzugefügt} other {# Quellen hinzugefügt}}",
+  "sources_upload_cloud_shortcut_body": "{count, plural, one {Reine Online-Verknüpfung ohne Dokument darin: {files}. Exportiere das Dokument aus Dropbox oder Google Drive als Datei, die SurfSense liest, etwa PDF, Word, Excel oder Markdown, und füge sie hinzu.} other {Reine Online-Verknüpfungen ohne Dokumente darin: {files}. Exportiere die Dokumente aus Dropbox oder Google Drive als Dateien, die SurfSense liest, etwa PDF, Word, Excel oder Markdown, und füge sie hinzu.}}",
   "sources_upload_duplicates_body": "Bereits vorhanden: {files}",
   "sources_upload_failed_toast": "{count, plural, one {Deine Quelle konnte nicht hinzugefügt werden} other {Deine Quellen konnten nicht hinzugefügt werden}}",
   "sources_upload_folder_duplicates_body": "{count, plural, one {# Datei war schon in ihrem Ordner.} other {# Dateien waren schon in ihren Ordnern.}}",

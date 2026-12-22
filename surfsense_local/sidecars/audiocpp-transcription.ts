@@ -8,6 +8,7 @@ import os from "node:os"
 import { join } from "node:path"
 
 import { audioThreads, binaryPath } from "./audiocpp.ts"
+import { asciiSpelling } from "./short-path.ts"
 import type { SidecarContext, SidecarSpec } from "./types.ts"
 
 export const AUDIOCPP_TRANSCRIPTION_SIDECAR = "audiocpp-transcription"
@@ -33,8 +34,9 @@ export function audiocppTranscriptionSpec(ctx: SidecarContext): SidecarSpec | nu
     cmd: binary,
     // These win over the config file, as for the voices' server.
     args: [
+      // By its short name under a folder outside ASCII, as the voices' server.
       "--config",
-      config,
+      asciiSpelling(config),
       "--host",
       ctx.host,
       "--port",

@@ -8,6 +8,7 @@ checksum, which matters because a half written file is indistinguishable from a
 whole one to a runtime that discovers a directory.
 """
 
+import asyncio
 import hashlib
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -72,9 +73,11 @@ async def download_gguf(
         else:
             reply.raise_for_status()
             resumed = reply.status_code == 206
-            total = already + int(reply.headers.get("content-length", 0))
-
             # The server ignored our Range, so the bytes we have are worthless.
+            total = (already if resumed else 0) + int(
+                reply.headers.get("content-length", 0)
+            )
+
             mode = "ab" if resumed and already else "wb"
             done = already if resumed else 0
 
@@ -85,7 +88,8 @@ async def download_gguf(
                     yield DownloadProgress("downloading", completed=done, total=total)
 
     if sha256 is not None:
-        actual = _digest(partial)
+        # Off the event loop: a model is gigabytes and hashing it takes seconds.
+        actual = await asyncio.to_thread(_digest, partial)
         if actual != sha256:
             partial.unlink(missing_ok=True)
             raise ChecksumMismatchError(url, destination.name, sha256, actual)

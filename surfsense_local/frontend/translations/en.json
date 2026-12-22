@@ -1795,6 +1795,7 @@
   "sources_tree_filter_empty": "No sources match “{filter}”",
   "sources_unexpected_error": "An unexpected error occurred",
   "sources_upload_added_toast": "{count, plural, one {# source added} other {# sources added}}",
+  "sources_upload_cloud_shortcut_body": "{count, plural, one {Online-only shortcut with no document inside: {files}. Export the document from Dropbox or Google Drive as a file SurfSense reads, such as PDF, Word, Excel or Markdown, and add that.} other {Online-only shortcuts with no documents inside: {files}. Export the documents from Dropbox or Google Drive as files SurfSense reads, such as PDF, Word, Excel or Markdown, and add those.}}",
   "sources_upload_duplicates_body": "Already present: {files}",
   "sources_upload_failed_toast": "{count, plural, one {Couldn’t add your source} other {Couldn’t add your sources}}",
   "sources_upload_folder_duplicates_body": "{count, plural, one {# file was already in its folder.} other {# files were already in their folders.}}",

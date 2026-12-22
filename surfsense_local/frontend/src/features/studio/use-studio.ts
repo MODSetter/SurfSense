@@ -7,6 +7,7 @@ import {
 import { toast } from "sonner"
 
 import { errorToast } from "@/features/feedback/error-toast"
+import { withHomeAsTilde } from "@/features/feedback/home-path"
 import { jobsKeys } from "@/features/jobs/query-keys"
 import { useWorkspaceChanges } from "@/features/workspaces/use-workspace-changes"
 import { useStableCallback } from "@/hooks/use-stable-callback"
@@ -74,24 +75,26 @@ function announceFinished(before: Artifact[], after: Artifact[]) {
       // retry would only run the same script again: no toast to retry.
       canRetry(artifact)
     ) {
-      // The raw error (often a multi-line HTTP exception) belongs in
-      // the row's own Ctrl/Cmd-hover tooltip, not a toast.
-      errorToast(
-        intl.formatMessage(
-          {
-            id: "studio_artifact_failed_toast",
-            defaultMessage: "{name} failed",
-          },
-          { name: artifact.title }
-        ),
+      const title = intl.formatMessage(
         {
-          description: intl.formatMessage({
-            id: "studio_artifact_failed_toast_body",
-            defaultMessage:
-              "This artifact couldn’t be generated. Retry it from the artifacts tab.",
-          }),
-        }
+          id: "studio_artifact_failed_toast",
+          defaultMessage: "{name} failed",
+        },
+        { name: artifact.title }
       )
+      const description = intl.formatMessage({
+        id: "studio_artifact_failed_toast_body",
+        defaultMessage:
+          "This artifact couldn’t be generated. Retry it from the artifacts tab.",
+      })
+      // The raw error (often a multi-line HTTP exception) belongs in the row's
+      // own Ctrl/Cmd-hover tooltip, not a toast; Report issue carries its first
+      // line. It can name a file under the home folder, so that is cut to ~.
+      const reason = (artifact.error_message ?? "").trim().split("\n", 1)[0]
+      errorToast(title, {
+        description,
+        reportError: `${title}: ${reason ? withHomeAsTilde(reason.trim()) : description}`,
+      })
     }
   }
 }

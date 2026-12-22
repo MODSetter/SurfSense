@@ -1795,6 +1795,7 @@
   "sources_tree_filter_empty": "Nenhuma fonte corresponde a “{filter}”",
   "sources_unexpected_error": "Ocorreu um erro inesperado",
   "sources_upload_added_toast": "{count, plural, one {# fonte adicionada} many {# fontes adicionadas} other {# fontes adicionadas}}",
+  "sources_upload_cloud_shortcut_body": "{count, plural, one {Atalho somente on-line, sem documento dentro: {files}. Exporte o documento do Dropbox ou do Google Drive como um arquivo que o SurfSense lê, como PDF, Word, Excel ou Markdown, e adicione esse arquivo.} many {Atalhos somente on-line, sem documentos dentro: {files}. Exporte os documentos do Dropbox ou do Google Drive como arquivos que o SurfSense lê, como PDF, Word, Excel ou Markdown, e adicione esses arquivos.} other {Atalhos somente on-line, sem documentos dentro: {files}. Exporte os documentos do Dropbox ou do Google Drive como arquivos que o SurfSense lê, como PDF, Word, Excel ou Markdown, e adicione esses arquivos.}}",
   "sources_upload_duplicates_body": "Já existentes: {files}",
   "sources_upload_failed_toast": "{count, plural, one {Não foi possível adicionar sua fonte} many {Não foi possível adicionar suas fontes} other {Não foi possível adicionar suas fontes}}",
   "sources_upload_folder_duplicates_body": "{count, plural, one {# arquivo já estava na sua pasta.} many {# arquivos já estavam nas suas pastas.} other {# arquivos já estavam nas suas pastas.}}",

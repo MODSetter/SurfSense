@@ -1795,6 +1795,7 @@
   "sources_tree_filter_empty": "没有与“{filter}”匹配的来源",
   "sources_unexpected_error": "发生了意外错误",
   "sources_upload_added_toast": "{count, plural, other {已添加 # 个来源}}",
+  "sources_upload_cloud_shortcut_body": "{count, plural, other {仅在线的快捷方式，其中没有文档：{files}。请从 Dropbox 或 Google Drive 将文档导出为 SurfSense 能读取的文件，如 PDF、Word、Excel 或 Markdown，然后添加导出的文件。}}",
   "sources_upload_duplicates_body": "已存在：{files}",
   "sources_upload_failed_toast": "{count, plural, other {无法添加你的来源}}",
   "sources_upload_folder_duplicates_body": "{count, plural, other {# 个文件已在其文件夹中。}}",
