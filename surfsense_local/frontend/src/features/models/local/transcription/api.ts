@@ -1,8 +1,8 @@
 import {
   deleteLocalModel,
-  getModelCatalog,
   type LocalBuild,
   type LocalRow,
+  type ModelCatalog,
 } from "../chat/api"
 
 /** One speech recognition model, as audio.cpp's catalog row offers it. */
@@ -53,10 +53,7 @@ function toSpeechModel(row: LocalRow): LocalSpeechModel | null {
 }
 
 /** Empty where no audio.cpp shipped, or it cannot transcribe. */
-export async function getLocalSpeechModels(
-  signal?: AbortSignal
-): Promise<LocalSpeechModel[]> {
-  const catalog = await getModelCatalog(signal)
+export function localSpeechModels(catalog: ModelCatalog): LocalSpeechModel[] {
   return (catalog.rows ?? [])
     .filter((row) => row.selectable_for.includes("speech_to_text"))
     .map(toSpeechModel)
