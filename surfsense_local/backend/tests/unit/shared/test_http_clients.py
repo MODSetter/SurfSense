@@ -25,6 +25,7 @@ OPENS_A_CLIENT = {"AsyncClient", "Client", "request", "stream"} | {
 # The installed app reaches the internet alone through these, as the proxy intends.
 INTERNET_ONLY = {
     "modules/agent/plugin_tools/stop_plugin_calls.py",
+    "modules/documents/web_sources/web_search/host_only_client.py",
     "modules/embedding/huggingface/hub.py",
     "modules/jobs/packs/delivery/pack_request.py",
     "modules/license/renewal/renewed_file.py",
