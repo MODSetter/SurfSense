@@ -1,6 +1,8 @@
 """OCR-first on scans: which pages its text stands for, how that text reads, and
 which pages still go to Docling. No OCR runs: pages are made of boxes."""
 
+import threading
+import time
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
@@ -13,7 +15,7 @@ from worker.ingestion.pdf_reading import ocr_first
 from worker.ingestion.pdf_reading.ocr_kept import forget_reading
 from worker.ingestion.pdf_text_layer import LayerPage, TextLayer
 from worker.ingestion.pdf_text_layer.page_triage import PageKind
-from worker.ingestion.scan_ocr import switch
+from worker.ingestion.scan_ocr import pages_at_once, switch, vision
 from worker.ingestion.scan_ocr.frames import Frame
 from worker.ingestion.scan_ocr.page import Line, OcrPage, PageVerdict, Word
 from worker.ingestion.scan_ocr.upright import read_upright
@@ -157,6 +159,33 @@ def test_a_wide_gap_starts_a_paragraph() -> None:
 
     assert "line 3.\n\nSecond paragraph line 0." in text
     assert "line 0.\nFirst paragraph line 1." in text
+
+
+def test_vision_reads_one_page_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Concurrent Vision requests deadlock on macOS 27, so its cap is one
+    however many pages the machine could read at once."""
+    monkeypatch.setattr(pages_at_once, "at_once", lambda: 4)
+    lock = threading.Lock()
+    reading = 0
+    peak = 0
+
+    def recognise(frame: Frame) -> OcrPage:
+        nonlocal reading, peak
+        with lock:
+            reading += 1
+            peak = max(peak, reading)
+        time.sleep(0.05)
+        with lock:
+            reading -= 1
+        return OcrPage(40, 20, (), frame.ink, "auto")
+
+    monkeypatch.setattr(vision, "_recognise", recognise)
+    frames = [Frame(n, Image.new("L", (40, 20), 255), 0.5) for n in range(1, 5)]
+
+    read = list(vision.VisionOcr().read(frames))
+
+    assert [frame.number for frame, _ in read] == [1, 2, 3, 4]
+    assert peak == 1
 
 
 def test_the_switch_picks_the_reader_and_is_off_when_unclear(
