@@ -623,7 +623,7 @@ describe("adding sources from the web", () => {
 
     expect(
       await within(dialog).findByText(
-        "Web search is off until you add a SearXNG server in Settings › Network. You can still paste links to add."
+        "Web search is off until you add a SearXNG server or turn on WebRouter in Settings › Network. You can still paste links to add."
       )
     ).toBeTruthy()
   })
