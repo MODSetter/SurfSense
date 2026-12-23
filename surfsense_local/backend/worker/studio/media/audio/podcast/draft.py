@@ -1,4 +1,5 @@
 import logging
+import re
 from dataclasses import dataclass
 
 from modules.artifacts.podcast.brief import PodcastBrief
@@ -100,21 +101,115 @@ def _continuity(recap: str | None) -> str:
 
 
 def parse(raw: str, brief: PodcastBrief) -> list[Turn]:
-    """The segment's lines, each mapped to a cast member; lines for nobody drop."""
-    by_name = {
-        speaker.name.lower(): slot for slot, speaker in enumerate(brief.speakers, 1)
-    }
+    """The segment's lines, each mapped to a cast member; lines for nobody drop.
+
+    A small local model often answers with the dialogue itself, as
+    ``**Host:** ...`` lines, instead of the JSON asked for, and under
+    deterministic decoding the repair retry repeats that reply byte for
+    byte. Those lines are usable as they stand, so they are read directly
+    when the JSON holds no turn.
+    """
+    by_label = _by_label(brief)
     turns = []
-    for entry in as_list(parse_json(raw).get("turns")):
+    try:
+        entries = as_list(parse_json(raw).get("turns"))
+    except ValueError:
+        entries = []
+    for entry in entries:
         if not isinstance(entry, dict):
             continue
-        slot = _slot(entry.get("speaker"), by_name)
+        slot = _slot(entry.get("speaker"), by_label, len(brief.speakers))
         text = as_text(entry.get("text"))
         if slot is not None and text:
             turns.append(Turn(slot, text))
     if not turns:
+        turns = _salvage(raw, by_label)
+    if not turns:
         raise ValueError("the segment came back without dialogue")
     return turns
+
+
+def _by_label(brief: PodcastBrief) -> dict[str, int]:
+    """Cast slots by the labels a reply may use: the name, or a lone role."""
+    by_label = {
+        speaker.name.lower(): slot for slot, speaker in enumerate(brief.speakers, 1)
+    }
+    roles: dict[str, int | None] = {}
+    for slot, speaker in enumerate(brief.speakers, 1):
+        for label in {
+            speaker.role.value,
+            speaker.role.value.replace("cohost", "co-host"),
+        }:
+            roles[label] = slot if label not in roles else None
+    for label, slot in roles.items():
+        if slot is not None:
+            by_label.setdefault(label, slot)
+    return by_label
+
+
+# One spoken line as a model writes it without JSON: an optional bullet or
+# quote mark, the speaker's label in optional bold, a colon, the line.
+_SPOKEN_LINE = re.compile(
+    r"^\s*(?:[-*>]\s*)?(\*{0,2})([^:*\uff1a\n]{1,40}?)(\*{0,2})"
+    r"\s*[:\uff1a]\s*\*{0,2}\s*(.*?)\s*$"
+)
+
+
+def _salvage(raw: str, by_label: dict[str, int]) -> list[Turn]:
+    """Dialogue lines a non-JSON reply already holds, strangers dropped.
+
+    A line with no label of its own continues the open turn, so a reply
+    wrapped across lines keeps every sentence; a stranger's labelled line
+    closes the turn, and its own continuations drop with it. A label alone
+    on a line opens its turn for the lines that follow.
+    """
+    turns: list[Turn] = []
+    open_turn = False
+    for line in raw.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith(("```", "~~~")):
+            # A fence is structure, not speech: it closes the open turn so
+            # the marker and any commentary after it stay out.
+            open_turn = False
+            continue
+        match = _SPOKEN_LINE.match(line)
+        label = match.group(2).strip() if match else ""
+        slot = by_label.get(label.lower()) if match else None
+        if slot is not None:
+            text = match.group(4).removesuffix("**").strip()
+            turns.append(Turn(slot, text))
+            open_turn = True
+        elif match and _is_stranger_label(match, label):
+            # Another speaker, not a sentence: "Narrator: ..." drops, and
+            # so does what continues it.
+            open_turn = False
+        elif open_turn and turns:
+            continuation = stripped.removeprefix(">").strip()
+            last = turns[-1]
+            turns[-1] = Turn(
+                last.speaker,
+                f"{last.text} {continuation}" if last.text else continuation,
+            )
+    return [turn for turn in turns if turn.text]
+
+
+def _is_stranger_label(match: re.Match[str], label: str) -> bool:
+    """Whether an unknown label opens somebody else's turn.
+
+    Bold is explicit speaker formatting, so a bold stranger closes the
+    turn however long the name. A plain short label does too, unless what
+    follows starts lower-case -- "Note: this clause ..." is a wrapped
+    sentence continuing, not a speaker. A plain long prefix is prose with
+    a colon in it, and likewise continues the turn.
+    """
+    if match.group(1) or match.group(3):
+        return True
+    if len(label.split()) > 3:
+        return False
+    text = match.group(4).removesuffix("**").strip()
+    return not text[:1].islower()
 
 
 def recap(turns: list[Turn], brief: PodcastBrief) -> str | None:
@@ -159,10 +254,10 @@ def _draft_one(
         ) from error
 
 
-def _slot(value: object, by_name: dict[str, int]) -> int | None:
-    """Accepts the slot number, the number as text, or the speaker's name."""
+def _slot(value: object, by_label: dict[str, int], cast: int) -> int | None:
+    """Accepts the slot number, the number as text, the name, or the role."""
     text = as_text(value)
     if text.isdigit():
         slot = int(text)
-        return slot if 1 <= slot <= len(by_name) else None
-    return by_name.get(text.lower())
+        return slot if 1 <= slot <= cast else None
+    return by_label.get(text.lower())

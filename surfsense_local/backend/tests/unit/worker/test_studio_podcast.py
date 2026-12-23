@@ -104,6 +104,71 @@ def test_turns_are_attributed_by_slot_or_name_and_strangers_are_dropped() -> Non
         draft.parse('{"turns": [{"speaker": 9, "text": "x"}]}', BRIEF)
 
 
+def test_dialogue_written_without_json_is_read_as_it_stands() -> None:
+    """A small local model answers with ``**Sam:**`` lines instead of JSON,
+    and a deterministic retry would repeat them byte for byte, so the lines
+    themselves are the segment. Labels may be the name or the role; a line
+    for nobody in the cast drops, as in the JSON form."""
+    raw = (
+        "Here is the segment:\n"
+        "**Sam:** Welcome back.\n"
+        "Expert: Glad to be here.\n"
+        "**Narrator:** Meanwhile.\n"
+        "- Lee: Let us start.\n"
+    )
+    turns = draft.parse(raw, BRIEF)
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Welcome back."),
+        (2, "Glad to be here."),
+        (2, "Let us start."),
+    ]
+    # The role also attributes a JSON turn whose speaker is not a name.
+    assert draft.parse('{"turns": [{"speaker": "host", "text": "Hi."}]}', BRIEF) == [
+        draft.Turn(1, "Hi.")
+    ]
+    with pytest.raises(ValueError, match="dialogue"):
+        draft.parse("The hosts discuss the sources at length.", BRIEF)
+
+
+def test_wrapped_dialogue_lines_keep_their_continuations() -> None:
+    """A turn wrapped onto the next line keeps that sentence instead of
+    silently losing it, a label alone opens its turn, and a stranger's
+    continuation drops with the stranger."""
+    raw = (
+        "**Sam:** First point.\n"
+        "It continues here.\n"
+        "**Narrator:** Meanwhile.\n"
+        "This belongs to nobody.\n"
+        "Lee:\n"
+        "Glad to be here.\n"
+    )
+    turns = draft.parse(raw, BRIEF)
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "First point. It continues here."),
+        (2, "Glad to be here."),
+    ]
+    # A bold stranger label is a boundary however long the name, while a
+    # plain colon prefix on a wrapped sentence stays part of the turn.
+    turns = draft.parse(
+        "**Sam:** First point.\n"
+        "Note: this clause continues the sentence.\n"
+        "**Dr Jane Mary Smith:** Uninvited speech.\n"
+        "Lee: Hello.\n",
+        BRIEF,
+    )
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "First point. Note: this clause continues the sentence."),
+        (2, "Hello."),
+    ]
+    # A fence closes the turn, so the closing marker and the model's
+    # commentary after it never enter the transcript.
+    turns = draft.parse("```\nSam: Hi.\nLee: Hello.\n```\nHope this helps.\n", BRIEF)
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Hi."),
+        (2, "Hello."),
+    ]
+
+
 def test_the_recap_is_the_tail_of_the_dialogue_by_name() -> None:
     """Continuity costs at most RECAP_CHARS of context per segment."""
     assert draft.recap([], BRIEF) is None
