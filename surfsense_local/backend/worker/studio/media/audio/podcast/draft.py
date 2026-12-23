@@ -154,9 +154,6 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
 
     known_patterns = header(text=True)
     header_patterns = header(text=False)
-    # The brief caps names at 40 characters, but a longer label still must not
-    # merge into the previous turn; the rejection rules below decide.
-    unknown = re.compile(r"\s*\**\s*([^\n:]{1,200}?)\s*\*{0,2}\s*:\*{0,2}(?:\s*\S.*)?$")
     # JSON structure, not a bracketed cue like [laughs] or [Intro music].
     json_like = re.compile(r'^\s*(?:\{\s*"|\[\s*[\{\]"]|"[\w ]+"\s*:)')
     entries: list[list] = []
@@ -200,19 +197,20 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
             continue
         if json_like.match(stripped):
             return []  # a JSON fragment, not dialogue: let the repair retry run
-        if ":" in stripped:  # without a colon the pattern can only backtrack
-            unknown_match = unknown.match(stripped)
-            if unknown_match:
-                label = unknown_match.group(1).strip().strip("*").strip()
-                first_alpha = next((c for c in label if c.isalpha()), "")
-                # Caseless scripts (CJK, Hebrew, Arabic) have no uppercase to
-                # test; English continuation prose never contains them, so
-                # their presence marks a foreign-script header.
-                caseless_script = any(
-                    c.isalpha() and not (c.isupper() or c.islower()) for c in label
-                )
-                if first_alpha.isupper() or caseless_script:
-                    return []
+        label_at = stripped.find(":")
+        if label_at > 0:
+            # Split, do not regex: overlapping whitespace quantifiers backtrack
+            # badly, and no length cap can stand in for the rejection rules.
+            label = stripped[:label_at].strip().strip("*").strip()
+            first_alpha = next((c for c in label if c.isalpha()), "")
+            # Caseless scripts (CJK, Hebrew, Arabic) have no uppercase to
+            # test; English continuation prose never contains them, so
+            # their presence marks a foreign-script header.
+            caseless_script = any(
+                c.isalpha() and not (c.isupper() or c.islower()) for c in label
+            )
+            if first_alpha.isupper() or caseless_script:
+                return []
         if current is not None:
             current[1].append(stripped)
     return [Turn(slot, " ".join(parts)) for slot, parts in entries if parts]

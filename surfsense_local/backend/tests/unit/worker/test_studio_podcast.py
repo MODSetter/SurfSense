@@ -234,6 +234,7 @@ def test_salvage_stays_fast_on_long_leading_whitespace() -> None:
     started = time.monotonic()
     draft.parse("Sam: Hi.\n" + " " * 2000 + "Lee: Bye.", BRIEF)
     draft.parse("Sam: Hi.\nx" + " " * 4000 + "x\nLee: Bye.", BRIEF)
+    draft.parse("Sam: Hi.\nx" + " " * 4000 + "x: tail\nLee: Bye.", BRIEF)
     assert time.monotonic() - started < 2
 
 
@@ -276,6 +277,14 @@ def test_salvage_rejects_long_unknown_speakers() -> None:
     """A label past the brief's 40-char limit rejects instead of merging into the prior turn."""
     label = "Professor Maximilian Alexander Montgomery III"
     assert len(label) > 40
+    with pytest.raises(ValueError, match="dialogue"):
+        draft.parse(f"Sam: Hi.\n{label}: Hello.\nLee: Bye.", BRIEF)
+
+
+def test_salvage_rejects_capitalized_labels_of_any_length() -> None:
+    """There is no length cap: a capitalized label past 200 chars still rejects."""
+    label = "Dr " + "Very " * 60 + "Long"
+    assert len(label) > 200
     with pytest.raises(ValueError, match="dialogue"):
         draft.parse(f"Sam: Hi.\n{label}: Hello.\nLee: Bye.", BRIEF)
 
