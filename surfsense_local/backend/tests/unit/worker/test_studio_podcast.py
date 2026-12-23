@@ -210,9 +210,11 @@ def test_salvage_rejects_multiword_unknown_speakers() -> None:
 
 
 def test_salvage_rejects_unknown_speakers_in_caseless_scripts() -> None:
-    """A one-word caseless label (no uppercase to test) is a header, not prose."""
+    """Caseless labels, one word or several, are headers, not English prose."""
     with pytest.raises(ValueError, match="dialogue"):
         draft.parse("Sam: Hi.\n李:你好.\nLee: Bye.", BRIEF)
+    with pytest.raises(ValueError, match="dialogue"):
+        draft.parse("Sam: Hi.\nשלום עולם: מה שלומך.\nLee: Bye.", BRIEF)  # noqa: RUF001
 
 
 def test_salvage_never_raises_on_casefold_mismatch() -> None:

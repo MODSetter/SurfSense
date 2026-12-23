@@ -183,10 +183,13 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
         if unknown_match:
             label = unknown_match.group(1).strip().strip("*").strip()
             first_alpha = next((c for c in label if c.isalpha()), "")
-            caseless = bool(first_alpha) and not (
-                first_alpha.isupper() or first_alpha.islower()
+            # Caseless scripts (CJK, Hebrew, Arabic) have no uppercase to test;
+            # English continuation prose never contains them, so their presence
+            # marks a foreign-script header.
+            caseless_script = any(
+                c.isalpha() and not (c.isupper() or c.islower()) for c in label
             )
-            if first_alpha.isupper() or (caseless and " " not in label):
+            if first_alpha.isupper() or caseless_script:
                 return []
         if current is not None:
             current[1].append(stripped)
