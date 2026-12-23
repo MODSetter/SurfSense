@@ -12,14 +12,18 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from modules.agent.tool_endpoint.tool import ToolCallError, ToolResult
+from modules.artifacts.models import Artifact
+from modules.documents.models import Document, DocumentStatus
 
 if TYPE_CHECKING:
     from modules.agent.tool_endpoint.turn_scope import TurnScope
 
 FAILED_RUNS = 3
+_ENDED = (DocumentStatus.READY, DocumentStatus.FAILED, DocumentStatus.CANCELLED)
 
 Run = Callable[[Session, "TurnScope", dict[str, Any]], str | ToolResult]
 
@@ -51,7 +55,7 @@ class _Turn:
     # Runs under way, each of which may yet fail.
     running: int = 0
     # Artifacts still being made when their call answered: no call sees them fail.
-    queued: set[int] = field(default_factory=set)
+    queued: dict[int, Runs] = field(default_factory=dict)
 
 
 # A new turn drops the thread's entries, so a run still going from the last one
@@ -72,26 +76,38 @@ def begin_turn(thread_id: int) -> None:
 
 
 def note_queued(runs: Runs, thread_id: int, artifact_id: int) -> None:
-    """A run whose call answered before it ended, to settle with `settle_queued`."""
+    """A run whose call answered before it ended: if it fails, it counts before the limit's next run."""
     with _guard:
-        _turns.setdefault((runs.limit, thread_id), _Turn()).queued.add(artifact_id)
+        _turns.setdefault((runs.limit, thread_id), _Turn()).queued[artifact_id] = runs
 
 
-def queued_runs(runs: Runs, thread_id: int) -> frozenset[int]:
+def _settle_queued(session: Session, key: tuple[str, int]) -> None:
+    """Queued runs that have ended; one that failed counts as if its call had seen it."""
     with _guard:
-        turn = _turns.get((runs.limit, thread_id))
-        return frozenset(turn.queued) if turn is not None else frozenset()
-
-
-def settle_queued(runs: Runs, thread_id: int, artifact_id: int, failed: bool) -> None:
-    """A queued run has ended; one that failed counts as if its call had seen it."""
+        turn = _turns.get(key)
+        queued = tuple(turn.queued) if turn is not None else ()
+    if turn is None or not queued:
+        return
+    statuses = dict(
+        session.execute(
+            select(Artifact.id, Document.status)
+            .join(Document, Artifact.document_id == Document.id)
+            .where(Artifact.id.in_(queued))
+        )
+        .tuples()
+        .all()
+    )
+    session.commit()
     with _guard:
-        turn = _turns.get((runs.limit, thread_id))
-        if turn is None or artifact_id not in turn.queued:
-            return
-        turn.queued.discard(artifact_id)
-        if failed:
-            turn.failed.append(runs)
+        for artifact_id in queued:
+            status = statuses.get(artifact_id)
+            # A deleted one has ended too, and no one saw it fail.
+            if status is not None and status not in _ENDED:
+                continue
+            # Gone when a call running beside this one settled it first.
+            runs = turn.queued.pop(artifact_id, None)
+            if runs is not None and status is DocumentStatus.FAILED:
+                turn.failed.append(runs)
         _guard.notify_all()
 
 
@@ -114,6 +130,7 @@ def stop_after_three_failures(run: Run, runs: Runs) -> Run:
         session: Session, scope: "TurnScope", arguments: dict[str, Any]
     ) -> str | ToolResult:
         key = (runs.limit, scope.thread_id)
+        _settle_queued(session, key)
         with _guard:
             # opencode runs a step's calls at once: no more run than may still fail.
             while True:
