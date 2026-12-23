@@ -141,34 +141,39 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
     if not names:
         return []
     alternation = "|".join(re.escape(name) for name in names)
-    known = re.compile(
-        r"\s*\**\s*\[?(" + alternation + r")\]?\s*\*{0,2}\s*:\*{0,2}\s*(.+?)\s*\**\s*$",
-        re.IGNORECASE,
-    )
-    header_only = re.compile(
-        r"\s*\**\s*\[?(" + alternation + r")\]?\s*\*{0,2}\s*:\*{0,2}\s*$",
-        re.IGNORECASE,
-    )
+
+    def header(text: bool) -> list[re.Pattern]:
+        """Literal roster names first, then bracket aliases, so an alias never overrides one."""
+        tail = r"\s*\*{0,2}\s*:\*{0,2}\s*" + (r"(.+?)\s*\**\s*$" if text else r"$")
+        return [
+            re.compile(r"\s*\**\s*(" + alternation + r")" + tail, re.IGNORECASE),
+            re.compile(r"\s*\**\s*\[(" + alternation + r")\]" + tail, re.IGNORECASE),
+        ]
+
+    known_patterns = header(text=True)
+    header_patterns = header(text=False)
     unknown = re.compile(r"\s*\**\s*([^\n:]{1,40}?)\s*\*{0,2}\s*:\*{0,2}(?:\s*\S.*)?$")
     # JSON structure, not a bracketed cue like [laughs] or [Intro music].
     json_like = re.compile(r'^\s*(?:\{\s*"|\[\s*[\{\]"]|"[\w ]+"\s*:)')
     entries: list[list] = []
     current: list | None = None
-    in_fence = False
+    fence: str | None = None
     for line in raw.splitlines():
         stripped = line.strip()
-        if stripped.startswith(("```", "~~~")):
-            if in_fence:
+        marker = re.match(r"(`{3,}|~{3,})", stripped)
+        if marker:
+            run = marker.group(1)
+            if fence is None:
+                fence = run
+            elif run[0] == fence[0] and len(run) >= len(fence) and not stripped[len(run):].strip():
+                fence = None
                 current = None  # the active speaker does not outlive a closed fence
-            in_fence = not in_fence
             continue
         if not stripped:
             continue
-        if json_like.match(stripped):
-            return []  # a JSON fragment, not dialogue: let the repair retry run
         if re.fullmatch(r'[\[\]{},:"]+', stripped):
             continue
-        match = header_only.match(line)
+        match = next((m for pat in header_patterns if (m := pat.match(line))), None)
         if match:
             slot = by_name.get(match.group(1).lower())
             if slot is None:
@@ -176,7 +181,7 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
             current = [slot, []]
             entries.append(current)
             continue
-        match = known.match(line)
+        match = next((m for pat in known_patterns if (m := pat.match(line))), None)
         if match:
             slot = by_name.get(match.group(1).lower())
             if slot is None:
@@ -185,6 +190,8 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
             current = [slot, [text] if text else []]
             entries.append(current)
             continue
+        if json_like.match(stripped):
+            return []  # a JSON fragment, not dialogue: let the repair retry run
         unknown_match = unknown.match(line)
         if unknown_match:
             label = unknown_match.group(1).strip().strip("*").strip()

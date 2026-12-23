@@ -216,6 +216,30 @@ def test_salvage_keeps_bracketed_cues_and_names() -> None:
     assert [(turn.speaker, turn.text) for turn in turns] == [(1, "Hi.")]
 
 
+def test_salvage_prefers_literal_names_over_bracket_aliases() -> None:
+    """With [Sam] and Sam both on the roster, [Sam]: maps to [Sam], not Sam."""
+    turns = draft._salvage("Lee: Intro.\n[Sam]: Hi.", BRIEF, {"[sam]": 1, "sam": 2, "lee": 3})
+    assert [(turn.speaker, turn.text) for turn in turns] == [(3, "Intro."), (1, "Hi.")]
+
+
+def test_salvage_fence_must_close_with_the_same_marker() -> None:
+    """A shorter fence inside a longer one neither closes it nor drops wrapped lines."""
+    turns = draft.parse(
+        "````\nSam: The result is\n```\nnot statistically significant.\nLee: Agreed.\n````",
+        BRIEF,
+    )
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "The result is not statistically significant."),
+        (2, "Agreed."),
+    ]
+
+
+def test_salvage_recovers_quoted_roster_names_before_the_json_guard() -> None:
+    """A roster name containing quotes is a header, not a JSON key line."""
+    turns = draft._salvage('"Sam": Hi.', BRIEF, {'"sam"': 1})
+    assert [(turn.speaker, turn.text) for turn in turns] == [(1, "Hi.")]
+
+
 def test_salvage_drops_commentary_after_a_closed_fence() -> None:
     """Text after the closing fence is not appended to the last speaker."""
     turns = draft.parse(
