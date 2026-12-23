@@ -360,6 +360,39 @@ def test_code_that_fits_keeps_its_lines() -> None:
     assert fitted_lines(code, 400, "Courier", 8) == code
 
 
+def _drawn_rows(data: bytes) -> int:
+    """How far the text on the first page reaches down, in lines of code."""
+    with pdfium.lock:
+        pdf = pypdfium2.PdfDocument(data)
+        try:
+            text = pdf[0].get_textpage()
+            boxes = [
+                text.get_charbox(at, loose=True)
+                for at in range(text.count_chars())
+                if text.get_text_range(at, 1).strip()
+            ]
+            leading = 8.8
+            top, bottom = max(box[1] for box in boxes), min(box[1] for box in boxes)
+            return round((top - bottom) / leading) + 1
+        finally:
+            pdf.close()
+
+
+def test_a_code_line_is_measured_in_the_font_that_draws_it() -> None:
+    """Kana on another line sets the Han characters in a font with narrower
+    punctuation, in which this line fits."""
+    line = "\u4f8b\uff61" * 30
+
+    assert _drawn_rows(markdown_to_pdf(f"```\n\u3042\n{line}\n```\n", {})) == 2
+
+
+def test_an_indent_wider_than_the_page_leaves_no_blank_line_in_the_pdf() -> None:
+    """The text starts at the left, on the line right after the one before it."""
+    markdown = f"```\nfirst\n{' ' * 120}second\n```\n"
+
+    assert _drawn_rows(markdown_to_pdf(markdown, {})) == 2
+
+
 def test_a_quote_inside_a_list_renders_in_both_formats() -> None:
     """A quote nested in a list item keeps its text in Word and in the PDF."""
     markdown = "- Point\n  > Quoted in the point\n  > - with a list\n- Next\n"
