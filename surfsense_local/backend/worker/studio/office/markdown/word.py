@@ -90,7 +90,9 @@ class _Writer:
         first = kind if level == 1 else f"{kind} {level}"
         rest = "List Continue" if level == 1 else f"List Continue {level}"
         num_id = (
-            self._restarted_numbering(first, own_counter=depth > _LIST_DEPTH)
+            self._restarted_numbering(
+                first, block.start, own_counter=depth > _LIST_DEPTH
+            )
             if block.ordered
             else None
         )
@@ -108,8 +110,8 @@ class _Writer:
                 else:
                     self.block(child, depth)
 
-    def _restarted_numbering(self, style: str, own_counter: bool) -> int:
-        """A numbering of its own from 1: the style's shared one counts on across lists.
+    def _restarted_numbering(self, style: str, start: int, own_counter: bool) -> int:
+        """A numbering of its own from `start`: the style's shared one counts on across lists.
 
         `own_counter` is for a list deeper than the styles go: it shares its style
         with an enclosing list, and every w:num on one abstract list shares a counter.
@@ -120,7 +122,7 @@ class _Writer:
         if own_counter:
             abstract_id = _copied_abstract_list(numbering, abstract_id)
         num = numbering.add_num(abstract_id)
-        num.add_lvlOverride(ilvl=0).add_startOverride(1)
+        num.add_lvlOverride(ilvl=0).add_startOverride(start)
         return num.numId
 
     def _table(self, table: Table) -> None:
