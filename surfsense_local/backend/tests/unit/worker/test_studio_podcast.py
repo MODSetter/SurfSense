@@ -177,6 +177,12 @@ def test_salvage_rejects_unknown_speakers_beyond_latin1() -> None:
         draft.parse("Sam: Hi.\nМария:Привет.\nLee: Bye.", BRIEF)  # noqa: RUF001
 
 
+def test_salvage_rejects_unknown_speakers_in_greek() -> None:
+    """Greek capitals reject like Cyrillic ones: the check is Unicode case."""
+    with pytest.raises(ValueError, match="dialogue"):
+        draft.parse("Sam: Hi.\nΓιάννης: Outside cast.\nLee: Bye.", BRIEF)  # noqa: RUF001
+
+
 def test_salvage_ignores_code_fences() -> None:
     """Fence delimiters (backtick or tilde) never reach a turn."""
     turns = draft.parse("```\nSam: Hi.\nLee: Hello.\n```", BRIEF)
