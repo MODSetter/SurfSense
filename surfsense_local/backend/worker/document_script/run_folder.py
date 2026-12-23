@@ -13,6 +13,10 @@ TEMPLATE_STEM = "template"
 # The documents skill's helper, copied beside every script so it can
 # `from surfsense_docs import Doc` (modules/agent/skills/surfsense-documents).
 HELPER = Path(__file__).with_name("surfsense_docs.py")
+# Copied with it: the PDF builder's fonts, for text outside Latin-1.
+HELPER_FONTS = (
+    Path(__file__).parents[1] / "studio" / "office" / "markdown" / "pdf_fonts.py"
+)
 
 
 def prepare_run_folder(
@@ -25,7 +29,8 @@ def prepare_run_folder(
     """
     (folder / IMAGES_FOLDER).mkdir(parents=True)
     (folder / SCRIPT_NAME).write_text(script, encoding="utf-8")
-    shutil.copyfile(HELPER, folder / HELPER.name)
+    for helper in (HELPER, HELPER_FONTS):
+        shutil.copyfile(helper, folder / helper.name)
     for name, source in images.items():
         shutil.copyfile(source, folder / IMAGES_FOLDER / f"{name}.png")
     if template is None:

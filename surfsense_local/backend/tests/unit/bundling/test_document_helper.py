@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from worker.document_script.run_folder import HELPER
+from worker.document_script.run_folder import HELPER, HELPER_FONTS
 
 pytestmark = pytest.mark.unit
 
@@ -19,3 +19,15 @@ def test_the_worker_bundles_the_helper_where_the_run_folder_copies_it_from() -> 
     assert HELPER.is_file()
     assert '"worker" / "document_script" / "surfsense_docs.py"' in inputs
     assert HELPER.parent.as_posix().endswith("worker/document_script")
+
+
+def test_the_worker_bundles_the_helpers_fonts_beside_the_pdf_builder() -> None:
+    """The run folder copies them by path too, so every render needs them."""
+    inputs = (BUNDLING / "worker_inputs.py").read_text(encoding="utf-8")
+
+    assert HELPER_FONTS.is_file()
+    assert (
+        '"worker" / "studio" / "office" / "markdown" / "pdf_fonts.py"),\n'
+        '            "worker/studio/office/markdown",'
+    ) in inputs
+    assert HELPER_FONTS.parent.as_posix().endswith("worker/studio/office/markdown")

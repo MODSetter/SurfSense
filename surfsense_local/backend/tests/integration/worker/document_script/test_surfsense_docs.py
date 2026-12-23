@@ -11,6 +11,7 @@ import pytest
 from PIL import Image
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
+from pypdf import PdfReader
 
 from worker.document_script.run import run_document_script
 
@@ -63,6 +64,69 @@ def test_a_pdf_keeps_the_sources_characters_and_lists_the_rows_in_order() -> Non
     assert "Elm Road & Co <garden>" in text
     for before, after in (("Hand tools", "Total"), ("1,950", "Water, each month")):
         assert text.index(before) < text.index(after)
+
+
+def test_letters_outside_latin_1_reach_every_part_of_a_pdf() -> None:
+    """Helvetica draws a box for each of them.
+
+    No text is one ideograph alone: on a computer with no CJK font pdfium reads
+    nothing back from it.
+    """
+    script = """\
+from surfsense_docs import Doc
+
+doc = Doc("Отчёт за год", subtitle="Для комитета")
+doc.heading("Бюджет", level=3)
+doc.paragraph("Открытие **12 апреля**, Καλημέρα, 中文报告")
+doc.bullets(["日本語のレポート"])
+doc.numbered(["한국어 보고서"])
+doc.table(["Статья", "数值"], [["Почва", "מים"]], total=["Итого", "450"], bold_total=True)
+doc.save()
+"""
+    text, _ = _pdf_text_and_size(_render("document.pdf", script))
+
+    assert "■" not in text
+    for written in (
+        "Отчёт за год",
+        "Для комитета",
+        "Бюджет",
+        "Открытие 12 апреля, Καλημέρα, 中文报告",
+        "日本語のレポート",
+        "한국어 보고서",
+        "Статья",
+        "数值",
+        "Почва",
+        "Итого",
+    ):
+        assert written in text
+
+
+@pytest.mark.parametrize(
+    ("part", "face"),
+    [
+        ('doc.paragraph("Почва")', "DejaVuSans"),
+        ('doc.paragraph("**Почва**")', "DejaVuSans-Bold"),
+        ('doc.paragraph("*Почва*")', "DejaVuSans-Oblique"),
+        ('doc.heading("Почва")', "DejaVuSans-Bold"),
+        ('doc.table(["Почва"], [["1"]])', "DejaVuSans-Bold"),
+        # DejaVu Sans has no slanted Arabic.
+        ('doc.paragraph("*تقرير*")', "DejaVuSans"),
+        ('doc.paragraph("***تقرير***")', "DejaVuSans-Bold"),
+    ],
+)
+def test_bold_and_italic_outside_latin_1_keep_their_face(part: str, face: str) -> None:
+    """Changing the font for a letter does not lose how its text is set."""
+    script = (
+        f'from surfsense_docs import Doc\ndoc = Doc("Report")\n{part}\ndoc.save()\n'
+    )
+
+    page = PdfReader(BytesIO(_render("document.pdf", script))).pages[0]
+
+    fonts = {
+        str(font["/BaseFont"]).split("+")[-1]
+        for font in page["/Resources"]["/Font"].values()
+    }
+    assert {name for name in fonts if name.startswith("DejaVu")} == {face}
 
 
 def test_letter_pages_are_us_letter_in_a_pdf_and_a_word_document() -> None:
