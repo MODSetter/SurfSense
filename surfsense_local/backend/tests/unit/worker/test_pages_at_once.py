@@ -17,6 +17,7 @@ def _frame(number: int) -> Frame:
 
 
 def test_width_one_never_overlaps_and_preserves_order() -> None:
+    """Width 1 serializes reads (Vision on macOS 27) and keeps page order."""
     active = 0
     peak = 0
     lock = threading.Lock()
