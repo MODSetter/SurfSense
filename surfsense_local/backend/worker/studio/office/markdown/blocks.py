@@ -34,6 +34,9 @@ class ListBlock:
     ordered: bool
     # Each item is its own blocks: a paragraph, then any nested list.
     items: tuple[tuple["Block", ...], ...]
+    # An ordered list's first number: a table or code between steps ends the
+    # list, and the next one opens at 2 or 3.
+    start: int = 1
 
 
 @dataclass(frozen=True)

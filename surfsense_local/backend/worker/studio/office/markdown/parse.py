@@ -51,7 +51,8 @@ def _block(node: SyntaxTreeNode) -> list[Block]:
             return _paragraph(node.children[0])
         case "bullet_list" | "ordered_list":
             items = tuple(tuple(_blocks(item.children)) for item in node.children)
-            return [ListBlock(node.type == "ordered_list", items)]
+            start = int(node.attrs.get("start", 1))
+            return [ListBlock(node.type == "ordered_list", items, start)]
         case "table":
             return [_table(node)]
         case "fence" if node.info.strip().lower() == "chart":

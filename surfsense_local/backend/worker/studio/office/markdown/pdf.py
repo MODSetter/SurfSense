@@ -7,9 +7,15 @@ from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, StyleSheet1, getSampleStyleSheet
+from reportlab.lib.styles import (
+    ListStyle,
+    ParagraphStyle,
+    StyleSheet1,
+    getSampleStyleSheet,
+)
 from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import (
     Flowable,
     HRFlowable,
@@ -48,6 +54,8 @@ _WIDTH = A4[0] - 2 * _MARGIN
 # Room left under a figure for its caption, so the two share a page.
 _HEIGHT = A4[1] - 2 * _MARGIN - 2 * cm
 _QUOTE_INDENT = 1 * cm
+# Points kept clear between a list number and its text.
+_NUMBER_GAP = 4
 # Narrower columns than this wrap a word a letter at a time; a wider table is
 # set as several, each repeating the first column so its rows stay named.
 _MIN_COLUMN = 1.5 * cm
@@ -70,6 +78,13 @@ def markdown_to_pdf(markdown: str, figures: Mapping[str, Path]) -> bytes:
         bottomMargin=_MARGIN,
     ).build(story or [Spacer(1, 1)])
     return buffer.getvalue()
+
+
+def _number_indent(last: int) -> float:
+    """ReportLab's own list indent, or more when the last number would run into the text."""
+    style = ListStyle("Numbers")
+    width = stringWidth(str(last), style.bulletFontName, style.bulletFontSize)
+    return max(style.leftIndent, width + _NUMBER_GAP)
 
 
 class _Story:
@@ -127,11 +142,16 @@ class _Story:
         if self._nesting >= _MAX_NESTING:
             return [flowable for item in block.items for flowable in self.blocks(item)]
         items = [ListItem(self._nested([item])) for item in block.items]
+        if not block.ordered:
+            return [ListFlowable(items, bulletType="bullet")]
+        # ReportLab draws no number for 0, so a list from 0 starts at 1.
+        start = block.start or 1
         return [
             ListFlowable(
                 items,
-                bulletType="1" if block.ordered else "bullet",
-                start=1 if block.ordered else None,
+                bulletType="1",
+                start=start,
+                leftIndent=_number_indent(start + len(items) - 1),
             )
         ]
 

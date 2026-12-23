@@ -211,6 +211,44 @@ def test_a_list_nested_past_the_third_level_leaves_its_parents_count_alone() -> 
     }
 
 
+def test_a_numbered_list_starts_at_the_number_the_markdown_gives_it() -> None:
+    """Steps parted by a code block or a table keep their numbers in both formats."""
+    markdown = (
+        "1. Install the agent\n\n"
+        "```\nbrew install agent\n```\n\n"
+        "2. Pick a plan\n\n"
+        "| Plan | Cost |\n|---|---|\n| Pro | 10 |\n\n"
+        "3. Restart\n4. Verify\n"
+    )
+
+    shown = _shown_numbers(_word(markdown_to_word(markdown, {})))
+    text = " ".join(pdf_text(markdown_to_pdf(markdown, {})).split())
+
+    assert shown == {
+        "Install the agent": 1,
+        "Pick a plan": 2,
+        "Restart": 3,
+        "Verify": 4,
+    }
+    for step, number in shown.items():
+        assert f"{number} {step}" in text
+
+
+def test_a_long_list_number_does_not_run_into_its_text_in_the_pdf() -> None:
+    """The list indent grows with the width of its last number."""
+    data = markdown_to_pdf("2026. First step\n", {})
+
+    with pdfium.lock:
+        pdf = pypdfium2.PdfDocument(data)
+        page = pdf[0].get_textpage()
+        text = page.get_text_range()
+        number_right = page.get_charbox(text.index("2026") + 3)[2]
+        step_left = page.get_charbox(text.index("First"))[0]
+        pdf.close()
+
+    assert number_right < step_left
+
+
 def test_a_known_source_figure_is_placed_in_both_formats(tmp_path: Path) -> None:
     """An image: reference to a figure on the shelf places its PNG."""
     markdown = "# Logo\n\n![Halvorsen logo](image:12-1)\n"
