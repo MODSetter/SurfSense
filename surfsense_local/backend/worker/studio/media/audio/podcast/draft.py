@@ -154,7 +154,9 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
 
     known_patterns = header(text=True)
     header_patterns = header(text=False)
-    unknown = re.compile(r"\s*\**\s*([^\n:]{1,40}?)\s*\*{0,2}\s*:\*{0,2}(?:\s*\S.*)?$")
+    # The brief caps names at 40 characters, but a longer label still must not
+    # merge into the previous turn; the rejection rules below decide.
+    unknown = re.compile(r"\s*\**\s*([^\n:]{1,200}?)\s*\*{0,2}\s*:\*{0,2}(?:\s*\S.*)?$")
     # JSON structure, not a bracketed cue like [laughs] or [Intro music].
     json_like = re.compile(r'^\s*(?:\{\s*"|\[\s*[\{\]"]|"[\w ]+"\s*:)')
     entries: list[list] = []

@@ -271,6 +271,14 @@ def test_salvage_drops_commentary_after_a_closed_fence() -> None:
     ]
 
 
+def test_salvage_rejects_long_unknown_speakers() -> None:
+    """A label past the brief's 40-char limit rejects instead of merging into the prior turn."""
+    label = "Professor Maximilian Alexander Montgomery III"
+    assert len(label) > 40
+    with pytest.raises(ValueError, match="dialogue"):
+        draft.parse(f"Sam: Hi.\n{label}: Hello.\nLee: Bye.", BRIEF)
+
+
 def test_salvage_rejects_multiword_unknown_speakers() -> None:
     """The brief permits multiword names, so word count cannot exempt a label."""
     with pytest.raises(ValueError, match="dialogue"):
