@@ -153,31 +153,42 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
     entries: list[list] = []
     current: list | None = None
     for line in raw.splitlines():
-        if line.strip().startswith("```"):
+        stripped = line.strip()
+        if stripped.startswith(("```", "~~~")):
+            continue
+        if not stripped:
+            continue
+        if not entries and stripped[0] in "[{":
+            return []  # a JSON fragment, not dialogue: let the repair retry run
+        if re.fullmatch(r'[\[\]{},:"]+', stripped):
             continue
         match = header_only.match(line)
         if match:
-            current = [by_name[match.group(1).lower()], []]
+            slot = by_name.get(match.group(1).lower())
+            if slot is None:
+                return []
+            current = [slot, []]
             entries.append(current)
             continue
         match = known.match(line)
         if match:
+            slot = by_name.get(match.group(1).lower())
+            if slot is None:
+                return []
             text = match.group(2).strip().strip("*").strip()
-            if text:
-                current = [by_name[match.group(1).lower()], [text]]
-                entries.append(current)
-            else:
-                current = [by_name[match.group(1).lower()], []]
-                entries.append(current)
+            current = [slot, [text] if text else []]
+            entries.append(current)
             continue
         unknown_match = unknown.match(line)
         if unknown_match:
             label = unknown_match.group(1).strip().strip("*").strip()
             first_alpha = next((c for c in label if c.isalpha()), "")
-            if first_alpha.isupper() and len(label.split()) <= 3:
+            caseless = bool(first_alpha) and not (
+                first_alpha.isupper() or first_alpha.islower()
+            )
+            if first_alpha.isupper() or (caseless and " " not in label):
                 return []
-        stripped = line.strip()
-        if stripped and current is not None:
+        if current is not None:
             current[1].append(stripped)
     return [Turn(slot, " ".join(parts)) for slot, parts in entries if parts]
 

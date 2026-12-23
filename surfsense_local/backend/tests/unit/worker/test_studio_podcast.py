@@ -178,12 +178,40 @@ def test_salvage_rejects_unknown_speakers_beyond_latin1() -> None:
 
 
 def test_salvage_ignores_code_fences() -> None:
-    """Fence delimiters never reach a turn; the dialogue inside still does."""
+    """Fence delimiters (backtick or tilde) never reach a turn."""
     turns = draft.parse("```\nSam: Hi.\nLee: Hello.\n```", BRIEF)
     assert [(turn.speaker, turn.text) for turn in turns] == [
         (1, "Hi."),
         (2, "Hello."),
     ]
+    turns = draft.parse("~~~\nSam: Hi.\nLee: Hello.\n~~~", BRIEF)
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Hi."),
+        (2, "Hello."),
+    ]
+
+
+def test_salvage_rejects_json_fragments() -> None:
+    """A reply that is a broken JSON object rejects; its closing tokens are not dialogue."""
+    with pytest.raises(ValueError, match="dialogue"):
+        draft.parse('{"turns": [\nSam: Hi.\nLee: Hello.\n]}', BRIEF)
+
+
+def test_salvage_rejects_multiword_unknown_speakers() -> None:
+    """The brief permits multiword names, so word count cannot exempt a label."""
+    with pytest.raises(ValueError, match="dialogue"):
+        draft.parse("Sam: Hi.\nMary Ann Van Buren: Hello.\nLee: Bye.", BRIEF)
+
+
+def test_salvage_rejects_unknown_speakers_in_caseless_scripts() -> None:
+    """A one-word caseless label (no uppercase to test) is a header, not prose."""
+    with pytest.raises(ValueError, match="dialogue"):
+        draft.parse("Sam: Hi.\n李:你好.\nLee: Bye.", BRIEF)
+
+
+def test_salvage_never_raises_on_casefold_mismatch() -> None:
+    """A name that matches case-insensitively but folds to no roster key rejects, not KeyError."""
+    assert draft._salvage("SILA: Hi.", BRIEF, {"sıla": 1}) == []  # noqa: RUF001
 
 
 def test_salvage_matches_full_roster_names() -> None:
