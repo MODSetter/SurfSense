@@ -330,7 +330,9 @@ def _drawn_characters(data: bytes) -> tuple[str, float]:
         (COMMAND, "> - Export\n>\n", ">   "),
         ("x" * 300, "", ""),
         (" " * 8 + "y" * 200, "", ""),
-        ("# " + "\u6570\u636e" * 80, "", ""),
+        # No two rows alike: with no Chinese font installed, pdfium reads a row
+        # that repeats the one above it as the same text drawn twice.
+        ("# " + "".join(map(chr, range(0x4E00, 0x4E00 + 160))), "", ""),
     ],
     ids=[
         "command",
@@ -383,7 +385,9 @@ def test_a_code_line_is_measured_in_the_font_that_draws_it() -> None:
     punctuation, in which this line fits."""
     line = "\u4f8b\uff61" * 30
 
-    assert _drawn_rows(markdown_to_pdf(f"```\n\u3042\n{line}\n```\n", {})) == 2
+    # The "#" marks the first row: pdfium does not read a lone kana on a machine
+    # with no Japanese font.
+    assert _drawn_rows(markdown_to_pdf(f"```\n# \u3042\n{line}\n```\n", {})) == 2
 
 
 def test_an_indent_wider_than_the_page_leaves_no_blank_line_in_the_pdf() -> None:
