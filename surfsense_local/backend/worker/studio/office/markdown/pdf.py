@@ -131,7 +131,8 @@ class _Story:
             ListFlowable(
                 items,
                 bulletType="1" if block.ordered else "bullet",
-                start=1 if block.ordered else None,
+                # ReportLab draws no number for 0, so a list from 0 counts from 1.
+                start=(block.start or 1) if block.ordered else None,
             )
         ]
 

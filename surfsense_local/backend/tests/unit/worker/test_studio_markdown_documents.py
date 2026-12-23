@@ -182,6 +182,38 @@ def test_each_numbered_list_in_word_counts_from_one() -> None:
     }
 
 
+def test_a_numbered_list_split_by_text_keeps_the_numbers_as_written() -> None:
+    """Text, a table or a figure between two items ends a list in Markdown, so the
+    next item opens a list of its own at the number it was given."""
+    markdown = (
+        "1. Collect\n\nFrom every depot.\n\n"
+        "2. Check\n\n| Depot | Due |\n|---|---|\n| Oslo | May |\n\n"
+        "3. Send\n4. Archive\n"
+    )
+
+    shown = _shown_numbers(_word(markdown_to_word(markdown, {})))
+    drawn = pdf_text(markdown_to_pdf(markdown, {})).split()
+
+    assert shown == {"Collect": 1, "Check": 2, "Send": 3, "Archive": 4}
+    assert {step: drawn[drawn.index(step) - 1] for step in shown} == {
+        "Collect": "1",
+        "Check": "2",
+        "Send": "3",
+        "Archive": "4",
+    }
+
+
+def test_a_numbered_list_from_zero_still_shows_its_numbers() -> None:
+    """ReportLab draws nothing for 0, so the PDF counts such a list from 1."""
+    markdown = "0. Prepare\n1. Collect\n"
+
+    shown = _shown_numbers(_word(markdown_to_word(markdown, {})))
+    drawn = pdf_text(markdown_to_pdf(markdown, {})).split()
+
+    assert shown == {"Prepare": 0, "Collect": 1}
+    assert drawn == ["1", "Prepare", "2", "Collect"]
+
+
 def test_a_list_nested_past_the_third_level_leaves_its_parents_count_alone() -> None:
     """A fourth level reuses the third level's style, but not its count."""
     markdown = (
