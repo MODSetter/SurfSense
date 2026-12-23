@@ -98,6 +98,7 @@ def _settle_queued(session: Session, key: tuple[str, int]) -> None:
         .all()
     )
     session.commit()
+    settled = False
     with _guard:
         for artifact_id in queued:
             status = statuses.get(artifact_id)
@@ -106,9 +107,13 @@ def _settle_queued(session: Session, key: tuple[str, int]) -> None:
                 continue
             # Gone when a call running beside this one settled it first.
             runs = turn.queued.pop(artifact_id, None)
+            settled = settled or runs is not None
             if runs is not None and status is DocumentStatus.FAILED:
                 turn.failed.append(runs)
-        _guard.notify_all()
+        # Waiting calls settle as they wake: woken for nothing, two would wake
+        # each other without end.
+        if settled:
+            _guard.notify_all()
 
 
 def stopped(failed: list[Runs]) -> str:
@@ -130,17 +135,18 @@ def stop_after_three_failures(run: Run, runs: Runs) -> Run:
         session: Session, scope: "TurnScope", arguments: dict[str, Any]
     ) -> str | ToolResult:
         key = (runs.limit, scope.thread_id)
-        _settle_queued(session, key)
-        with _guard:
-            # opencode runs a step's calls at once: no more run than may still fail.
-            while True:
+        # opencode runs a step's calls at once: no more run than may still fail.
+        while True:
+            # After each wait too: a queued run may have failed meanwhile.
+            _settle_queued(session, key)
+            with _guard:
                 turn = _turns.setdefault(key, _Turn())
                 if len(turn.failed) >= FAILED_RUNS:
                     raise ToolCallError(stopped(turn.failed))
                 if len(turn.failed) + turn.running < FAILED_RUNS:
+                    turn.running += 1
                     break
                 _guard.wait()
-            turn.running += 1
         failed = False
         try:
             return run(session, scope, arguments)
