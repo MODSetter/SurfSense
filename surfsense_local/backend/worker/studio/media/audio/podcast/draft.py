@@ -149,13 +149,16 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
         r"\s*\**\s*(" + alternation + r")\s*\*{0,2}\s*:\*{0,2}\s*$",
         re.IGNORECASE,
     )
-    unknown = re.compile(
-        r"\s*\**\s*([A-ZÀ-ÖØ-Þ][^\n:]{0,39}?)\s*\*{0,2}\s*:\*{0,2}(?:\s*\S.*)?$"
-    )
+    unknown = re.compile(r"\s*\**\s*([^\n:]{1,40}?)\s*\*{0,2}\s*:\*{0,2}(?:\s*\S.*)?$")
     entries: list[list] = []
     current: list | None = None
     for line in raw.splitlines():
         if line.strip().startswith("```"):
+            continue
+        match = header_only.match(line)
+        if match:
+            current = [by_name[match.group(1).lower()], []]
+            entries.append(current)
             continue
         match = known.match(line)
         if match:
@@ -163,15 +166,16 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
             if text:
                 current = [by_name[match.group(1).lower()], [text]]
                 entries.append(current)
-            continue
-        match = header_only.match(line)
-        if match:
-            current = [by_name[match.group(1).lower()], []]
-            entries.append(current)
+            else:
+                current = [by_name[match.group(1).lower()], []]
+                entries.append(current)
             continue
         unknown_match = unknown.match(line)
-        if unknown_match and len(unknown_match.group(1).split()) <= 3:
-            return []
+        if unknown_match:
+            label = unknown_match.group(1).strip().strip("*").strip()
+            first_alpha = next((c for c in label if c.isalpha()), "")
+            if first_alpha.isupper() and len(label.split()) <= 3:
+                return []
         stripped = line.strip()
         if stripped and current is not None:
             current[1].append(stripped)

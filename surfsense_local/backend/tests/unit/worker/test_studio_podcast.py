@@ -143,6 +143,16 @@ def test_salvage_switches_on_bare_headers() -> None:
     ]
 
 
+def test_salvage_switches_on_formatted_bare_headers() -> None:
+    """`**Lee:**` switches speaker too; its asterisks are not dialogue text."""
+    turns = draft.parse("Sam: Hi.\n**Lee:**\nHello.\nSam: Next.", BRIEF)
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Hi."),
+        (2, "Hello."),
+        (1, "Next."),
+    ]
+
+
 def test_salvage_keeps_colon_continuation_prose() -> None:
     """A lowercase wrapped line containing a colon stays with its speaker."""
     turns = draft.parse(
@@ -159,6 +169,12 @@ def test_salvage_rejects_unknown_speakers() -> None:
     """A speaker outside the cast rejects recovery so the repair retry runs."""
     with pytest.raises(ValueError, match="dialogue"):
         draft.parse("Sam: Hi.\nÉmile: Outside cast.\nLee: Bye.", BRIEF)
+
+
+def test_salvage_rejects_unknown_speakers_beyond_latin1() -> None:
+    """Cyrillic labels reject too; uppercase is a Unicode property, not a range."""
+    with pytest.raises(ValueError, match="dialogue"):
+        draft.parse("Sam: Hi.\nМария:Привет.\nLee: Bye.", BRIEF)  # noqa: RUF001
 
 
 def test_salvage_ignores_code_fences() -> None:
