@@ -42,9 +42,12 @@ class VisionOcr:
     max_side = MAX_SIDE
 
     def __init__(self) -> None:
-        # PyObjC lets go of the GIL inside every Objective-C call, so pages in
-        # flight do overlap.
-        self._pages = PagesAtOnce(self._read_within_limit, "vision-ocr")
+        # One page at a time: on macOS 27 several VNRequests in flight wedge
+        # in Vision's semaphore waits (the Neural Engine admits only a couple
+        # of concurrent sessions, and Revision 3 can stall even alone, which
+        # the per-page timeout below already guards). Sequential reads measured
+        # 0.4-2.4s per page on Apple Silicon.
+        self._pages = PagesAtOnce(self._read_within_limit, "vision-ocr", width=1)
         self.stuck = False
 
     @classmethod

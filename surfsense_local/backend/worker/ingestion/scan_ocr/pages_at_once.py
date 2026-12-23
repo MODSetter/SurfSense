@@ -23,15 +23,18 @@ def at_once() -> int:
 
 
 class PagesAtOnce:
-    def __init__(self, recognise: Callable[[Frame], OcrPage], name: str) -> None:
+    def __init__(
+        self, recognise: Callable[[Frame], OcrPage], name: str, width: int | None = None
+    ) -> None:
         self._recognise = recognise
         self._name = name
-        self._slots = threading.BoundedSemaphore(at_once())
+        self._width = width if width is not None else at_once()
+        self._slots = threading.BoundedSemaphore(self._width)
 
     def read(self, frames: Iterable[Frame]) -> Iterator[tuple[Frame, OcrPage]]:
         """Each frame's page in order; the next frame renders while earlier ones
         are read."""
-        width = at_once()
+        width = self._width
         with ThreadPoolExecutor(width, thread_name_prefix=self._name) as pool:
             pending: deque[tuple[Frame, Future[OcrPage]]] = deque()
             try:
