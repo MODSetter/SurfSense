@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from modules.artifacts.podcast.brief import Duration, PodcastBrief, Speaker, Style
+from modules.artifacts.podcast.brief import Duration, PodcastBrief, Role, Speaker, Style
 from modules.llm.profile import Tier
 from modules.llm.providers.protocols import SpokenTurn, SynthesizedAudio
 from modules.llm.providers.types import Message
@@ -111,6 +111,34 @@ def test_dialogue_in_plain_text_survives_a_non_json_reply() -> None:
         (1, "Hi there."),
         (2, "Hello back."),
     ]
+
+
+def test_salvage_keeps_continuation_lines_with_their_speaker() -> None:
+    """Wrapped dialogue is rejoined, not truncated at the first line break."""
+    turns = draft.parse(
+        "Sam: The result is\nnot statistically significant.\nLee: Agreed.", BRIEF
+    )
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "The result is not statistically significant."),
+        (2, "Agreed."),
+    ]
+
+
+def test_salvage_matches_full_roster_names() -> None:
+    """Names the brief permits (up to 40 chars) match in full, not a 30-char grammar."""
+    brief = PodcastBrief(
+        language="en-US",
+        speakers=[
+            Speaker(
+                name="Professor Alexandra Montgomery Jr",
+                role=Role.HOST,
+                voice="pm_alex",
+            ),
+            Speaker(name="Lee", role=Role.EXPERT, voice="pf_dora"),
+        ],
+    )
+    turns = draft.parse("Professor Alexandra Montgomery Jr: Hello there.", brief)
+    assert [(turn.speaker, turn.text) for turn in turns] == [(1, "Hello there.")]
 
 
 def test_the_recap_is_the_tail_of_the_dialogue_by_name() -> None:

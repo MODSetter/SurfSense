@@ -130,17 +130,37 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
     Small local models often answer in markdown (`**Sam:** Hi.`) instead of
     the turns object. The words are usable even when the shape is not, so a
     segment written that way voices instead of failing the whole episode.
+    Roster names match in full (the brief allows 40 characters, colons
+    included); continuation lines stay with their speaker, and a line for
+    somebody outside the cast ends the turn instead of merging into it.
     """
-    turns: list[Turn] = []
+    names = sorted(by_name, key=len, reverse=True)
+    if not names:
+        return []
+    pattern = re.compile(
+        r"\s*\**\s*(" + "|".join(re.escape(name) for name in names) + r")\s*:\*{0,2}\s*(.+?)\s*\**\s*$",
+        re.IGNORECASE,
+    )
+    unknown = re.compile(r"\s*\**\s*[A-Za-z][^:\n]{0,39}:\*{0,2}\s+\S")
+    entries: list[list] = []
+    current: list | None = None
     for line in raw.splitlines():
-        match = re.match(r"\s*\**\s*([^:*]{1,30}?)\s*:\*{0,2}\s*(.+?)\s*\**\s*$", line)
-        if not match:
+        match = pattern.match(line)
+        if match:
+            text = match.group(2).strip().strip("*").strip()
+            if text:
+                current = [by_name[match.group(1).lower()], [text]]
+                entries.append(current)
             continue
-        slot = _slot(match.group(1), by_name)
-        text = match.group(2).strip().strip("*").strip()
-        if slot is not None and text:
-            turns.append(Turn(slot, text))
-    return turns
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if unknown.match(line):
+            current = None
+            continue
+        if current is not None:
+            current[1].append(stripped)
+    return [Turn(slot, " ".join(parts)) for slot, parts in entries]
 
 
 def recap(turns: list[Turn], brief: PodcastBrief) -> str | None:
