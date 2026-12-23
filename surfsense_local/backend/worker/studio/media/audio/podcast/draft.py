@@ -200,18 +200,19 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
             continue
         if json_like.match(stripped):
             return []  # a JSON fragment, not dialogue: let the repair retry run
-        unknown_match = unknown.match(stripped)
-        if unknown_match:
-            label = unknown_match.group(1).strip().strip("*").strip()
-            first_alpha = next((c for c in label if c.isalpha()), "")
-            # Caseless scripts (CJK, Hebrew, Arabic) have no uppercase to test;
-            # English continuation prose never contains them, so their presence
-            # marks a foreign-script header.
-            caseless_script = any(
-                c.isalpha() and not (c.isupper() or c.islower()) for c in label
-            )
-            if first_alpha.isupper() or caseless_script:
-                return []
+        if ":" in stripped:  # without a colon the pattern can only backtrack
+            unknown_match = unknown.match(stripped)
+            if unknown_match:
+                label = unknown_match.group(1).strip().strip("*").strip()
+                first_alpha = next((c for c in label if c.isalpha()), "")
+                # Caseless scripts (CJK, Hebrew, Arabic) have no uppercase to
+                # test; English continuation prose never contains them, so
+                # their presence marks a foreign-script header.
+                caseless_script = any(
+                    c.isalpha() and not (c.isupper() or c.islower()) for c in label
+                )
+                if first_alpha.isupper() or caseless_script:
+                    return []
         if current is not None:
             current[1].append(stripped)
     return [Turn(slot, " ".join(parts)) for slot, parts in entries if parts]

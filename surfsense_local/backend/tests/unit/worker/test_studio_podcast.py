@@ -233,7 +233,8 @@ def test_salvage_stays_fast_on_long_leading_whitespace() -> None:
     """Speaker detection runs on the stripped line, so indentation cannot go quadratic."""
     started = time.monotonic()
     draft.parse("Sam: Hi.\n" + " " * 2000 + "Lee: Bye.", BRIEF)
-    assert time.monotonic() - started < 5
+    draft.parse("Sam: Hi.\nx" + " " * 4000 + "x\nLee: Bye.", BRIEF)
+    assert time.monotonic() - started < 2
 
 
 def test_salvage_rejects_json_text_after_a_roster_header() -> None:
