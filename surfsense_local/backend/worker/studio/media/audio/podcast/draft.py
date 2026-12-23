@@ -211,7 +211,7 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
             )
             if first_alpha.isupper() or caseless_script:
                 return []
-        if current is not None:
+        if current is not None and stripped.strip("*").strip():
             current[1].append(stripped)
     return [Turn(slot, " ".join(parts)) for slot, parts in entries if parts]
 

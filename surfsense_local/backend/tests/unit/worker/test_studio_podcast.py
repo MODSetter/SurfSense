@@ -262,6 +262,15 @@ def test_salvage_recovers_quoted_roster_names_before_the_json_guard() -> None:
     assert [(turn.speaker, turn.text) for turn in turns] == [(1, "Hi.")]
 
 
+def test_salvage_skips_emphasis_fragments() -> None:
+    """A line of only asterisks is markdown noise, not continuation text."""
+    turns = draft.parse("Sam: Hi.\n**\nLee: Hello.\n**", BRIEF)
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Hi."),
+        (2, "Hello."),
+    ]
+
+
 def test_salvage_drops_commentary_after_a_closed_fence() -> None:
     """Text after the closing fence is not appended to the last speaker."""
     turns = draft.parse(
