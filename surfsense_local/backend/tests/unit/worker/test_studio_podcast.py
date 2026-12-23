@@ -160,6 +160,21 @@ def test_wrapped_dialogue_lines_keep_their_continuations() -> None:
         (1, "First point. Note: this clause continues the sentence."),
         (2, "Hello."),
     ]
+    # A discourse prefix continues the turn whatever case follows it,
+    # while an unknown short label is a stranger even when its line
+    # starts lower-case.
+    turns = draft.parse(
+        "Sam: First point.\n"
+        "Fact: The numbers back it up.\n"
+        "Narrator: meanwhile.\n"
+        "Still narrating.\n"
+        "Lee: Hello.\n",
+        BRIEF,
+    )
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "First point. Fact: The numbers back it up."),
+        (2, "Hello."),
+    ]
     # A fence closes the turn, so the closing marker and the model's
     # commentary after it never enter the transcript.
     turns = draft.parse("```\nSam: Hi.\nLee: Hello.\n```\nHope this helps.\n", BRIEF)

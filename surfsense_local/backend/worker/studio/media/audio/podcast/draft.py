@@ -195,21 +195,40 @@ def _salvage(raw: str, by_label: dict[str, int]) -> list[Turn]:
     return [turn for turn in turns if turn.text]
 
 
+# Discourse prefixes a speaker uses inside their own turn, as opposed to
+# a label naming a person. Case after the colon cannot separate the two
+# ("Fact: The ..." continues a turn, "Narrator: meanwhile." does not),
+# so the label itself has to.
+_PROSE_PREFIXES = frozenset(
+    {
+        "bottom line",
+        "example",
+        "fact",
+        "for example",
+        "in short",
+        "note",
+        "point",
+        "reason",
+        "result",
+        "thing",
+    }
+)
+
+
 def _is_stranger_label(match: re.Match[str], label: str) -> bool:
     """Whether an unknown label opens somebody else's turn.
 
     Bold is explicit speaker formatting, so a bold stranger closes the
-    turn however long the name. A plain short label does too, unless what
-    follows starts lower-case -- "Note: this clause ..." is a wrapped
-    sentence continuing, not a speaker. A plain long prefix is prose with
-    a colon in it, and likewise continues the turn.
+    turn however long the name. A plain short label does too, unless it
+    is a discourse prefix ("Note: ...", "Fact: ...") continuing the
+    open turn. A plain long prefix is prose with a colon in it, and
+    likewise continues the turn.
     """
     if match.group(1) or match.group(3):
         return True
     if len(label.split()) > 3:
         return False
-    text = match.group(4).removesuffix("**").strip()
-    return not text[:1].islower()
+    return label.lower() not in _PROSE_PREFIXES
 
 
 def recap(turns: list[Turn], brief: PodcastBrief) -> str | None:
