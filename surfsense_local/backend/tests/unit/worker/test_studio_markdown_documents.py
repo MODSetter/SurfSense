@@ -214,6 +214,26 @@ def test_a_numbered_list_from_zero_still_shows_its_numbers() -> None:
     assert drawn == ["1", "Prepare", "2", "Collect"]
 
 
+@pytest.mark.parametrize("markdown", ["2025. Zed\n", "99. Alpha\n100. Zed\n"])
+def test_a_wide_list_number_stays_clear_of_its_text_in_the_pdf(markdown: str) -> None:
+    """The widest number sets the indent, also when only a later item reaches it."""
+    data = markdown_to_pdf(markdown, {})
+
+    with pdfium.lock:
+        pdf = pypdfium2.PdfDocument(data)
+        try:
+            page = pdf[0].get_textpage()
+            text = page.get_text_range()
+            word = text.rindex("Zed")
+            digit = max(at for at in range(word) if text[at].isdigit())
+            number_right = page.get_charbox(digit, loose=True)[2]
+            text_left = page.get_charbox(word, loose=True)[0]
+        finally:
+            pdf.close()
+
+    assert number_right < text_left
+
+
 def test_a_list_nested_past_the_third_level_leaves_its_parents_count_alone() -> None:
     """A fourth level reuses the third level's style, but not its count."""
     markdown = (
