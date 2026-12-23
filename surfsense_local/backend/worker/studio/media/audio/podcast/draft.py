@@ -143,11 +143,13 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
     alternation = "|".join(re.escape(name) for name in names)
 
     def header(text: bool) -> list[re.Pattern]:
-        """Literal roster names first, then bracket aliases, so an alias never overrides one."""
+        """Plain literal names first, then bracket and emphasis aliases, so formatting never overrides a literal name."""
         tail = r"\s*\*{0,2}\s*:\*{0,2}\s*" + (r"(.+?)\s*\**\s*$" if text else r"$")
         return [
-            re.compile(r"\s*\**\s*(" + alternation + r")" + tail, re.IGNORECASE),
-            re.compile(r"\s*\**\s*\[(" + alternation + r")\]" + tail, re.IGNORECASE),
+            re.compile(r"(" + alternation + r")" + tail, re.IGNORECASE),
+            re.compile(r"\[(" + alternation + r")\]" + tail, re.IGNORECASE),
+            re.compile(r"\**\s*(" + alternation + r")" + tail, re.IGNORECASE),
+            re.compile(r"\**\s*\[(" + alternation + r")\]" + tail, re.IGNORECASE),
         ]
 
     known_patterns = header(text=True)
@@ -173,7 +175,9 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
             continue
         if re.fullmatch(r'[\[\]{},:"]+', stripped):
             continue
-        match = next((m for pat in header_patterns if (m := pat.match(line))), None)
+        # Patterns run on the stripped line: the leading \s* would otherwise
+        # backtrack quadratically on long whitespace runs.
+        match = next((m for pat in header_patterns if (m := pat.match(stripped))), None)
         if match:
             slot = by_name.get(match.group(1).lower())
             if slot is None:
@@ -181,18 +185,20 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
             current = [slot, []]
             entries.append(current)
             continue
-        match = next((m for pat in known_patterns if (m := pat.match(line))), None)
+        match = next((m for pat in known_patterns if (m := pat.match(stripped))), None)
         if match:
             slot = by_name.get(match.group(1).lower())
             if slot is None:
                 return []
             text = match.group(2).strip().strip("*").strip()
+            if json_like.match(text):
+                return []  # JSON text after a roster header: let the repair retry run
             current = [slot, [text] if text else []]
             entries.append(current)
             continue
         if json_like.match(stripped):
             return []  # a JSON fragment, not dialogue: let the repair retry run
-        unknown_match = unknown.match(line)
+        unknown_match = unknown.match(stripped)
         if unknown_match:
             label = unknown_match.group(1).strip().strip("*").strip()
             first_alpha = next((c for c in label if c.isalpha()), "")

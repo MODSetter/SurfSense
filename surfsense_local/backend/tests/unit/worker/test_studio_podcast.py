@@ -1,6 +1,7 @@
 """The podcast pipeline: a reviewed brief becomes an outline, then segments."""
 
 import io
+import time
 import wave
 from collections.abc import AsyncIterator
 from types import SimpleNamespace
@@ -220,6 +221,25 @@ def test_salvage_prefers_literal_names_over_bracket_aliases() -> None:
     """With [Sam] and Sam both on the roster, [Sam]: maps to [Sam], not Sam."""
     turns = draft._salvage("Lee: Intro.\n[Sam]: Hi.", BRIEF, {"[sam]": 1, "sam": 2, "lee": 3})
     assert [(turn.speaker, turn.text) for turn in turns] == [(3, "Intro."), (1, "Hi.")]
+
+
+def test_salvage_prefers_literal_names_over_emphasis() -> None:
+    """With *Sam and Sam both on the roster, *Sam: maps to *Sam, not Sam."""
+    turns = draft._salvage("*Sam: Hi.", BRIEF, {"*sam": 1, "sam": 2})
+    assert [(turn.speaker, turn.text) for turn in turns] == [(1, "Hi.")]
+
+
+def test_salvage_stays_fast_on_long_leading_whitespace() -> None:
+    """Speaker detection runs on the stripped line, so indentation cannot go quadratic."""
+    started = time.monotonic()
+    draft.parse("Sam: Hi.\n" + " " * 2000 + "Lee: Bye.", BRIEF)
+    assert time.monotonic() - started < 5
+
+
+def test_salvage_rejects_json_text_after_a_roster_header() -> None:
+    """`Sam: {"text": ...}` is JSON markup, not dialogue; the repair retry runs."""
+    with pytest.raises(ValueError, match="dialogue"):
+        draft.parse('Sam: {"text": "Hello."}', BRIEF)
 
 
 def test_salvage_fence_must_close_with_the_same_marker() -> None:
