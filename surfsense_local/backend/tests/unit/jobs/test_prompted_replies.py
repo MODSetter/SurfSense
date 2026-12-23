@@ -10,6 +10,7 @@ import pytest
 
 from modules.jobs.workbook_rows.ask import parse_draft
 from modules.jobs.workbook_rows.config import load_config
+from modules.llm.providers.openai_compatible.chat import OpenAICompatibleChatProvider
 from tests.job_pack_samples import JOB, write_questionnaire_pack
 from worker.studio.job_run import pipeline
 
@@ -70,33 +71,40 @@ def test_a_single_quote_reads_as_one(config):
     ]
 
 
-def test_an_endpoint_that_refuses_the_schema_is_shown_it_in_the_prompt(monkeypatch):
-    """After the first refusal, every call carries the schema in its system message instead."""
-    sent: list[tuple[list, dict | None]] = []
+def test_an_endpoint_that_refuses_the_schema_is_shown_it_in_the_prompt():
+    """Over the app's own client: after Claude's refusal the system message carries the
+    schema, and the next question sends no refused request."""
+    asked: list[dict] = []
 
-    def complete(model, messages, *, max_tokens, json_schema=None, conversation=None):
-        sent.append((messages, json_schema))
-        if json_schema is not None:
-            raise httpx.HTTPStatusError(
-                "response_format.json_schema.strict: Field required",
-                request=httpx.Request("POST", "https://example.test"),
-                response=httpx.Response(400),
-            )
-        return '{"supported": true, "missing": ""}'
+    def claude(request: httpx.Request) -> httpx.Response:
+        asked.append(json.loads(request.content))
+        if "response_format" in asked[-1]:
+            strict = "response_format.json_schema.strict: Field required"
+            return httpx.Response(400, json={"error": {"message": strict}})
+        reply = {"choices": [{"delta": {"content": '{"supported": true}'}}]}
+        return httpx.Response(200, text=f"data: {json.dumps(reply)}\n\n")
 
-    monkeypatch.setattr(pipeline, "complete", complete)
+    generator = OpenAICompatibleChatProvider(
+        "https://api.anthropic.com/v1", "key", transport=httpx.MockTransport(claude)
+    )
     selection = SimpleNamespace(name="claude-sonnet-5-5", provider="anthropic")
-    model = pipeline.SelectedModel(SimpleNamespace(selection=selection), 200_000)
+    model = pipeline.SelectedModel(
+        SimpleNamespace(selection=selection, generator=generator, tier="frontier"),
+        200_000,
+    )
     schema = {"type": "object", "properties": {"supported": {"type": "boolean"}}}
 
     first = model.ask("Check the answer.", [("user", "Question: ...")], schema, 0)
     second = model.ask("Check the answer.", [("user", "Question: ...")], schema, 0)
 
-    assert first.text == second.text == '{"supported": true, "missing": ""}'
-    assert [s is None for _, s in sent] == [False, True, True]
-    for messages, _ in sent[1:]:
-        assert messages[0].content.startswith("Check the answer.")
-        assert json.dumps(schema) in messages[0].content
+    assert first.text == second.text == '{"supported": true}'
+    assert ["response_format" in body for body in asked] == [True, False, False]
+    for body in asked[1:]:
+        system, question = body["messages"]
+        assert system["role"] == "system"
+        assert system["content"].startswith("Check the answer.")
+        assert json.dumps(schema) in system["content"]
+        assert question["content"] == "Question: ..."
 
 
 def _model(monkeypatch, replies):

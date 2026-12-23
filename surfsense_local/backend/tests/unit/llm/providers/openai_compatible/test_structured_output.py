@@ -1,9 +1,10 @@
 """An endpoint that refuses a JSON schema still answers.
 
 DeepSeek's API refuses a `json_schema` request with a 400, "This response_format
-type is unavailable now", and llama.cpp does for some templates (issue #29006).
-Every Studio format that asks for JSON sends a schema, so without a fallback
-such a connection fails all of them, though its model is fine.
+type is unavailable now", Claude's OpenAI-compatible API does without `strict`,
+and llama.cpp does for some templates (issue #29006). Every Studio format that
+asks for JSON sends a schema, so without a fallback such a connection fails all
+of them, though its model is fine.
 """
 
 import json
@@ -23,13 +24,21 @@ SCHEMA = {
 }
 ANSWER = 'data: {"choices":[{"delta":{"content":"{\\"title\\": \\"T\\"}"}}]}\n\n'
 REFUSAL = {"error": {"message": "This response_format type is unavailable now"}}
+TOO_LONG = [
+    {"type": "exceed_context_size_error", "message": "the request exceeds the window"},
+    {
+        "code": "context_length_exceeded",
+        "message": "the maximum context length is 8192",
+    },
+]
 
 
 class Endpoint:
     """Records each request body and answers it with the next status in turn."""
 
-    def __init__(self, *statuses: int) -> None:
+    def __init__(self, *statuses: int, refusal: dict = REFUSAL) -> None:
         self.statuses = list(statuses)
+        self.refusal = refusal
         self.bodies: list[dict] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -37,7 +46,7 @@ class Endpoint:
         status = self.statuses.pop(0)
         if status == 200:
             return httpx.Response(200, text=ANSWER)
-        return httpx.Response(status, json=REFUSAL)
+        return httpx.Response(status, json=self.refusal)
 
     def provider(self) -> OpenAICompatibleChatProvider:
         return OpenAICompatibleChatProvider(
@@ -47,11 +56,13 @@ class Endpoint:
         )
 
 
-async def ask(endpoint: Endpoint, schema: dict | None = SCHEMA) -> str:
-    """One Studio-shaped request, collected into the reply text."""
+async def ask(
+    endpoint: Endpoint, schema: dict | None = SCHEMA, *, model: str = "m"
+) -> str:
+    """One Studio-shaped request through a client of its own, as the app sends each."""
     stream = endpoint.provider().chat(
-        "m",
-        [Message("user", "hi")],
+        model,
+        [Message("system", "Write a title."), Message("user", "A boat at sea.")],
         max_tokens=64,
         temperature=0.2,
         json_schema=schema,
@@ -59,16 +70,56 @@ async def ask(endpoint: Endpoint, schema: dict | None = SCHEMA) -> str:
     return "".join([chunk async for chunk in stream])
 
 
-async def test_a_schema_the_endpoint_refuses_is_asked_again_without_it() -> None:
-    """The same request once more, less the schema, and its answer is the reply."""
+async def test_a_schema_the_endpoint_refuses_is_shown_in_the_prompt() -> None:
+    """The same request once more, its schema moved into the first message."""
     endpoint = Endpoint(400, 200)
 
     assert await ask(endpoint) == '{"title": "T"}'
 
     first, retry = endpoint.bodies
-    assert first["response_format"]["json_schema"]["schema"] == SCHEMA
-    assert "response_format" not in retry
-    assert {k: v for k, v in first.items() if k != "response_format"} == retry
+    assert first.pop("response_format")["json_schema"]["schema"] == SCHEMA
+    system, *turns = first.pop("messages")
+    shown, *same_turns = retry.pop("messages")
+    assert shown["role"] == "system"
+    assert shown["content"].startswith("Write a title.")
+    assert json.dumps(SCHEMA) in shown["content"]
+    assert json.dumps(SCHEMA) not in system["content"]
+    assert (turns, first) == (same_turns, retry)
+
+
+async def test_a_model_that_refused_a_schema_is_not_sent_one_again() -> None:
+    """The refusal outlives the client that met it, since every call builds its own."""
+    endpoint = Endpoint(400, 200, 200)
+    await ask(endpoint)
+
+    assert await ask(endpoint) == '{"title": "T"}'
+
+    again = endpoint.bodies[2]
+    assert "response_format" not in again
+    assert json.dumps(SCHEMA) in again["messages"][0]["content"]
+
+
+async def test_another_model_there_is_still_sent_the_schema() -> None:
+    """llama.cpp refuses by the model's template, so one refusal says nothing of the rest."""
+    endpoint = Endpoint(400, 200, 200)
+    await ask(endpoint)
+
+    await ask(endpoint, model="other")
+
+    assert "response_format" in endpoint.bodies[2]
+
+
+@pytest.mark.parametrize("error", TOO_LONG)
+async def test_a_request_too_long_for_the_window_is_not_asked_again(
+    error: dict,
+) -> None:
+    """Showing the schema only makes it longer, so the refusal stands."""
+    endpoint = Endpoint(400, refusal={"error": error})
+
+    with pytest.raises(httpx.HTTPStatusError, match=error["message"]):
+        await ask(endpoint)
+
+    assert len(endpoint.bodies) == 1
 
 
 async def test_an_endpoint_that_takes_the_schema_is_asked_once() -> None:
@@ -103,11 +154,13 @@ async def test_a_failure_other_than_a_400_is_not_retried() -> None:
     assert len(endpoint.bodies) == 1
 
 
-async def test_a_400_the_unconstrained_request_also_gets_fails_once() -> None:
-    """A refusal that was never about the schema is reported, after one retry."""
-    endpoint = Endpoint(400, 400)
+async def test_a_refusal_that_was_not_about_the_schema_is_not_remembered() -> None:
+    """Refused either way, it fails after one retry, and the next call sends the schema."""
+    endpoint = Endpoint(400, 400, 200)
 
     with pytest.raises(httpx.HTTPStatusError, match="unavailable now"):
         await ask(endpoint)
-
     assert len(endpoint.bodies) == 2
+
+    await ask(endpoint)
+    assert "response_format" in endpoint.bodies[2]

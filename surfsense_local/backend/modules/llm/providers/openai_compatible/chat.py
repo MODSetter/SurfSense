@@ -2,6 +2,7 @@ import base64
 import json
 import logging
 from collections.abc import AsyncIterator
+from dataclasses import replace
 
 import httpx
 
@@ -11,6 +12,7 @@ from modules.llm.connections.key_headers import key_headers
 from modules.llm.connections.model_list_url import model_list_url
 from modules.llm.connections.service import parse_models
 from modules.llm.profile import Fingerprint, from_remote
+from modules.llm.providers.context_overflow import refuses_as_too_long
 from modules.llm.providers.prompt_reuse import chunk_reuse, log_reuse
 from modules.llm.providers.sse_lines import sse_lines
 from modules.llm.providers.stream_deadline import with_deadlines
@@ -36,6 +38,9 @@ TIMEOUT = httpx.Timeout(FIRST_TOKEN_SECONDS, connect=5.0)
 # the dialog.
 LISTING_TIMEOUT = httpx.Timeout(120.0, connect=5.0)
 MAX_ERROR_CHARS = 400
+
+# Models that refused a JSON schema, by address: they are shown it in the prompt.
+_refuses_schema: set[tuple[str, str]] = set()
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +174,9 @@ class OpenAICompatibleChatProvider:
         conversation: str | None = None,
         sampling: dict[str, float | int] | None = None,
     ) -> AsyncIterator[Delta]:
+        endpoint = (self._base_url, model)
+        if json_schema is not None and endpoint in _refuses_schema:
+            messages, json_schema = _showing(messages, json_schema), None
         body: dict[str, object] = {
             "model": model,
             "messages": [_message(message) for message in messages],
@@ -203,16 +211,20 @@ class OpenAICompatibleChatProvider:
         except httpx.HTTPStatusError as error:
             # Some endpoints refuse a schema with a 400 though the model is
             # fine: DeepSeek's API ("This response_format type is unavailable
-            # now"), and llama.cpp for some templates (issue #29006).
-            # The refusal comes before any token, so nothing was yielded, and
-            # an unconstrained answer is still read by the caller's parser.
-            if json_schema is None or error.response.status_code != 400:
+            # now"), Claude's without `strict`, and llama.cpp for some templates
+            # (issue #29006). It comes before any token, so nothing was yielded.
+            if (
+                json_schema is None
+                or error.response.status_code != 400
+                or refuses_as_too_long(error.response)
+            ):
                 raise
-            logger.warning(
-                "%s rejected a json_schema request; retrying unconstrained", model
-            )
+            logger.warning("%s refused a JSON schema; showing it in the prompt", model)
             del body["response_format"]
+            body["messages"] = [_message(m) for m in _showing(messages, json_schema)]
             async for delta in self._deadlined(body, headers):
+                # It answers without the schema, so the schema was what it refused.
+                _refuses_schema.add(endpoint)
                 yield delta
 
     def _deadlined(
@@ -259,6 +271,18 @@ class OpenAICompatibleChatProvider:
                     reuse = reported
             if reuse is not None:
                 log_reuse(str(body["model"]), reuse)
+
+
+def _showing(messages: list[Message], schema: dict) -> list[Message]:
+    """The schema at the end of the first message, for a model that is not held to it.
+
+    Shown none, Sonnet gave quotes as bare strings, which cost it 5 of 15 answers on a
+    live questionnaire. Not a message of its own: a template may have no system role.
+    """
+    first, *rest = messages
+    shape = json.dumps(schema, ensure_ascii=False)
+    asked = f"Your reply is one JSON object matching this JSON Schema:\n{shape}"
+    return [replace(first, content=f"{first.content}\n\n{asked}"), *rest]
 
 
 def _message(message: Message) -> dict[str, object]:

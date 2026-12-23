@@ -321,12 +321,17 @@ Both chat providers accept a `json_schema` and send it as
 would produce invalid JSON, so a malformed answer stops being something to
 repair and becomes something that cannot be emitted. Some endpoints refuse a
 schema with a 400 though the model is fine: llama.cpp on some templates
-([llama.cpp#29006](https://github.com/ggml-org/llama.cpp/issues/29006)), and
-DeepSeek's API with "This response_format type is unavailable now".
+([llama.cpp#29006](https://github.com/ggml-org/llama.cpp/issues/29006)),
+DeepSeek's API with "This response_format type is unavailable now", and
+Anthropic's OpenAI-compatible API without `strict`.
 [`OpenAICompatibleChatProvider`](../../../surfsense_local/backend/modules/llm/providers/openai_compatible/chat.py),
-which the local runtime and remote OpenAI-compatible connections share, retries
-a 400 to a `json_schema` request once unconstrained. The refusal comes before
-any token, so nothing is sent twice. Chat prose is deliberately unconstrained.
+which the local runtime and remote OpenAI-compatible connections share, then asks
+once more with the schema written at the end of the first message, since a model
+that is held to no schema and shown none guesses the shape. The refusal comes
+before any token, so the reader sees one answer. A model that answers this way is
+remembered until the app restarts, by address and name, and is sent no schema it
+would refuse. A 400 for a request longer than the window is not asked again.
+Chat prose is deliberately unconstrained.
 
 Studio passes a schema through `run_model()`
 ([`generate.py`](../../../surfsense_local/backend/worker/studio/shared/generate.py))
@@ -341,7 +346,7 @@ none, since the segment's token cap already bounds them, and each turn's speaker
 can only be a slot in the cast. The mind map is not JSON: it is a Markdown
 outline, written free.
 A reply that arrives unconstrained, from an endpoint that ignores
-`response_format` or from the 400 retry, is still read by `parse_json()`.
+`response_format` or from one shown the schema, is still read by `parse_json()`.
 
 ## How it is tested
 

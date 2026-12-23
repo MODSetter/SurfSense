@@ -410,8 +410,8 @@ shaping in `OpenAICompatibleChatProvider` work against it unchanged. That
 includes its fallback:
 [llama.cpp#29006](https://github.com/ggml-org/llama.cpp/issues/29006) returns 400
 for `json_schema` on some templates, and on a 400 to a `json_schema` request the
-client retries once unconstrained, because losing a whole Studio format to a
-template quirk is worse than an answer the parser can still repair
+client asks once more with the schema in the prompt, because losing a whole Studio
+format to a template quirk is worse than an answer the parser can still repair
 ([`selection.md`](selection.md#constrained-decoding)). Before sending, `for_template()`
 folds the system prompt into the first non-system turn for a template with no
 system role ([`selection.md`](selection.md)).
