@@ -198,7 +198,9 @@ def _salvage(raw: str, by_label: dict[str, int]) -> list[Turn]:
 # Discourse prefixes a speaker uses inside their own turn, as opposed to
 # a label naming a person. Case after the colon cannot separate the two
 # ("Fact: The ..." continues a turn, "Narrator: meanwhile." does not),
-# so the label itself has to.
+# so the label itself has to. A multi-word prefix needs no entry here:
+# it ends on a lower-case word ("Por exemplo:", "the reason is simple:"),
+# where a name ends capitalised, particles aside ("Maria da Silva:").
 _PROSE_PREFIXES = frozenset(
     {
         "bottom line",
@@ -213,22 +215,34 @@ _PROSE_PREFIXES = frozenset(
         "thing",
     }
 )
+_NAME_PARTICLES = frozenset(
+    {"al", "bin", "da", "das", "de", "den", "der", "di", "do", "dos", "la", "le", "van", "von"}
+)  # fmt: skip
 
 
 def _is_stranger_label(match: re.Match[str], label: str) -> bool:
     """Whether an unknown label opens somebody else's turn.
 
     Bold is explicit speaker formatting, so a bold stranger closes the
-    turn however long the name. A plain short label does too, unless it
-    is a discourse prefix ("Note: ...", "Fact: ...") continuing the
-    open turn. A plain long prefix is prose with a colon in it, and
-    likewise continues the turn.
+    turn however long the name. A plain label does too, unless it is a
+    discourse prefix continuing the open turn: a known one ("Note: ...",
+    "Fact: ..."), or a phrase ending on a lower-case word. A long plain
+    label is a stranger only when it is name-shaped -- every word
+    capitalised, particles aside -- so "Dr Maria Silva Costa:" drops
+    while a wrapped sentence's long colon prefix stays in the turn.
     """
     if match.group(1) or match.group(3):
         return True
-    if len(label.split()) > 3:
+    if label.lower() in _PROSE_PREFIXES:
         return False
-    return label.lower() not in _PROSE_PREFIXES
+    words = label.split()
+    if len(words) > 1 and words[-1][:1].islower():
+        return False
+    if len(words) > 3:
+        return all(
+            word[:1].isupper() or word.lower() in _NAME_PARTICLES for word in words
+        )
+    return True
 
 
 def recap(turns: list[Turn], brief: PodcastBrief) -> str | None:

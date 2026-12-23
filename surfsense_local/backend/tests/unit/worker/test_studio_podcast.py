@@ -175,6 +175,29 @@ def test_wrapped_dialogue_lines_keep_their_continuations() -> None:
         (1, "First point. Fact: The numbers back it up."),
         (2, "Hello."),
     ]
+    # A discourse phrase in the brief's language continues the turn --
+    # it ends on a lower-case word, where a name ends capitalised -- and
+    # a long plain name is a stranger, while a long prose prefix is not.
+    turns = draft.parse(
+        "Sam: Primeiro ponto.\n"
+        "Por exemplo: os dados confirmam.\n"
+        "Mais detalhes.\n"
+        "Dr Maria Silva Costa: Uninvited.\n"
+        "Lee: Olá.\n",
+        BRIEF,
+    )
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Primeiro ponto. Por exemplo: os dados confirmam. Mais detalhes."),
+        (2, "Olá."),
+    ]
+    turns = draft.parse(
+        "Sam: Hi.\nThe reason is simple: the data confirm it.\nLee: Hello.\n",
+        BRIEF,
+    )
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Hi. The reason is simple: the data confirm it."),
+        (2, "Hello."),
+    ]
     # A fence closes the turn, so the closing marker and the model's
     # commentary after it never enter the transcript.
     turns = draft.parse("```\nSam: Hi.\nLee: Hello.\n```\nHope this helps.\n", BRIEF)
