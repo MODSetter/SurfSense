@@ -124,6 +124,52 @@ def test_salvage_keeps_continuation_lines_with_their_speaker() -> None:
     ]
 
 
+def test_salvage_accepts_emphasis_closing_before_the_colon() -> None:
+    """`**Sam**: Hi.` matches as well as `**Sam:** Hi.` in the same reply."""
+    turns = draft.parse("**Sam**: Hi.\nLee: Hello.", BRIEF)
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Hi."),
+        (2, "Hello."),
+    ]
+
+
+def test_salvage_switches_on_bare_headers() -> None:
+    """A header with no inline text switches speaker for the lines after it."""
+    turns = draft.parse("Sam: Hi.\nLee:\nHello.\nSam: Next.", BRIEF)
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Hi."),
+        (2, "Hello."),
+        (1, "Next."),
+    ]
+
+
+def test_salvage_keeps_colon_continuation_prose() -> None:
+    """A lowercase wrapped line containing a colon stays with its speaker."""
+    turns = draft.parse(
+        "Sam: The result is\nnot statistically significant: it is only noise.\nLee: Agreed.",
+        BRIEF,
+    )
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "The result is not statistically significant: it is only noise."),
+        (2, "Agreed."),
+    ]
+
+
+def test_salvage_rejects_unknown_speakers() -> None:
+    """A speaker outside the cast rejects recovery so the repair retry runs."""
+    with pytest.raises(ValueError, match="dialogue"):
+        draft.parse("Sam: Hi.\nÉmile: Outside cast.\nLee: Bye.", BRIEF)
+
+
+def test_salvage_ignores_code_fences() -> None:
+    """Fence delimiters never reach a turn; the dialogue inside still does."""
+    turns = draft.parse("```\nSam: Hi.\nLee: Hello.\n```", BRIEF)
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Hi."),
+        (2, "Hello."),
+    ]
+
+
 def test_salvage_matches_full_roster_names() -> None:
     """Names the brief permits (up to 40 chars) match in full, not a 30-char grammar."""
     brief = PodcastBrief(

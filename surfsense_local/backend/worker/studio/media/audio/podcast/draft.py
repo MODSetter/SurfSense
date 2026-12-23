@@ -127,40 +127,55 @@ def parse(raw: str, brief: PodcastBrief) -> list[Turn]:
 def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Turn]:
     """Dialogue lines from a reply that was not JSON, mapped by speaker name.
 
-    Small local models often answer in markdown (`**Sam:** Hi.`) instead of
-    the turns object. The words are usable even when the shape is not, so a
-    segment written that way voices instead of failing the whole episode.
-    Roster names match in full (the brief allows 40 characters, colons
-    included); continuation lines stay with their speaker, and a line for
-    somebody outside the cast ends the turn instead of merging into it.
+    Small local models often answer in markdown instead of the turns object.
+    The words are usable even when the shape is not, so a segment written
+    that way voices instead of failing the whole episode. Roster names
+    match in full (the brief allows 40 characters, colons included) and
+    emphasis may close around the colon. Wrapped lines stay with their
+    speaker; a bare header switches speaker without emitting an empty
+    turn. A line that looks like a speaker outside the cast makes the
+    recovery ambiguous, so salvage rejects it and the repair retry runs
+    instead of silently dropping dialogue.
     """
     names = sorted(by_name, key=len, reverse=True)
     if not names:
         return []
-    pattern = re.compile(
-        r"\s*\**\s*(" + "|".join(re.escape(name) for name in names) + r")\s*:\*{0,2}\s*(.+?)\s*\**\s*$",
+    alternation = "|".join(re.escape(name) for name in names)
+    known = re.compile(
+        r"\s*\**\s*(" + alternation + r")\s*\*{0,2}\s*:\*{0,2}\s*(.+?)\s*\**\s*$",
         re.IGNORECASE,
     )
-    unknown = re.compile(r"\s*\**\s*[A-Za-z][^:\n]{0,39}:\*{0,2}\s+\S")
+    header_only = re.compile(
+        r"\s*\**\s*(" + alternation + r")\s*\*{0,2}\s*:\*{0,2}\s*$",
+        re.IGNORECASE,
+    )
+    unknown = re.compile(
+        r"\s*\**\s*([A-ZÀ-ÖØ-Þ][^\n:]{0,39}?)\s*\*{0,2}\s*:\*{0,2}(?:\s*\S.*)?$"
+    )
     entries: list[list] = []
     current: list | None = None
     for line in raw.splitlines():
-        match = pattern.match(line)
+        if line.strip().startswith("```"):
+            continue
+        match = known.match(line)
         if match:
             text = match.group(2).strip().strip("*").strip()
             if text:
                 current = [by_name[match.group(1).lower()], [text]]
                 entries.append(current)
             continue
+        match = header_only.match(line)
+        if match:
+            current = [by_name[match.group(1).lower()], []]
+            entries.append(current)
+            continue
+        unknown_match = unknown.match(line)
+        if unknown_match and len(unknown_match.group(1).split()) <= 3:
+            return []
         stripped = line.strip()
-        if not stripped:
-            continue
-        if unknown.match(line):
-            current = None
-            continue
-        if current is not None:
+        if stripped and current is not None:
             current[1].append(stripped)
-    return [Turn(slot, " ".join(parts)) for slot, parts in entries]
+    return [Turn(slot, " ".join(parts)) for slot, parts in entries if parts]
 
 
 def recap(turns: list[Turn], brief: PodcastBrief) -> str | None:
