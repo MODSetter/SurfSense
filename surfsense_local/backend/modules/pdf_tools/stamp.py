@@ -76,7 +76,10 @@ def stamp(
     total = len(writer.pages)
     overlay = _overlay(
         [
-            (_shown_size(writer.pages[number - 1]), _filled(text, number, total))
+            (
+                _shown_size(writer.pages[number - 1]),
+                _filled(text, number, total) if kind == "page_numbers" else text,
+            )
             for number in targets
         ],
         kind,

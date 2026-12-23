@@ -89,6 +89,15 @@ def test_a_header_goes_at_the_top_where_asked() -> None:
     assert x > width / 2
 
 
+def test_a_header_keeps_page_number_placeholders_as_literal_text() -> None:
+    """Only page-number stamps interpret placeholders."""
+    stamped = stamp(
+        open_pdf(numbered(1), "a"), "header", "Use {page} of {total}", None, [1]
+    )
+
+    assert "Use {page} of {total}" in texts(stamped)[0]
+
+
 def test_a_watermark_is_drawn_and_the_text_kept() -> None:
     """The watermark is added; the page's own text stays."""
     stamped = stamp(
