@@ -82,9 +82,10 @@ def find_job(
 def _verified_versions(folder: Path) -> list[InstalledPack]:
     """Every version of one pack that passes its checks. A version moved away while it was read
     gave way to another, put in place first; installs in a row can each move the one a read
-    found, so the folder is read once more with no install under way."""
+    found, and a listing can miss both, so a read that saw one go or found none is done once
+    more with no install under way."""
     found, vanished = _read_versions(folder)
-    if not vanished:
+    if found and not vanished:
         return found
     with INSTALLING:
         found, _ = _read_versions(folder)
