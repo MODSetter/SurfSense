@@ -142,23 +142,29 @@ def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Tur
         return []
     alternation = "|".join(re.escape(name) for name in names)
     known = re.compile(
-        r"\s*\**\s*(" + alternation + r")\s*\*{0,2}\s*:\*{0,2}\s*(.+?)\s*\**\s*$",
+        r"\s*\**\s*\[?(" + alternation + r")\]?\s*\*{0,2}\s*:\*{0,2}\s*(.+?)\s*\**\s*$",
         re.IGNORECASE,
     )
     header_only = re.compile(
-        r"\s*\**\s*(" + alternation + r")\s*\*{0,2}\s*:\*{0,2}\s*$",
+        r"\s*\**\s*\[?(" + alternation + r")\]?\s*\*{0,2}\s*:\*{0,2}\s*$",
         re.IGNORECASE,
     )
     unknown = re.compile(r"\s*\**\s*([^\n:]{1,40}?)\s*\*{0,2}\s*:\*{0,2}(?:\s*\S.*)?$")
+    # JSON structure, not a bracketed cue like [laughs] or [Intro music].
+    json_like = re.compile(r'^\s*(?:\{\s*"|\[\s*[\{\]"]|"[\w ]+"\s*:)')
     entries: list[list] = []
     current: list | None = None
+    in_fence = False
     for line in raw.splitlines():
         stripped = line.strip()
         if stripped.startswith(("```", "~~~")):
+            if in_fence:
+                current = None  # the active speaker does not outlive a closed fence
+            in_fence = not in_fence
             continue
         if not stripped:
             continue
-        if not entries and stripped[0] in "[{":
+        if json_like.match(stripped):
             return []  # a JSON fragment, not dialogue: let the repair retry run
         if re.fullmatch(r'[\[\]{},:"]+', stripped):
             continue

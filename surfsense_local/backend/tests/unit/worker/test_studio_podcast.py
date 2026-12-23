@@ -201,6 +201,30 @@ def test_salvage_rejects_json_fragments() -> None:
     """A reply that is a broken JSON object rejects; its closing tokens are not dialogue."""
     with pytest.raises(ValueError, match="dialogue"):
         draft.parse('{"turns": [\nSam: Hi.\nLee: Hello.\n]}', BRIEF)
+    with pytest.raises(ValueError, match="dialogue"):
+        draft.parse('Sam: Hi.\n"turns": [\n{"speaker": "Lee", "text": "Hello."}', BRIEF)
+
+
+def test_salvage_keeps_bracketed_cues_and_names() -> None:
+    """A bracketed cue is not JSON, and a bracketed roster name is a header."""
+    turns = draft.parse("[Intro music]\nSam: Hi.\nLee: Hello.", BRIEF)
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Hi."),
+        (2, "Hello."),
+    ]
+    turns = draft.parse("[Sam]: Hi.", BRIEF)
+    assert [(turn.speaker, turn.text) for turn in turns] == [(1, "Hi.")]
+
+
+def test_salvage_drops_commentary_after_a_closed_fence() -> None:
+    """Text after the closing fence is not appended to the last speaker."""
+    turns = draft.parse(
+        "~~~\nSam: Hi.\nLee: Hello.\n~~~\nLet me know if you want changes.", BRIEF
+    )
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Hi."),
+        (2, "Hello."),
+    ]
 
 
 def test_salvage_rejects_multiword_unknown_speakers() -> None:
