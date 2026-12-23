@@ -104,6 +104,15 @@ def test_turns_are_attributed_by_slot_or_name_and_strangers_are_dropped() -> Non
         draft.parse('{"turns": [{"speaker": 9, "text": "x"}]}', BRIEF)
 
 
+def test_dialogue_in_plain_text_survives_a_non_json_reply() -> None:
+    """Markdown dialogue from a small model voices instead of failing the segment."""
+    turns = draft.parse("**Sam:** Hi there.\nLee: Hello back.", BRIEF)
+    assert [(turn.speaker, turn.text) for turn in turns] == [
+        (1, "Hi there."),
+        (2, "Hello back."),
+    ]
+
+
 def test_the_recap_is_the_tail_of_the_dialogue_by_name() -> None:
     """Continuity costs at most RECAP_CHARS of context per segment."""
     assert draft.recap([], BRIEF) is None
@@ -117,9 +126,9 @@ def test_the_recap_is_the_tail_of_the_dialogue_by_name() -> None:
 def test_a_broken_reply_is_retried_once_then_reported_by_segment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """One bad JSON reply costs one more call; two in a row fail with the beat."""
+    """Bad replies are retried twice; a third failure reports the segment."""
     replies = iter(
-        ["not json", '{"turns": [{"speaker": 1, "text": "Hi."}]}', "no", "no"]
+        ["not json", '{"turns": [{"speaker": 1, "text": "Hi."}]}', "no", "no", "no"]
     )
     prompts: list[str | None] = []
     repairs: list[generate.Repair | None] = []
@@ -142,7 +151,7 @@ def test_a_broken_reply_is_retried_once_then_reported_by_segment(
     with pytest.raises(ValueError, match="Segment 2 of 2 could not be drafted"):
         draft.draft(MODEL, BRIEF, SEGMENTS, [])
 
-    assert len(prompts) == 4
+    assert len(prompts) == 5
     # The nudge rides a repair turn carrying the bad reply, not the prompt, so
     # "your previous reply" refers to something the model was actually shown.
     assert repairs[0] is None

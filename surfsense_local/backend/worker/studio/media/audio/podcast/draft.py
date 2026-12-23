@@ -1,4 +1,5 @@
 import logging
+import re
 from dataclasses import dataclass
 
 from modules.artifacts.podcast.brief import PodcastBrief
@@ -104,8 +105,12 @@ def parse(raw: str, brief: PodcastBrief) -> list[Turn]:
     by_name = {
         speaker.name.lower(): slot for slot, speaker in enumerate(brief.speakers, 1)
     }
+    try:
+        entries = as_list(parse_json(raw).get("turns"))
+    except ValueError:
+        entries = []
     turns = []
-    for entry in as_list(parse_json(raw).get("turns")):
+    for entry in entries:
         if not isinstance(entry, dict):
             continue
         slot = _slot(entry.get("speaker"), by_name)
@@ -113,7 +118,28 @@ def parse(raw: str, brief: PodcastBrief) -> list[Turn]:
         if slot is not None and text:
             turns.append(Turn(slot, text))
     if not turns:
+        turns = _salvage(raw, brief, by_name)
+    if not turns:
         raise ValueError("the segment came back without dialogue")
+    return turns
+
+
+def _salvage(raw: str, brief: PodcastBrief, by_name: dict[str, int]) -> list[Turn]:
+    """Dialogue lines from a reply that was not JSON, mapped by speaker name.
+
+    Small local models often answer in markdown (`**Sam:** Hi.`) instead of
+    the turns object. The words are usable even when the shape is not, so a
+    segment written that way voices instead of failing the whole episode.
+    """
+    turns: list[Turn] = []
+    for line in raw.splitlines():
+        match = re.match(r"\s*\**\s*([^:*]{1,30}?)\s*:\*{0,2}\s*(.+?)\s*\**\s*$", line)
+        if not match:
+            continue
+        slot = _slot(match.group(1), by_name)
+        text = match.group(2).strip().strip("*").strip()
+        if slot is not None and text:
+            turns.append(Turn(slot, text))
     return turns
 
 
@@ -137,26 +163,28 @@ def _draft_one(
     reply = generate.run_model(
         model, _SCRIPTWRITER, sources, after_sources=text, max_tokens=max_tokens
     )
-    try:
-        return parse(reply, brief)
-    except ValueError as first:
-        logger.warning(
-            "studio: podcast segment %s/%s: %s; retrying", position, total, first
-        )
-    retry = generate.run_model(
-        model,
-        _SCRIPTWRITER,
-        sources,
-        after_sources=text,
-        repair=generate.Repair(reply, _JSON_NUDGE),
-        max_tokens=max_tokens,
-    )
-    try:
-        return parse(retry, brief)
-    except ValueError as error:
-        raise ValueError(
-            f"Segment {position} of {total} could not be drafted: {error}"
-        ) from error
+    error: ValueError | None = None
+    for attempt in range(3):
+        try:
+            return parse(reply, brief)
+        except ValueError as caught:
+            error = caught
+            if attempt == 2:
+                break
+            logger.warning(
+                "studio: podcast segment %s/%s: %s; retrying", position, total, caught
+            )
+            reply = generate.run_model(
+                model,
+                _SCRIPTWRITER,
+                sources,
+                after_sources=text,
+                repair=generate.Repair(reply, _JSON_NUDGE),
+                max_tokens=max_tokens,
+            )
+    raise ValueError(
+        f"Segment {position} of {total} could not be drafted: {error}"
+    ) from error
 
 
 def _slot(value: object, by_name: dict[str, int]) -> int | None:
