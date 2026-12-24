@@ -322,7 +322,8 @@ async def test_a_request_queued_past_the_silence_limit_still_completes(
     from modules.llm.providers.types import Message
 
     monkeypatch.setattr("modules.llm.model_route.keep_alive.KEEP_ALIVE_SECONDS", 0.02)
-    monkeypatch.setattr("modules.llm.model_route.client.SILENCE_SECONDS", 0.15)
+    # The route's own first byte took 0.36 s on a slower machine.
+    monkeypatch.setattr("modules.llm.model_route.client.SILENCE_SECONDS", 1.0)
     runtime.stall = threading.Event()
     url = f"http://127.0.0.1:{os.environ['SURFSENSE_LOCAL_PORT']}"
     generator = RoutedGenerator(url, ModelRef(provider="llamacpp", name=LOCAL_MODEL))
@@ -333,9 +334,10 @@ async def test_a_request_queued_past_the_silence_limit_still_completes(
 
     holding = asyncio.create_task(collect())
     while not runtime.requests:
+        assert not holding.done(), holding.exception()
         await asyncio.sleep(0.01)
     waiting = asyncio.create_task(collect())
-    await asyncio.sleep(0.6)
+    await asyncio.sleep(1.5)
     runtime.stall.set()
 
     assert await holding == "Saturn has rings."

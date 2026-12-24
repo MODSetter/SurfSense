@@ -86,7 +86,9 @@ async def test_an_image_job_waits_for_running_replies_then_holds_the_runtime(
         runtime.stall = None
         later: list[dict] = []
         sent_while_held = asyncio.create_task(_generate(client, later))
-        await asyncio.sleep(0.2)
+        async with asyncio.timeout(5):
+            while not later:
+                await asyncio.sleep(0.01)
         reached_runtime_while_held = len(runtime.requests)
 
         holding.cancel()
