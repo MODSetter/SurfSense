@@ -331,6 +331,104 @@ describe("podcast brief form", () => {
     expect(setUp).toHaveBeenCalledOnce()
   })
 
+  it("sends a Gradium model's user to Gradium Studio for voices", () => {
+    render(
+      <PodcastBriefForm
+        brief={{
+          ...brief,
+          language: "en",
+          speakers: [{ name: "Host", role: "host", voice: "" }],
+        }}
+        voices={[]}
+        languages={["en"]}
+        voicesSource="saved"
+        voicedBy={{
+          server: "Gradium",
+          model: "full-duplex-tts",
+          voices_page: "https://studio.gradium.ai/",
+        }}
+        onSetUpVoices={() => undefined}
+        onChange={() => undefined}
+      />
+    )
+
+    expect(screen.getByText(/Pick them in Gradium Studio/)).toBeTruthy()
+    expect(screen.queryByText(/doesn’t list them/)).toBeNull()
+    expect(
+      screen
+        .getByRole("link", { name: "Open Gradium Studio" })
+        .getAttribute("href")
+    ).toBe("https://studio.gradium.ai/")
+  })
+
+  it("keeps Gradium Studio in reach when its catalog can’t be read", () => {
+    render(
+      <PodcastBriefForm
+        brief={{
+          ...brief,
+          language: "en",
+          speakers: [{ name: "Host", role: "host", voice: "" }],
+        }}
+        voices={[]}
+        languages={["en"]}
+        voicesSource="saved"
+        voicesProblem={{ code: "list_failed", message: "Invalid API key" }}
+        voicedBy={{
+          server: "Gradium",
+          model: "full-duplex-tts",
+          voices_page: "https://studio.gradium.ai/",
+        }}
+        onSetUpVoices={() => undefined}
+        onChange={() => undefined}
+      />
+    )
+
+    expect(screen.getByText(/Invalid API key/)).toBeTruthy()
+    expect(
+      screen
+        .getByRole("link", { name: "Open Gradium Studio" })
+        .getAttribute("href")
+    ).toBe("https://studio.gradium.ai/")
+  })
+
+  it("adds no more speakers than the model voices", async () => {
+    // Gradium voices three, though four voices are free.
+    const four: Voice[] = ["a", "b", "c", "d"].map((id) => ({
+      id,
+      label: id,
+      gender: null,
+      languages: ["en"],
+    }))
+    const user = userEvent.setup()
+    function Capped() {
+      const [value, setValue] = useState<PodcastBrief>({
+        ...brief,
+        language: "en",
+        speakers: [{ name: "Host", role: "host", voice: "a" }],
+      })
+      return (
+        <PodcastBriefForm
+          brief={value}
+          voices={four}
+          languages={["en"]}
+          voicesSource="published"
+          voicedBy={{ server: "Gradium", model: "full-duplex-tts" }}
+          maxSpeakers={3}
+          onSetUpVoices={() => undefined}
+          onChange={setValue}
+        />
+      )
+    }
+    render(<Capped />)
+
+    const add = screen.getByRole("button", { name: "Add speaker" })
+    await user.click(add)
+    await user.click(add)
+
+    expect(screen.getAllByRole("group", { name: /Speaker \d/ })).toHaveLength(3)
+    expect(add.hasAttribute("disabled")).toBe(true)
+  })
+
   it.each([
     {
       problem: { code: "no_usable_voices", message: "in English" },

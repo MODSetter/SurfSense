@@ -172,7 +172,12 @@ export type VoicesProblem = {
 }
 
 /** The server that voices a podcast. */
-export type VoicedBy = { server: string; model: string }
+export type VoicedBy = {
+  server: string
+  model: string
+  /** Where the user picks voices to add, when the server lists none. */
+  voices_page?: string | null
+}
 
 /** The brief to review. `voices` is empty only for a server model with none
  *  added yet; `languages` is what the brief may use. */
@@ -184,6 +189,8 @@ export type OpenedBrief = {
   languages: string[]
   /** Why a server model has no voices, when it is not simply that it lists none. */
   problem?: VoicesProblem | null
+  /** The most speakers its model voices: three on Gradium. */
+  max_speakers: number
 }
 
 export function readPodcastBrief(
@@ -421,7 +428,9 @@ export function readArtifactShare(
   artifactId: number,
   signal?: AbortSignal
 ): Promise<ArtifactShare> {
-  return requestJson<ArtifactShare>(`/artifacts/${artifactId}/share`, { signal })
+  return requestJson<ArtifactShare>(`/artifacts/${artifactId}/share`, {
+    signal,
+  })
 }
 
 export function createArtifactShare(

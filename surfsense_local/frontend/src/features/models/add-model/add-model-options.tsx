@@ -9,6 +9,7 @@ import type { Connection } from "../remote/connections/api"
 import { ChatGPTOption } from "../remote/connections/chatgpt/chatgpt-option"
 import { ClaudeOption } from "../remote/connections/claude/claude-option"
 import { ElevenLabsOption } from "../remote/connections/elevenlabs/elevenlabs-option"
+import { GradiumOption } from "../remote/connections/gradium/gradium-option"
 import { OpencodeGoOption } from "../remote/connections/opencode-go/opencode-go-option"
 import { ServerCard } from "./server-card"
 
@@ -38,6 +39,7 @@ export function AddModelOptions({
           <ClaudeOption modelType={modelType} onConnected={onConnected} />
           <OpencodeGoOption modelType={modelType} onConnected={onConnected} />
           <ElevenLabsOption modelType={modelType} onConnected={onConnected} />
+          <GradiumOption modelType={modelType} onConnected={onConnected} />
           <Separator />
         </>
       ) : null}

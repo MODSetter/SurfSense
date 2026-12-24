@@ -11,6 +11,7 @@ from modules.llm.providers.elevenlabs.account import (
     account_voices,
     text_to_speech_models,
 )
+from modules.llm.providers.gradium.connection import GRADIUM, MODELS
 from modules.llm.subscriptions.chatgpt.account import CHATGPT
 from modules.llm.subscriptions.chatgpt.plan_models import plan_models
 from modules.llm.subscriptions.claude.account import CLAUDE_PLAN
@@ -34,6 +35,10 @@ async def connection_models(
         return await asyncio.to_thread(
             _elevenlabs_models, connection.base_url, connection.api_key
         )
+    if connection.auth_kind == GRADIUM:
+        return [
+            DiscoveredModel(name, (ModelType.AUDIO_GEN,), "declared") for name in MODELS
+        ]
     return await discover_models(connection)
 
 

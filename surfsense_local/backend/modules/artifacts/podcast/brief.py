@@ -4,7 +4,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy.orm import Session
 
-from modules.llm.voices.roster import speech_voices
+from modules.llm.voices.roster import SpeechRoster, speech_voices
 from modules.llm.voices.voice import Voice
 
 MAX_SPEAKERS = 6
@@ -112,10 +112,17 @@ def validate_options(session: Session, raw: dict | None) -> dict:
     roster = speech_voices(session)
     if roster.problem and not roster.voices:
         raise ValueError(roster.problem.message)
-    return validated(roster.voices, raw).model_dump(mode="json")
+    return validated(roster.voices, raw, speaker_limit(roster)).model_dump(mode="json")
 
 
-def validated(voices: list[Voice], raw: dict | None) -> PodcastBrief:
+def speaker_limit(roster: SpeechRoster) -> int:
+    """The most speakers a brief for this roster's model may have."""
+    return min(MAX_SPEAKERS, roster.max_speakers or MAX_SPEAKERS)
+
+
+def validated(
+    voices: list[Voice], raw: dict | None, max_speakers: int = MAX_SPEAKERS
+) -> PodcastBrief:
     """The brief a job may run with; raises ValueError with one readable line."""
     if not voices:
         raise ValueError("add voices for the audio model in Settings first")
@@ -127,6 +134,8 @@ def validated(voices: list[Voice], raw: dict | None) -> PodcastBrief:
         first = error.errors()[0]
         location = ".".join(str(part) for part in first["loc"])
         raise ValueError(f"{location}: {first['msg']}") from error
+    if len(brief.speakers) > max_speakers:
+        raise ValueError(f"speakers: this model voices at most {max_speakers}")
 
     if brief.language not in languages(voices):
         raise ValueError(f"language: {brief.language} is not one to write in")

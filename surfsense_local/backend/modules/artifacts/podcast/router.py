@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from api.dependencies import SessionDep
-from modules.artifacts.podcast.brief import PodcastBrief, languages
+from modules.artifacts.podcast.brief import PodcastBrief, languages, speaker_limit
 from modules.artifacts.podcast.service import open_brief
 from modules.llm.voices.elevenlabs_roster import VoicesProblem
 from modules.llm.voices.voice import Voice
@@ -16,6 +16,8 @@ router = APIRouter(tags=["studio"])
 class VoicedByRead(BaseModel):
     server: str
     model: str
+    # Where the user picks voices to add, when the server lists none.
+    voices_page: str | None = None
 
 
 class BriefRead(BaseModel):
@@ -28,6 +30,8 @@ class BriefRead(BaseModel):
     languages: list[str]
     # Why a server model has no voices, when it is not simply that it lists none.
     problem: VoicesProblem | None = None
+    # Gradium voices three; other models as many as a brief allows.
+    max_speakers: int
 
 
 @router.get(
@@ -42,7 +46,12 @@ def podcast_brief(workspace: WorkspaceDep, session: SessionDep) -> BriefRead:
         brief=brief,
         voices=roster.voices,
         voices_source=roster.source,
-        voiced_by=VoicedByRead(server=by.server, model=by.model) if by else None,
+        voiced_by=VoicedByRead(
+            server=by.server, model=by.model, voices_page=by.voices_page
+        )
+        if by
+        else None,
         languages=languages(roster.voices),
         problem=roster.problem,
+        max_speakers=speaker_limit(roster),
     )
