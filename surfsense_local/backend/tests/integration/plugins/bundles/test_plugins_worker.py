@@ -97,6 +97,15 @@ def worker() -> Iterator[subprocess.Popen]:
     process.wait(timeout=10)
 
 
+def quit_app(worker: subprocess.Popen) -> None:
+    """What the app's supervisor does to a worker when the app quits."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/pid", str(worker.pid), "/t", "/f"], check=True)
+    else:
+        os.killpg(worker.pid, signal.SIGKILL)
+    worker.wait(timeout=10)
+
+
 def statuses(engine: Engine) -> Counter[PluginRunStatus]:
     """How many runs are in each status right now, read from the other process's work."""
     with create_session_factory(engine)() as session:
@@ -171,19 +180,18 @@ def go() -> None:
     time.sleep(60)
 """
     )
-    run = queued_run()
-    run_plugin(run.id)
+    # Started first: a worker fails a run queued before it as the last session's.
     first = start_worker()
-    written = get_storage_settings().plugin_data_dir("fake") / "pids"
-    wait_until(first, written.exists, "the plugin running")
-    pids = [int(pid) for pid in written.read_text().split()]
-
-    # What the app's supervisor does to a worker when the app quits.
-    if os.name == "nt":
-        subprocess.run(["taskkill", "/pid", str(first.pid), "/t", "/f"], check=True)
-    else:
-        os.killpg(first.pid, signal.SIGKILL)
-    first.wait(timeout=10)
+    try:
+        run = queued_run()
+        run_plugin(run.id)
+        written = get_storage_settings().plugin_data_dir("fake") / "pids"
+        wait_until(first, written.exists, "the plugin running")
+        pids = [int(pid) for pid in written.read_text().split()]
+    finally:
+        # Left alive by a failed wait, it would take the next test's run.
+        if first.poll() is None:
+            quit_app(first)
 
     assert not [pid for pid in pids if not gone(pid)]
     assert statuses(engine) == Counter({PluginRunStatus.RUNNING: 1})
