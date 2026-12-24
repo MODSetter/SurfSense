@@ -320,12 +320,13 @@ Both chat providers accept a `json_schema` and send it as
 `response_format: {"type": "json_schema", ...}`, which masks every token that
 would produce invalid JSON, so a malformed answer stops being something to
 repair and becomes something that cannot be emitted. Some endpoints refuse a
-schema with a 400 though the model is fine: llama.cpp on some templates
+schema though the model is fine: llama.cpp on some templates
 ([llama.cpp#29006](https://github.com/ggml-org/llama.cpp/issues/29006)),
 DeepSeek's API with "This response_format type is unavailable now", and
-Anthropic's OpenAI-compatible API without `strict`.
+Anthropic's OpenAI-compatible API without `strict`. On a 400, or another error
+that names `response_format`,
 [`OpenAICompatibleChatProvider`](../../../surfsense_local/backend/modules/llm/providers/openai_compatible/chat.py),
-which the local runtime and remote OpenAI-compatible connections share, then asks
+which the local runtime and remote OpenAI-compatible connections share, asks
 once more with the schema written at the end of the first message, since a model
 that is held to no schema and shown none guesses the shape. The refusal comes
 before any token, so the reader sees one answer. A model that answers this way is

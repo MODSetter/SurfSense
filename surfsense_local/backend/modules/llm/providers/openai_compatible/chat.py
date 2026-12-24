@@ -209,15 +209,11 @@ class OpenAICompatibleChatProvider:
             async for delta in self._deadlined(body, headers):
                 yield delta
         except httpx.HTTPStatusError as error:
-            # Some endpoints refuse a schema with a 400 though the model is
-            # fine: DeepSeek's API ("This response_format type is unavailable
-            # now"), Claude's without `strict`, and llama.cpp for some templates
+            # Some endpoints refuse a schema though the model is fine:
+            # DeepSeek's API ("This response_format type is unavailable now"),
+            # Claude's without `strict`, and llama.cpp for some templates
             # (issue #29006). It comes before any token, so nothing was yielded.
-            if (
-                json_schema is None
-                or error.response.status_code != 400
-                or refuses_as_too_long(error.response)
-            ):
+            if json_schema is None or not _may_refuse_the_schema(error.response):
                 raise
             logger.warning("%s refused a JSON schema; showing it in the prompt", model)
             del body["response_format"]
@@ -271,6 +267,17 @@ class OpenAICompatibleChatProvider:
                     reuse = reported
             if reuse is not None:
                 log_reuse(str(body["model"]), reuse)
+
+
+def _may_refuse_the_schema(reply: httpx.Response) -> bool:
+    """Any 400 may, since few say why; another status has to name the field, as a
+    FastAPI server's 422 does."""
+    if refuses_as_too_long(reply):
+        return False
+    try:
+        return reply.status_code == 400 or "response_format" in reply.text
+    except httpx.ResponseNotRead:
+        return False
 
 
 def _showing(messages: list[Message], schema: dict) -> list[Message]:

@@ -24,6 +24,10 @@ SCHEMA = {
 }
 ANSWER = 'data: {"choices":[{"delta":{"content":"{\\"title\\": \\"T\\"}"}}]}\n\n'
 REFUSAL = {"error": {"message": "This response_format type is unavailable now"}}
+OTHER_STATUSES = [
+    (422, {"detail": [{"loc": ["body", "response_format", "type"], "msg": "Bad"}]}),
+    (500, {"error": {"message": "response_format must be text or json_object"}}),
+]
 TOO_LONG = [
     {"type": "exceed_context_size_error", "message": "the request exceeds the window"},
     {
@@ -142,10 +146,24 @@ async def test_a_400_without_a_schema_is_not_retried() -> None:
     assert len(endpoint.bodies) == 1
 
 
-async def test_a_failure_other_than_a_400_is_not_retried() -> None:
+@pytest.mark.parametrize(("status", "refusal"), OTHER_STATUSES)
+async def test_a_refusal_with_another_status_counts_when_it_names_the_field(
+    status: int, refusal: dict
+) -> None:
+    """A server built on FastAPI answers a type it does not know with a 422."""
+    endpoint = Endpoint(status, 200, refusal=refusal)
+
+    assert await ask(endpoint) == '{"title": "T"}'
+
+    retry = endpoint.bodies[1]
+    assert "response_format" not in retry
+    assert json.dumps(SCHEMA) in retry["messages"][0]["content"]
+
+
+async def test_an_outage_is_not_retried() -> None:
     """Only a refusal of the request can be answered by changing it; retrying an
     outage would hide it behind a worse answer."""
-    endpoint = Endpoint(503)
+    endpoint = Endpoint(503, refusal={"error": {"message": "Overloaded"}})
 
     with pytest.raises(httpx.HTTPStatusError) as raised:
         await ask(endpoint)
