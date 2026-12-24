@@ -302,7 +302,7 @@ def _cell_content(index: int, op: str, operation: dict) -> Content:
     if has_formula:
         formula = operation["formula"]
         body = (
-            formula.strip().removeprefix("=").strip()
+            stored_formula(formula.strip().removeprefix("=").strip())
             if isinstance(formula, str)
             else ""
         )
@@ -321,7 +321,7 @@ def _cell_content(index: int, op: str, operation: dict) -> Content:
                     "at most 8,192 characters.",
                 )
             )
-        return content_from(formula=stored_formula(body), has_formula=True)
+        return content_from(formula=body, has_formula=True)
     _check_value(index, op, operation["value"])
     return content_from(operation["value"])
 

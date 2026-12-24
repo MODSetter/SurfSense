@@ -133,6 +133,8 @@ def test_a_written_formula_has_no_cached_value_and_the_workbook_recalculates_on_
         ("=IFNA(IFS(B2>1,B3),0)", "_xlfn.IFNA(_xlfn.IFS(B2>1,B3),0)"),
         ('=SUM(B2:B6)&IFNA(B2,"IFS(x)")', 'SUM(B2:B6)&_xlfn.IFNA(B2,"IFS(x)")'),
         ("=DAYS('DAYS(1)'!A1,T[DAYS(1)])", "_xlfn.DAYS('DAYS(1)'!A1,T[DAYS(1)])"),
+        ("=IFS(T[a']IFS(1)'#],1)", "_xlfn.IFS(T[a']IFS(1)'#],1)"),
+        ("=\\IFNA(B2)", "\\IFNA(B2)"),
         ("=_xlfn.STDEV.S(B2:B6)", "_xlfn.STDEV.S(B2:B6)"),
         ("=STDEV(B2:B6)", "STDEV(B2:B6)"),
         ("=NETWORKDAYS.INTL(B2,B3)", "NETWORKDAYS.INTL(B2,B3)"),
@@ -153,6 +155,19 @@ def test_only_the_functions_excel_stores_with_a_prefix_get_it(
     assert report.saved
     assert cell(out, "Data", "B8").findtext(f"{{{S}}}f") == stored
     check_workbook(out)
+
+
+def test_the_formula_limit_counts_the_added_prefixes(book, tmp_path):
+    """Excel's 8,192 characters are those of the stored formula."""
+    formula = "=" + "+".join(["DAYS(1,2)"] * 600)
+    report, _ = run(
+        book,
+        tmp_path,
+        {"op": "set_cell", "sheet": "Data", "cell": "B8", "formula": formula},
+    )
+
+    assert len(formula) < 8_192
+    assert not report.saved
 
 
 def test_removing_a_formula_removes_the_calc_chain_with_its_relationship_and_override(

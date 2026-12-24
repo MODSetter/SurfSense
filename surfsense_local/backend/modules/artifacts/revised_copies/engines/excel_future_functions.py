@@ -138,9 +138,10 @@ _FUTURE = frozenset(
         "Z.TEST",
     }
 )
-# Text, quoted sheet names and table columns match first, so a name inside them stays.
+# Text, quoted sheet names and table columns (where ' escapes the next character)
+# match first, so a name inside them stays.
 _NAME = re.compile(
-    r""""[^"]*"|'[^']*'|\[[^\]]*\]|(?<![\w.])([A-Za-z][A-Za-z0-9.]*)(?=\()"""
+    r""""[^"]*"|'[^']*'|\[(?:'.|[^'\]])*\]|(?<![\w.\\?])([A-Za-z][A-Za-z0-9.]*)(?=\()"""
 )
 
 
