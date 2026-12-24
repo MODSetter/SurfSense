@@ -103,6 +103,17 @@ async def test_a_model_that_refused_a_schema_is_not_sent_one_again() -> None:
     assert json.dumps(SCHEMA) in again["messages"][0]["content"]
 
 
+async def test_a_400_that_does_not_name_the_schema_is_not_remembered() -> None:
+    """It may have been a passing fault, and held to a schema a small model fails less."""
+    passing = {"error": {"message": "Provider returned error"}}
+    endpoint = Endpoint(400, 200, 200, refusal=passing)
+    await ask(endpoint)
+
+    await ask(endpoint)
+
+    assert "response_format" in endpoint.bodies[2]
+
+
 async def test_another_model_there_is_still_sent_the_schema() -> None:
     """llama.cpp refuses by the model's template, so one refusal says nothing of the rest."""
     endpoint = Endpoint(400, 200, 200)

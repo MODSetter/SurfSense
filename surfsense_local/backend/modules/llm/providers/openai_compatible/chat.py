@@ -213,14 +213,21 @@ class OpenAICompatibleChatProvider:
             # DeepSeek's API ("This response_format type is unavailable now"),
             # Claude's without `strict`, and llama.cpp for some templates
             # (issue #29006). It comes before any token, so nothing was yielded.
-            if json_schema is None or not _may_refuse_the_schema(error.response):
+            refusal = error.response
+            named = _names_the_schema(refusal)
+            if (
+                json_schema is None
+                or not (named or refusal.status_code == 400)
+                or refuses_as_too_long(refusal)
+            ):
                 raise
             logger.warning("%s refused a JSON schema; showing it in the prompt", model)
             del body["response_format"]
             body["messages"] = [_message(m) for m in _showing(messages, json_schema)]
             async for delta in self._deadlined(body, headers):
-                # It answers without the schema, so the schema was what it refused.
-                _refuses_schema.add(endpoint)
+                # Any other 400 may be a passing fault, so the schema is sent again.
+                if named:
+                    _refuses_schema.add(endpoint)
                 yield delta
 
     def _deadlined(
@@ -269,13 +276,10 @@ class OpenAICompatibleChatProvider:
                 log_reuse(str(body["model"]), reuse)
 
 
-def _may_refuse_the_schema(reply: httpx.Response) -> bool:
-    """Any 400 may, since few say why; another status has to name the field, as a
-    FastAPI server's 422 does."""
-    if refuses_as_too_long(reply):
-        return False
+def _names_the_schema(refusal: httpx.Response) -> bool:
+    """Whether it says the schema is what it refuses, as a FastAPI server's 422 does."""
     try:
-        return reply.status_code == 400 or "response_format" in reply.text
+        return "response_format" in refusal.text
     except httpx.ResponseNotRead:
         return False
 

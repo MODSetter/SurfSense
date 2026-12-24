@@ -329,9 +329,10 @@ that names `response_format`,
 which the local runtime and remote OpenAI-compatible connections share, asks
 once more with the schema written at the end of the first message, since a model
 that is held to no schema and shown none guesses the shape. The refusal comes
-before any token, so the reader sees one answer. A model that answers this way is
-remembered until the app restarts, by address and name, and is sent no schema it
-would refuse. A 400 for a request longer than the window is not asked again.
+before any token, so the reader sees one answer. When the
+refusal names `response_format` and the model then answers, it is remembered until
+the app restarts, by address and name, and is sent no schema it would refuse. A
+400 for a request longer than the window is not asked again.
 Chat prose is deliberately unconstrained.
 
 Studio passes a schema through `run_model()`
