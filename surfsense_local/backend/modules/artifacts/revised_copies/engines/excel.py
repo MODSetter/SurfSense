@@ -10,6 +10,9 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
+from modules.artifacts.revised_copies.engines.excel_future_functions import (
+    stored_formula,
+)
 from modules.artifacts.revised_copies.engines.excel_new_sheet import (
     MAX_NAME,
     name_problem,
@@ -318,7 +321,7 @@ def _cell_content(index: int, op: str, operation: dict) -> Content:
                     "at most 8,192 characters.",
                 )
             )
-        return content_from(formula=body, has_formula=True)
+        return content_from(formula=stored_formula(body), has_formula=True)
     _check_value(index, op, operation["value"])
     return content_from(operation["value"])
 
