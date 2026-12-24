@@ -5,6 +5,8 @@ token that would produce invalid JSON, so a malformed answer stops being
 something to repair and becomes something that cannot be emitted.
 """
 
+import json
+
 import httpx
 import pytest
 
@@ -61,8 +63,8 @@ async def test_a_schema_is_sent_as_a_response_format() -> None:
 async def test_a_template_that_refuses_a_schema_still_answers() -> None:
     """llama.cpp issue #29006: json_schema on the chat endpoint returns 400 for
     some templates. Studio would lose a whole format over a template quirk, so
-    the request is retried unconstrained and the parser's repair path catches
-    what the mask would have prevented.
+    the request is sent again with the schema in its first message: such a
+    template may have no system role to hold a message of its own.
     """
     fake = FakeRouter(["m"])
     fake.loaded.add("m")
@@ -75,6 +77,9 @@ async def test_a_template_that_refuses_a_schema_still_answers() -> None:
     assert text == "Hello"
     assert "response_format" not in fake.chat_bodies[-1]
     assert len(fake.chat_bodies) == 2
+    (asked,) = fake.chat_bodies[-1]["messages"]
+    assert asked["role"] == "user"
+    assert json.dumps(SCHEMA) in asked["content"]
 
 
 @pytest.mark.asyncio

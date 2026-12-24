@@ -66,7 +66,8 @@ jobs:
   backend:
     name: Backend (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # Windows takes 34 to 44 minutes, and 45 cut good runs off.
+    timeout-minutes: 60
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true'
     # Hard links, file locks, long paths and the staging rename differ by OS.

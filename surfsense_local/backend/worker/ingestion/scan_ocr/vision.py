@@ -42,9 +42,9 @@ class VisionOcr:
     max_side = MAX_SIDE
 
     def __init__(self) -> None:
-        # PyObjC lets go of the GIL inside every Objective-C call, so pages in
-        # flight do overlap.
-        self._pages = PagesAtOnce(self._read_within_limit, "vision-ocr")
+        # One page at a time: concurrent Vision requests deadlock on macOS 27,
+        # and serial reads measured as fast as four at once.
+        self._pages = PagesAtOnce(self._read_within_limit, "vision-ocr", cap=1)
         self.stuck = False
 
     @classmethod

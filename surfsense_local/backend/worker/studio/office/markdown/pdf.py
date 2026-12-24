@@ -10,6 +10,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, StyleSheet1, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import (
     Flowable,
     HRFlowable,
@@ -49,8 +50,11 @@ _WIDTH = A4[0] - 2 * _MARGIN
 # Room left under a figure for its caption, so the two share a page.
 _HEIGHT = A4[1] - 2 * _MARGIN - 2 * cm
 _QUOTE_INDENT = 1 * cm
-# ReportLab's own: a list's indent, and the padding either side of a page's frame.
+# ReportLab's own: a list's indent, the font of its numbers, and the padding
+# either side of a page's frame. A number of three digits is wider than the indent.
 _LIST_INDENT = 18
+_NUMBER_FONT = ("Helvetica", 12)
+_NUMBER_GAP = 4
 _FRAME_PADDING = 6
 # Narrower columns than this wrap a word a letter at a time; a wider table is
 # set as several, each repeating the first column so its rows stay named.
@@ -137,12 +141,17 @@ class _Story:
     def _list(self, block: ListBlock) -> list[Flowable]:
         if self._nesting >= _MAX_NESTING:
             return [flowable for item in block.items for flowable in self.blocks(item)]
-        items = [ListItem(self._nested([item], _LIST_INDENT)) for item in block.items]
+        # ReportLab draws no number for 0, so a list from 0 counts from 1.
+        start = block.start or 1
+        last = start + len(block.items) - 1
+        indent = _number_indent(last) if block.ordered else _LIST_INDENT
+        items = [ListItem(self._nested([item], indent)) for item in block.items]
         return [
             ListFlowable(
                 items,
                 bulletType="1" if block.ordered else "bullet",
-                start=1 if block.ordered else None,
+                start=start if block.ordered else None,
+                leftIndent=indent,
             )
         ]
 
@@ -207,6 +216,11 @@ class _Story:
         note = PdfParagraph(font_markup(block.note), self._caption)
         table = self._table(block.fallback) if block.fallback is not None else []
         return [note, *table]
+
+
+def _number_indent(last: int) -> float:
+    """Room for a list's last number, its widest, before the items' text."""
+    return max(_LIST_INDENT, stringWidth(str(last), *_NUMBER_FONT) + _NUMBER_GAP)
 
 
 def _column_groups(table: Table, columns: int) -> list[Table]:

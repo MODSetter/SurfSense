@@ -183,6 +183,58 @@ def test_each_numbered_list_in_word_counts_from_one() -> None:
     }
 
 
+def test_a_numbered_list_split_by_text_keeps_the_numbers_as_written() -> None:
+    """Text, a table or a figure between two items ends a list in Markdown, so the
+    next item opens a list of its own at the number it was given."""
+    markdown = (
+        "1. Collect\n\nFrom every depot.\n\n"
+        "2. Check\n\n| Depot | Due |\n|---|---|\n| Oslo | May |\n\n"
+        "3. Send\n4. Archive\n"
+    )
+
+    shown = _shown_numbers(_word(markdown_to_word(markdown, {})))
+    drawn = pdf_text(markdown_to_pdf(markdown, {})).split()
+
+    assert shown == {"Collect": 1, "Check": 2, "Send": 3, "Archive": 4}
+    assert {step: drawn[drawn.index(step) - 1] for step in shown} == {
+        "Collect": "1",
+        "Check": "2",
+        "Send": "3",
+        "Archive": "4",
+    }
+
+
+def test_a_numbered_list_from_zero_still_shows_its_numbers() -> None:
+    """ReportLab draws nothing for 0, so the PDF counts such a list from 1."""
+    markdown = "0. Prepare\n1. Collect\n"
+
+    shown = _shown_numbers(_word(markdown_to_word(markdown, {})))
+    drawn = pdf_text(markdown_to_pdf(markdown, {})).split()
+
+    assert shown == {"Prepare": 0, "Collect": 1}
+    assert drawn == ["1", "Prepare", "2", "Collect"]
+
+
+@pytest.mark.parametrize("markdown", ["2025. Zed\n", "99. Alpha\n100. Zed\n"])
+def test_a_wide_list_number_stays_clear_of_its_text_in_the_pdf(markdown: str) -> None:
+    """The widest number sets the indent, also when only a later item reaches it."""
+    data = markdown_to_pdf(markdown, {})
+
+    with pdfium.lock:
+        pdf = pypdfium2.PdfDocument(data)
+        try:
+            page = pdf[0].get_textpage()
+            text = page.get_text_range()
+            word = text.rindex("Zed")
+            digit = max(at for at in range(word) if text[at].isdigit())
+            number_right = page.get_charbox(digit, loose=True)[2]
+            text_left = page.get_charbox(word, loose=True)[0]
+        finally:
+            pdf.close()
+
+    assert number_right < text_left
+
+
 def test_a_list_nested_past_the_third_level_leaves_its_parents_count_alone() -> None:
     """A fourth level reuses the third level's style, but not its count."""
     markdown = (
@@ -328,6 +380,8 @@ def _drawn_characters(data: bytes) -> tuple[str, float]:
         (COMMAND, "", ""),
         (COMMAND, "1. Export\n\n", "   "),
         (COMMAND, "> - Export\n>\n", ">   "),
+        ("x" * 300, "2025. Export\n\n", " " * 6),
+        ("x" * 300, "1000000. Export\n\n", " " * 9),
         ("x" * 300, "", ""),
         (" " * 8 + "y" * 200, "", ""),
         # No two rows alike: with no Chinese font installed, pdfium reads a row
@@ -338,6 +392,8 @@ def _drawn_characters(data: bytes) -> tuple[str, float]:
         "command",
         "in a list",
         "in a quoted list",
+        "under a year",
+        "under a wide number",
         "no spaces",
         "indented",
         "chinese",

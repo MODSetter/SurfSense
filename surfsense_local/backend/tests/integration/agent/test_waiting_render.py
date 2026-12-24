@@ -29,6 +29,8 @@ pytestmark = [
     pytest.mark.usefixtures("stub_model", "model_reads_images"),
 ]
 
+FAILING_RENDER = {"format": "docx", "script": "raise ValueError('no rows')\n"}
+
 
 def _status(engine: Engine, artifact_id: int) -> tuple[DocumentStatus, str | None]:
     with create_session_factory(engine)() as session:
@@ -178,3 +180,59 @@ async def test_a_picture_cancelled_while_queued_fails_the_render_at_once(
     status, error = _status(engine, _artifact_id(text))
     assert status is DocumentStatus.FAILED
     assert error is not None and f"image-{picture} failed" in error
+
+
+async def test_a_waiting_render_that_failed_counts_toward_the_stop(
+    tools: ToolEndpoint, studio_worker: None, slow: Painter, engine: Engine
+) -> None:
+    """Its call answered queued, so no call saw it fail."""
+    workspace_id = await tools.workspace()
+    for title in ("One", "Two"):
+        text, is_error = await tools.call(
+            workspace_id, "render_document", {**FAILING_RENDER, "title": title}
+        )
+        assert is_error is True, text
+    queued, _ = await tools.call(
+        workspace_id, "make_image", {"prompt": "A boat", "title": "Boat"}
+    )
+    text, is_error = await tools.call(
+        workspace_id, "render_document", _placing(f"image-{_artifact_id(queued)}")
+    )
+    assert is_error is False, text
+    slow.fail_with = RuntimeError("the provider refused it")
+    assert slow.hold is not None
+    slow.hold.set()
+    assert (await _ended(engine, _artifact_id(text)))[0] is DocumentStatus.FAILED
+
+    revised, revise_refused = await tools.call(workspace_id, "revise_document", {})
+    rendered, render_refused = await tools.call(
+        workspace_id, "render_document", {**FAILING_RENDER, "title": "Four"}
+    )
+
+    assert (revise_refused, render_refused) == (True, True)
+    stop = "3 renders failed in this request, so no more renders or revisions run"
+    assert revised.startswith(stop)
+    assert rendered.startswith(stop)
+
+
+async def test_a_waiting_render_that_was_made_does_not_count_toward_the_stop(
+    tools: ToolEndpoint, studio_worker: None, slow: Painter, engine: Engine
+) -> None:
+    """Only a failure uses up the turn's three."""
+    workspace_id = await tools.workspace()
+    queued, _ = await tools.call(
+        workspace_id, "make_image", {"prompt": "A boat", "title": "Boat"}
+    )
+    text, _ = await tools.call(
+        workspace_id, "render_document", _placing(f"image-{_artifact_id(queued)}")
+    )
+    assert slow.hold is not None
+    slow.hold.set()
+    assert (await _ended(engine, _artifact_id(text)))[0] is DocumentStatus.READY
+
+    for title in ("One", "Two", "Three"):
+        text, is_error = await tools.call(
+            workspace_id, "render_document", {**FAILING_RENDER, "title": title}
+        )
+        assert is_error is True
+        assert "no rows" in text  # it ran

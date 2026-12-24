@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import json
 import logging
 import math
 import time
@@ -88,9 +87,6 @@ class SelectedModel:
         self.window = window
         local = model.selection.provider == llamacpp.PROVIDER
         self.concurrency = 1 if local else REMOTE_AT_ONCE
-        # Anthropic's OpenAI-compatible API refuses a schema without "strict"; from the
-        # first refusal on, the prompt alone asks for the JSON, and the runner reads it.
-        self._schema_taken = True
 
     def ask(
         self, system: str, turns: list[tuple[str, str]], schema: dict, shared: int
@@ -101,26 +97,10 @@ class SelectedModel:
         ]
         # Questions over the same passages share a start: one key routes them to one cache.
         shared_start = hashlib.sha256(turns[0][1][:shared].encode()).hexdigest()[:24]
-        conversation = f"surfsense-job-{shared_start}"
-        if self._schema_taken:
-            try:
-                return self._reply(messages, schema, conversation)
-            except httpx.HTTPStatusError as refused:
-                if "response_format" not in str(refused):
-                    raise
-                logger.info("%s refuses a JSON schema; asking by prompt", self.name)
-                self._schema_taken = False
-        # Held to no schema, a model follows the one it is shown: without it Sonnet gave
-        # quotes as bare strings, which cost it 5 of 15 answers on the live WISP case.
-        messages[0] = Message(
-            "system",
-            f"{system}\n\nYour reply is one JSON object matching this JSON Schema:\n"
-            f"{json.dumps(schema)}",
-        )
-        return self._reply(messages, None, conversation)
+        return self._reply(messages, schema, f"surfsense-job-{shared_start}")
 
     def _reply(
-        self, messages: list[Message], schema: dict | None, conversation: str
+        self, messages: list[Message], schema: dict, conversation: str
     ) -> ModelReply:
         """One reply, a transient failure tried again. Still failing, an empty reply, which the
         runner reads as unreadable and leaves to a person: one stream that stalled among a

@@ -1,8 +1,9 @@
 """Several pages read at once, in order, within one cap per reader.
 
-At most 4, and half the physical cores, as chat may need the rest. The cap is a
-semaphore every reading of the reader shares, a sideways page's turned reads
-included, so no mix of pages and turns goes past it.
+At most 4, and half the physical cores, as chat may need the rest, unless the
+reader names a lower cap. The cap is a semaphore every reading of the reader
+shares, a sideways page's turned reads included, so no mix of pages and turns
+goes past it.
 """
 
 import threading
@@ -23,15 +24,21 @@ def at_once() -> int:
 
 
 class PagesAtOnce:
-    def __init__(self, recognise: Callable[[Frame], OcrPage], name: str) -> None:
+    def __init__(
+        self,
+        recognise: Callable[[Frame], OcrPage],
+        name: str,
+        cap: int | None = None,
+    ) -> None:
         self._recognise = recognise
         self._name = name
-        self._slots = threading.BoundedSemaphore(at_once())
+        self._cap = at_once() if cap is None else cap
+        self._slots = threading.BoundedSemaphore(self._cap)
 
     def read(self, frames: Iterable[Frame]) -> Iterator[tuple[Frame, OcrPage]]:
         """Each frame's page in order; the next frame renders while earlier ones
         are read."""
-        width = at_once()
+        width = self._cap
         with ThreadPoolExecutor(width, thread_name_prefix=self._name) as pool:
             pending: deque[tuple[Frame, Future[OcrPage]]] = deque()
             try:

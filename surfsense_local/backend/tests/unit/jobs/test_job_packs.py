@@ -495,6 +495,47 @@ def test_a_version_moved_while_its_entry_is_looked_at_is_read_again(
     assert _versions(root) == ["1.1.0"]
 
 
+def test_a_listing_that_misses_both_versions_is_read_again(tmp_path, monkeypatch):
+    """A folder is not listed in one step: the new version can arrive behind the scan and
+    the old one leave ahead of it."""
+    root = tmp_path / "installed"
+    install_pack(write_pack(tmp_path / "v1"), root)
+    pack = root / "acme-jobs"
+    iterdir = Path.iterdir
+    missed: list[bool] = []
+
+    def missed_once(self: Path):
+        if self == pack and not missed:
+            missed.append(True)
+            return iter([])
+        return iterdir(self)
+
+    monkeypatch.setattr(Path, "iterdir", missed_once)
+
+    assert _versions(root) == ["1.0.0"]
+
+
+def test_a_version_back_in_place_after_a_failed_check_is_read_again(
+    tmp_path, monkeypatch
+):
+    """Installs in a row can move a version away while its files are checked and put it back
+    before the read asks whether it is still there."""
+    root = tmp_path / "installed"
+    install_pack(write_pack(tmp_path / "v1"), root)
+    check_files = installed.check_files
+    gone: list[bool] = []
+
+    def gone_once(version: Path, manifest) -> None:
+        if not gone:
+            gone.append(True)
+            raise FileNotFoundError(version)
+        check_files(version, manifest)
+
+    monkeypatch.setattr(installed, "check_files", gone_once)
+
+    assert _versions(root) == ["1.0.0"]
+
+
 def test_a_dangling_link_in_a_pack_does_not_wait_for_installs(tmp_path):
     """Only an entry gone from the folder means an install moved it; a link that points
     nowhere stays, so reading again under the install lock would only delay installs."""

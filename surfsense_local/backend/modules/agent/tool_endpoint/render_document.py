@@ -16,6 +16,7 @@ from modules.agent.tool_endpoint.document_size import document_size
 from modules.agent.tool_endpoint.failed_renders import (
     RENDERS,
     FailedRunError,
+    note_queued,
     stop_after_three_failures,
 )
 from modules.agent.tool_endpoint.job_outcome import JobOutcome, wait_for_outcome
@@ -183,6 +184,7 @@ def render(
     ):
         started = _start(session, scope, request)
     if started.waits_for:
+        note_queued(RENDERS, scope.thread_id, started.artifact_id)
         waiting = RenderedArtifact(started.artifact_id, started.title, started.version)
         return _noted(
             f"{queued_line(waiting)}\n{waiting_sentence(started.waits_for)}", note
