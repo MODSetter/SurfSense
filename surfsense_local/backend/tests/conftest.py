@@ -125,6 +125,15 @@ def no_codes_held_back() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def no_schema_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Which models refuse a JSON schema is remembered process-wide too: each test starts
+    with none, so one test's refusal never changes what another's model is sent."""
+    from modules.llm.providers.openai_compatible import chat
+
+    monkeypatch.setattr(chat, "_refuses_schema", set())
+
+
+@pytest.fixture(autouse=True)
 def test_pack_key(monkeypatch: pytest.MonkeyPatch) -> None:
     """While tests run, the app trusts the test key for job packs besides the shipped keys, so
     a live test still installs a pack SurfSense signed."""
