@@ -7,5 +7,5 @@ GRADIUM = "gradium"
 MODELS = ("full-duplex-tts",)
 # Speakers one session voices, so a brief asks for no more.
 MAX_SPEAKERS = 3
-# Where its voices are picked: Gradium lists none at a route the app reads.
+# Pick voice IDs in Studio when the catalog is unavailable.
 STUDIO_URL = "https://studio.gradium.ai/"

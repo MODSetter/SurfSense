@@ -14,7 +14,7 @@ The current gateway cannot offer that. `/audio/speech` takes one text and one vo
 
 - Gradium is a connection with `auth_kind = 'gradium'`, as ElevenLabs already is. `provider` stays `openai_compatible`, which the table's check requires, and `auth_kind` says which API it speaks. It fills `audio_gen` alone, at the fixed `https://api.gradium.ai/api`.
 - It has its own client under [`providers/gradium/`](../../surfsense_local/backend/modules/llm/providers/gradium/), using `websockets`.
-- **The whole script goes to `api.gradium.ai`.**, with one session per episode sent to `wss://api.gradium.ai/api/speech/tts`.
+- **The whole script goes to `api.gradium.ai`**, with one session per episode sent to `wss://api.gradium.ai/api/speech/tts`.
 - It goes through the same `host:api.gradium.ai` grant as any connection ([egress](../architecture/egress.md)), asked once and turned off in Settings > Network.
 
 ## Consequences
