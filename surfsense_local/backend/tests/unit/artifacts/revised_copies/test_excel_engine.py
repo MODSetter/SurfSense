@@ -170,6 +170,22 @@ def test_the_formula_limit_counts_the_added_prefixes(book, tmp_path):
     assert not report.saved
 
 
+def test_a_formula_with_unpaired_brackets_is_refused_before_the_rewrite(
+    book, tmp_path, monkeypatch
+):
+    """Rewriting 32,768 open brackets takes many seconds, refusing them does not."""
+    rewritten = []
+    monkeypatch.setattr(excel, "stored_formula", rewritten.append)
+    report, _ = run(
+        book,
+        tmp_path,
+        {"op": "set_cell", "sheet": "Data", "cell": "B8", "formula": "=" + "[" * 100},
+    )
+
+    assert not report.saved
+    assert not rewritten
+
+
 def test_removing_a_formula_removes_the_calc_chain_with_its_relationship_and_override(
     book, tmp_path
 ):
