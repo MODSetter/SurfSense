@@ -396,6 +396,25 @@ def test_a_link_in_a_footnote_resolves_against_the_notes_part(tmp_path: Path) ->
     )
 
 
+def test_a_link_to_a_section_keeps_the_section(tmp_path: Path) -> None:
+    """Word writes page#section as the page's address plus a w:anchor."""
+    document = Document()
+    paragraph = document.add_paragraph("See ")
+    r_id = document.part.relate_to(
+        "https://example.com/terms", RT.HYPERLINK, is_external=True
+    )
+    paragraph._p.append(
+        parse_xml(
+            f'<w:hyperlink {WR} r:id="{r_id}" w:anchor="fees">'
+            "<w:r><w:t>the fees</w:t></w:r></w:hyperlink>"
+        )
+    )
+
+    assert markdown_of(saved(document, tmp_path)) == (
+        "See [the fees](https://example.com/terms#fees)"
+    )
+
+
 @pytest.mark.parametrize(
     ("address", "written"),
     [
