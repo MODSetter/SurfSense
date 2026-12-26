@@ -15,11 +15,16 @@ class Lines:
     """Text in as it arrives, whole lines out, without their endings."""
 
     def __init__(self) -> None:
+        self._at_start = True
         # The line being read, kept in pieces so a long one is joined once.
         self._pending: list[str] = []
 
     def feed(self, text: str) -> list[str]:
         """The lines `text` completes."""
+        if self._at_start and text:
+            # SSE ignores one UTF-8 BOM at the start of the stream.
+            text = text.removeprefix("\ufeff")
+            self._at_start = False
         *complete, rest = text.split("\n")
         if complete:
             complete[0] = "".join(self._pending) + complete[0]

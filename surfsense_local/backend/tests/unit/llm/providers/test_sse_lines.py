@@ -56,6 +56,14 @@ async def _lines(chunks: list[bytes]) -> list[str]:
         return [line async for line in sse_lines(reply)]
 
 
+async def test_only_a_bom_at_the_start_of_the_stream_is_skipped() -> None:
+    """A split UTF-8 BOM leaves the first data field readable, and later marks stay."""
+    event = "\ufeffdata: first\n\n"
+    chunks = _cut(event + event, 1, 2, len(event.encode()))
+
+    assert await _lines(chunks) == ["data: first", "", "\ufeffdata: first", ""]
+
+
 async def test_only_a_line_feed_ends_a_line() -> None:
     """The separators stay inside their line, even cut through their bytes."""
     stream = f"data: {SEPARATED}\n\ndata: [DONE]\n\n"
