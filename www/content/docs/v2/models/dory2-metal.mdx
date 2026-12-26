@@ -1,0 +1,108 @@
+---
+title: dory2-metal
+description: Use NVIDIA's Dory2.0 on Apple Silicon and choose between quick and careful answers
+---
+
+import { Step, Steps } from 'fumadocs-ui/components/steps';
+
+[dory2-metal](https://github.com/maralski/dory2-metal) is an Apache-2.0 server for one model, NVIDIA's Nemotron-Labs-Dory2.0-4B, on Apple Silicon Macs. The model can go over each word one to four times, and you choose how often by picking a model name. SurfSense connects to it through **Local or custom server** for chat, titles and Studio's text generation.
+
+## Start dory2-metal's server
+
+1. On a Mac with an M-series chip, install dory2-metal with [Homebrew](https://brew.sh) and download the model. You do this once:
+
+   ```bash
+   brew install maralski/tap/dory2-metal
+   dory pull
+   ```
+
+2. Start the server:
+
+   ```bash
+   dory serve
+   ```
+
+The server listens on port `8427`. If that port is occupied, choose another one, such as `dory serve --port 8428`, and use it in the SurfSense Base URL and the `curl` command below.
+
+## Connect it
+
+<Steps>
+<Step>
+
+Open **Settings › Text gen** and click **Add model**, then **Use a server**. In onboarding, click **Connect** under **Use a server**.
+
+</Step>
+<Step>
+
+In **Connect a server**, enter a **Name**, such as `dory2-metal`.
+
+</Step>
+<Step>
+
+Under **Provider**, pick **Local or custom server**. Enter `http://127.0.0.1:8427/v1` under **Base URL**. Leave **API key** empty: dory2-metal needs no key by default.
+
+</Step>
+<Step>
+
+Click **Save server**. SurfSense asks dory2-metal for its models, then opens the list.
+
+</Step>
+<Step>
+
+Click **Use** on a model from the table below. **Test chat** sends one short prompt so you can see it answer. Then click **Use this model**, or **Use without testing**.
+
+</Step>
+</Steps>
+
+## Choose a model
+
+All names stand for the same model, so switching between them loads nothing new.
+
+| Model | What it does |
+|---|---|
+| `dory2-4b` | Goes over each word four times. Slowest and most careful. Start with this one. |
+| `dory2-4b-k3`, `dory2-4b-k2` | Three or two times |
+| `dory2-4b-k1` | Once. Quickest and least careful |
+
+It is a small model. For long reports, a larger model from [another server](/docs/v2/models/other-local-servers) or [provider](/docs/v2/models/api-providers) writes better.
+
+## Basic (Q&A) or Agentic
+
+New chats start in **Basic (Q&A)**, as they do with every model on your own computer. You can pick **Agentic** instead, because the model can use tools. SurfSense shows **Not tested** beside it. Give it small tasks, such as a one-page Word document from one source, and check the result. See [Which models can run Agentic](/docs/v2/chat#which-models-can-run-agentic).
+
+## Base URL
+
+| Where things run | Base URL |
+|---|---|
+| SurfSense and dory2-metal on the same Mac | `http://127.0.0.1:8427/v1` or `http://localhost:8427/v1` |
+| dory2-metal on another Mac in your network | `http://<host>:8427/v1` |
+
+Include `/v1`. SurfSense uses the URL exactly as you enter it. Replace `<host>` with the Mac's IP address or name.
+
+Other computers can reach the server only if you start it with `dory serve --host 0.0.0.0 --api-key <key>`. Enter the same key under **API key**. SurfSense then asks **Allow sending data to** that address, because it is not on your computer.
+
+## Embeddings, images and voice
+
+dory2-metal writes text only. SurfSense's embedding model runs inside the app, so searching your documents works without anything else. See [Image, voice and search models](/docs/v2/models/other-models).
+
+## Troubleshooting
+
+### The endpoint's model list could not be verified
+
+SurfSense could not reach dory2-metal.
+
+- Check that `dory serve` is still running in its Terminal window.
+- Check the port and that the URL ends in `/v1`.
+- Run `curl http://127.0.0.1:8427/v1/models`. It should list the models.
+
+### Replies or Studio take long
+
+The model reasons before it answers, and on some requests, such as a mind map, it reasons for a long time. Start the server with a limit to shorten this:
+
+```bash
+dory serve --think-limit 1500
+```
+
+A much lower limit is quicker still, but quiz questions get worse.
+
+dory2-metal also answers one request at a time. While Studio is working, a chat message waits for its turn.
