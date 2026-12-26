@@ -43,8 +43,10 @@ class Lines:
 async def sse_lines(reply: httpx.Response) -> AsyncIterator[str]:
     """The reply's lines as they arrive, in place of `reply.aiter_lines()`."""
     lines = Lines()
-    async for text in reply.aiter_text():
-        for line in lines.feed(text):
+    # SSE is always UTF-8. A declared charset like utf-8-sig would consume
+    # a BOM before Lines sees it. A line feed cannot split a UTF-8 character.
+    async for piece in whole_lines(reply.aiter_bytes()):
+        for line in lines.feed(piece.decode(errors="replace")):
             yield line
     for line in lines.close():
         yield line
