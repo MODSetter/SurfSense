@@ -191,6 +191,37 @@ test("an API that is down leaves the sidecar as it is", async () => {
   }
 })
 
+test("does not restart the server if shutdown begins during stop", async () => {
+  const { ctx } = staged()
+  const api = await fakeApi(() => ({
+    files: [{ flag: "-m", path: "sdxl.gguf" }],
+    args: ["--steps", "20"],
+  }))
+  const rec = recording()
+  let quitting = false
+  const stopServer = rec.control.stop
+  rec.control.stop = async (name) => {
+    await stopServer(name)
+    quitting = true
+  }
+  rec.running.set(SDCPP_SIDECAR, {} as never)
+  const stop = watchImageModel({
+    ctx: { ...ctx, apiPort: api.port },
+    control: rec.control,
+    stopping: () => quitting,
+    pollMs: 5,
+  })
+  try {
+    await until(() => rec.stopped.length === 1)
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    assert.deepEqual(rec.stopped, [SDCPP_SIDECAR])
+    assert.deepEqual(rec.started, [])
+  } finally {
+    stop()
+    await api.close()
+  }
+})
+
 test("watches nothing without an image folder", () => {
   const { ctx } = staged()
   const rec = recording()

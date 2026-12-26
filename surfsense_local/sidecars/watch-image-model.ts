@@ -32,6 +32,8 @@ export function watchImageModel(options: WatcherOptions): () => void {
     if (wanted === current) return
 
     if (control.running.has(SDCPP_SIDECAR)) await control.stop(SDCPP_SIDECAR)
+    // Shutdown may have started while we waited for the old server to stop.
+    if (stopping()) return
     current = wanted
     if (spec) control.start(spec)
   }
