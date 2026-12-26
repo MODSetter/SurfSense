@@ -78,6 +78,99 @@ def test_a_prompt_too_long_for_the_window_names_the_real_problem() -> None:
     assert "long" in message.casefold() or "context" in message.casefold()
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        pytest.param(
+            {
+                "message": "This model's maximum context length is 128000 tokens. "
+                "However, your messages resulted in 163242 tokens.",
+                "type": "invalid_request_error",
+                "param": "messages",
+                "code": "context_length_exceeded",
+            },
+            id="openai",
+        ),
+        pytest.param(
+            {
+                "message": "the request exceeds the available context size. try "
+                "increasing the context size or enable context shift",
+                "type": "invalid_request_error",
+                "code": 400,
+            },
+            id="older-llamacpp",
+        ),
+        pytest.param(
+            "Trying to keep the first 15857 tokens when context the overflows. "
+            "However, the model is loaded with context length of only 4096 tokens, "
+            "which is not enough.",
+            id="lm-studio",
+        ),
+        pytest.param(
+            "The number of tokens to keep from the initial prompt is greater than the "
+            "context length. Try to load the model with a larger context length, or "
+            "provide a shorter input",
+            id="lm-studio-keep",
+        ),
+        pytest.param(
+            {
+                "message": "You passed 262145 input tokens and requested 0 output "
+                "tokens. However, the model's context length is only 262144 tokens, "
+                "resulting in a maximum input length of 262144 tokens.",
+                "type": "BadRequestError",
+                "param": "input_tokens",
+                "code": 400,
+            },
+            id="vllm",
+        ),
+        pytest.param(
+            {
+                "message": "The decoder prompt (length 40000) is longer than the "
+                "maximum model length of 32768.",
+                "type": "BadRequestError",
+                "param": None,
+                "code": 400,
+            },
+            id="vllm-prompt",
+        ),
+        pytest.param(
+            {
+                "message": "prompt too long; exceeded max context length by 668997 "
+                "tokens",
+                "type": "invalid_request_error",
+                "param": None,
+                "code": None,
+            },
+            id="ollama",
+        ),
+    ],
+)
+def test_other_servers_refusals_for_length_name_the_real_problem(
+    error: dict | str,
+) -> None:
+    """None sends llama.cpp's type, and most send no code either."""
+    response = _response_with_body(400, {"error": error})
+    exc = httpx.HTTPStatusError("400", request=response.request, response=response)
+
+    kind, _ = classify_chat_error(exc, "openai_compatible")
+
+    assert kind is ChatErrorKind.CONTEXT_TOO_LONG
+
+
+def test_a_reply_cap_above_the_models_limit_is_not_a_long_prompt() -> None:
+    """It names tokens and a limit too, but a shorter conversation changes nothing."""
+    said = (
+        "max_tokens is too large: 131072. This model supports at most 128000 "
+        "completion tokens, whereas you provided 131072."
+    )
+    response = _response_with_body(400, {"error": {"message": said}})
+    exc = httpx.HTTPStatusError("400", request=response.request, response=response)
+
+    kind, _ = classify_chat_error(exc, "openai_compatible")
+
+    assert kind is ChatErrorKind.PROVIDER_UNAVAILABLE
+
+
 def test_an_ordinary_400_is_still_provider_unavailable() -> None:
     """The new branch reads the body; a 400 with no llama.cpp shape falls
     through to the existing bucket rather than raising on a missing field."""
@@ -195,6 +288,18 @@ async def test_a_shared_cache_overflow_mid_reply_says_so() -> None:
 
     assert kind is ChatErrorKind.RUNTIME_BUSY
     assert "running together" in message
+
+
+async def test_a_refusal_for_length_inside_the_stream_says_so() -> None:
+    """LM Studio answers a streaming request with a 200 and refuses in the stream."""
+    exc = await _streamed_failure(
+        "The number of tokens to keep from the initial prompt is greater than the "
+        "context length."
+    )
+
+    kind, _ = classify_chat_error(exc, "openai_compatible")
+
+    assert kind is ChatErrorKind.CONTEXT_TOO_LONG
 
 
 async def test_other_mid_reply_failures_stay_unknown() -> None:
