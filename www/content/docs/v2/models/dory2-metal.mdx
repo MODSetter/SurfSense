@@ -89,11 +89,12 @@ dory2-metal writes text only. SurfSense's embedding model runs inside the app, s
 
 ### The endpoint's model list could not be verified
 
-SurfSense could not reach dory2-metal.
+SurfSense could not reach dory2-metal, or dory2-metal refused the key.
 
 - Check that `dory serve` is still running in its Terminal window.
 - Check the port and that the URL ends in `/v1`.
 - Run `curl http://127.0.0.1:8427/v1/models`. It should list the models.
+- If you started the server with `--api-key`, check that **API key** in SurfSense holds the same key, and run `curl -H "Authorization: Bearer <key>" http://127.0.0.1:8427/v1/models` instead.
 
 ### Replies or Studio take long
 
