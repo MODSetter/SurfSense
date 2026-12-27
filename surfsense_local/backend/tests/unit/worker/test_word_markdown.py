@@ -554,6 +554,316 @@ def test_ruby_reads_as_its_base_text(tmp_path: Path) -> None:
     assert markdown_of(saved(document, tmp_path)) == "Tokyo: 東京"
 
 
+M = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
+
+
+def m(text: str) -> str:
+    """An equation's run of characters."""
+    return f"<m:r><m:t>{text}</m:t></m:r>"
+
+
+def part(tag: str, *children: str) -> str:
+    """One math element around its parts."""
+    return f"<m:{tag}>{''.join(children)}</m:{tag}>"
+
+
+def fraction(over: str, under: str, properties: str = "") -> str:
+    """One stacked over the other."""
+    return part("f", properties, part("num", m(over)), part("den", m(under)))
+
+
+def power(base: str, exponent: str) -> str:
+    """A base with a raised exponent."""
+    return part("sSup", part("e", base), part("sup", m(exponent)))
+
+
+def equation(content: str) -> Any:
+    """An equation as it sits among a paragraph's runs."""
+    return parse_xml(f"<m:oMath {M} {W}>{content}</m:oMath>")
+
+
+def deleted(text: str) -> str:
+    """An equation's run with its deletion tracked, as Word writes one."""
+    return f'<m:r><w:del w:id="1"><m:t>{text}</m:t></w:del></m:r>'
+
+
+def test_an_equation_in_a_sentence_reads_as_latex(tmp_path: Path) -> None:
+    """Its characters alone say 12 tablets for a half and x2 for x squared."""
+    document = Document()
+    dose = document.add_paragraph("Take ")
+    dose._p.append(equation(fraction("1", "2")))
+    dose.add_run(" tablet.")
+    document.add_paragraph("Area: ")._p.append(equation(m("π") + power(m("r"), "2")))
+
+    assert markdown_of(saved(document, tmp_path)) == (
+        "Take $$\\frac{1}{2}$$ tablet.\n\nArea: $$πr^{2}$$"
+    )
+
+
+def test_equations_on_their_own_lines_stay_on_them(tmp_path: Path) -> None:
+    """Word keeps several displayed equations in one paragraph."""
+    document = Document()
+    document.add_paragraph()._p.append(
+        parse_xml(
+            f"<m:oMathPara {M}>"
+            + part("oMath", m("E=m"), power(m("c"), "2"))
+            + part("oMath", m("p=mv"))
+            + "</m:oMathPara>"
+        )
+    )
+
+    assert markdown_of(saved(document, tmp_path)) == "$$E=mc^{2}$$\np=mv"
+
+
+@pytest.mark.parametrize(
+    ("content", "latex"),
+    [
+        (part("sSub", part("e", m("x")), part("sub", m("1"))), "x_{1}"),
+        (
+            part(
+                "sSubSup", part("e", m("x")), part("sub", m("i")), part("sup", m("2"))
+            ),
+            "x_{i}^{2}",
+        ),
+        (
+            part("sPre", part("sub", m("6")), part("sup", m("14")), part("e", m("C"))),
+            "{}_{6}^{14}C",
+        ),
+        (power(fraction("a", "b"), "2"), "{\\frac{a}{b}}^{2}"),
+        (power(power(m("x"), "2"), "3"), "{x^{2}}^{3}"),
+        (power(m("y'"), "2"), "{y'}^{2}"),
+        (power(m("x"), "2") + m("'=2x"), "x^{2}{}'=2x"),
+        (power(m("x"), "2") + power("", "3"), "x^{2}{}^{3}"),
+        (m("2") + part("d", part("e", m("x+1"))), "2(x+1)"),
+        (m("P") + part("d", part("e", m("A")), part("e", m("B"))), "P(A\\vert B)"),
+        (
+            part(
+                "d",
+                '<m:dPr><m:begChr m:val="{"/><m:sepChr m:val=","/>'
+                '<m:endChr m:val=""/></m:dPr>',
+                part("e", m("1")),
+                part("e", m("2")),
+            ),
+            "\\{1,2",
+        ),
+        (
+            part(
+                "d",
+                part("e", fraction("n", "k", '<m:fPr><m:type m:val="noBar"/></m:fPr>')),
+            ),
+            "({n \\atop k})",
+        ),
+        (part("rad", part("deg"), part("e", m("x"))), "\\sqrt{x}"),
+        (part("rad", part("deg", m("3")), part("e", m("x"))), "\\sqrt[{3}]{x}"),
+        (
+            part(
+                "nary",
+                '<m:naryPr><m:chr m:val="∑"/></m:naryPr>',
+                part("sub", m("i=1")),
+                part("sup", m("n")),
+                part("e", m("i")),
+            ),
+            "∑_{i=1}^{n}i",
+        ),
+        (part("nary", part("sub"), part("sup"), part("e", m("xdx"))), "∫xdx"),
+        (
+            part("limLow", part("e", m("lim")), part("lim", m("n→∞"))) + m("n"),
+            "\\underset{n→∞}{lim}n",
+        ),
+        (
+            part(
+                "m",
+                part("mr", part("e", m("1")), part("e", m("0"))),
+                part("mr", part("e", m("0")), part("e", m("1"))),
+            ),
+            "\\begin{matrix}1&0\\\\0&1\\end{matrix}",
+        ),
+        (
+            part("eqArr", part("e", m("x∈")), part("e", m("[0,1]"))),
+            "\\begin{matrix}x∈\\\\{}[0,1]\\end{matrix}",
+        ),
+        (fraction("5%", "n_1"), "\\frac{5\\%}{n\\_1}"),
+        (fraction("$90", "3"), "\\frac{\\$90}{3}"),
+        (fraction("90", "3") + m("=30$"), "\\frac{90}{3}=30\\$ "),
+        (m("X~N") + power(m("s"), "2"), "X\\sim Ns^{2}"),
+        (
+            part("limUpp", part("e", m("→")), part("lim", m("d"))),
+            "\\overset{d}{→}",
+        ),
+        (m("if x is ") + power(m("n"), "2"), "if\\ x\\ is\\ n^{2}"),
+        (fraction("(δS)^2", "h"), "\\frac{(δS)\\text{\\textasciicircum}2}{h}"),
+        (
+            part(
+                "eqArr",
+                part("e", m("2x&amp;=6")),
+                part("e", m("x&amp;="), fraction("R&amp;D", "2")),
+            ),
+            "\\begin{matrix}2x=6\\\\x=\\frac{R\\&D}{2}\\end{matrix}",
+        ),
+        (part("acc", part("e", m("y"))), "\\hat{y}"),
+        (
+            part(
+                "acc", '<m:accPr><m:chr m:val="&#x305;"/></m:accPr>', part("e", m("x"))
+            ),
+            "\\overline{x}",
+        ),
+        (
+            part("bar", '<m:barPr><m:pos m:val="top"/></m:barPr>', part("e", m("AB"))),
+            "\\overline{AB}",
+        ),
+        (part("bar", part("e", m("x"))), "\\underline{x}"),
+    ],
+)
+def test_an_equation_keeps_what_its_layout_says(
+    tmp_path: Path, content: str, latex: str
+) -> None:
+    """Scripts, brackets, bars and signs that its characters alone leave out."""
+    document = Document()
+    document.add_paragraph()._p.append(equation(content))
+
+    assert markdown_of(saved(document, tmp_path)) == f"$${latex}$$"
+
+
+@pytest.mark.parametrize(
+    ("accent", "command"),
+    [
+        ("\N{COMBINING CIRCUMFLEX ACCENT}", "hat"),
+        ("^", "hat"),
+        ("\N{COMBINING TILDE}", "tilde"),
+        ("~", "tilde"),
+        ("\N{COMBINING MACRON}", "bar"),
+        ("\N{MACRON}", "bar"),
+        ("\N{MODIFIER LETTER MACRON}", "bar"),
+        ("\N{COMBINING OVERLINE}", "overline"),
+        ("\N{OVERLINE}", "overline"),
+        ("\N{COMBINING DOT ABOVE}", "dot"),
+        ("\N{DOT ABOVE}", "dot"),
+        ("\N{COMBINING DIAERESIS}", "ddot"),
+        ("\N{COMBINING THREE DOTS ABOVE}", "dddot"),
+        ("\N{COMBINING RIGHT ARROW ABOVE}", "vec"),
+        ("\N{COMBINING CARON}", "check"),
+        ("\N{COMBINING ACUTE ACCENT}", "acute"),
+        ("\N{COMBINING GRAVE ACCENT}", "grave"),
+        ("\N{COMBINING BREVE}", "breve"),
+        ("\N{COMBINING RING ABOVE}", "mathring"),
+    ],
+)
+def test_an_accent_is_kept(tmp_path: Path, accent: str, command: str) -> None:
+    """Word files hold an accent as a combining sign or as the sign alone."""
+    properties = f'<m:accPr><m:chr m:val="{accent}"/></m:accPr>'
+    document = Document()
+    document.add_paragraph()._p.append(
+        equation(part("acc", properties, part("e", m("f"))))
+    )
+
+    assert markdown_of(saved(document, tmp_path)) == f"$$\\{command}{{f}}$$"
+
+
+@pytest.mark.parametrize(
+    ("content", "text"),
+    [
+        (
+            part("f", part("num", deleted("1"), m("3")), part("den", m("4"))),
+            "$$\\frac{3}{4}$$",
+        ),
+        (
+            m("x")
+            + '<w:moveFrom w:id="1">'
+            + power(m("y"), "2")
+            + '</w:moveFrom><w:moveTo w:id="2">'
+            + power(m("z"), "2")
+            + "</w:moveTo>",
+            "$$xz^{2}$$",
+        ),
+        (m("x=") + deleted("1") + m("2"), "x=2"),
+        # The brackets are deleted with what they held, and the fraction alone is.
+        (
+            m("n")
+            + part(
+                "d",
+                '<m:dPr><m:ctrlPr><w:del w:id="1"/></m:ctrlPr></m:dPr>',
+                part("e", deleted("k")),
+            )
+            + part(
+                "f",
+                '<m:fPr><m:ctrlPr><w:del w:id="2"/></m:ctrlPr></m:fPr>',
+                part("num", m("+1")),
+                part("den", deleted("2")),
+            ),
+            "n+1",
+        ),
+    ],
+)
+def test_a_tracked_change_in_an_equation_reads_as_accepted(
+    tmp_path: Path, content: str, text: str
+) -> None:
+    """A quarter changed to three quarters read as 13/4 with both kept."""
+    document = Document()
+    document.add_paragraph()._p.append(equation(content))
+
+    assert markdown_of(saved(document, tmp_path)) == text
+
+
+def test_dollar_signs_beside_an_equation_stay_apart(tmp_path: Path) -> None:
+    """Three or four in a row end the equation elsewhere, or start none."""
+    document = Document()
+    square = document.add_paragraph("US$")
+    square._p.append(equation(power(m("x"), "2")))
+    square._p.append(equation(power(m("y"), "2")))
+    square._p.append(equation(m("=1")))
+    square._p.append(equation(power(m("z"), "2")))
+    square.add_run("$5")
+
+    assert markdown_of(saved(document, tmp_path)) == (
+        "US$ $$x^{2}$$ $$y^{2}$$=1$$z^{2}$$ $5"
+    )
+
+
+@pytest.mark.parametrize(
+    ("content", "text"),
+    [
+        (m("F=ma"), "F=ma"),
+        (m("a≤5%"), "a≤5%"),
+        # No LaTeX of ours for a box or a rare accent: the characters, none lost.
+        (part("borderBox", part("e", m("x=4"))), "x=4"),
+        (
+            part(
+                "acc",
+                '<m:accPr><m:chr m:val="&#x20D6;"/></m:accPr>',
+                part("e", m("x y")),
+            ),
+            "x y",
+        ),
+        (m("y'") + part("sSup", part("e"), part("sup")), "y'"),
+        (part("sSup", part("e", m("y'")), part("sup")), "y'"),
+        (part("limLow", part("e", m("max")), part("lim")), "max"),
+        # A template's box to fill in: a file of only these still counts as empty.
+        (fraction("", ""), ""),
+    ],
+)
+def test_an_equation_with_no_layout_reads_as_its_characters(
+    tmp_path: Path, content: str, text: str
+) -> None:
+    """Dollar signs around F=ma would add nothing for a reader or a search."""
+    document = Document()
+    document.add_paragraph()._p.append(equation(content))
+
+    assert markdown_of(saved(document, tmp_path)) == text
+
+
+def test_an_equation_reads_the_same_in_a_heading_and_a_table(tmp_path: Path) -> None:
+    r"""A table escapes a bar as \|, which in LaTeX is another sign: a norm's."""
+    document = Document()
+    document.add_heading("Why ", 1)._p.append(equation(power(m("c"), "2")))
+    table = document.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "Square"
+    table.cell(0, 1).paragraphs[0]._p.append(equation(power(m("|x|"), "2")))
+
+    assert markdown_of(saved(document, tmp_path)) == (
+        "## Why $$c^{2}$$\n\n| Square | $$\\vert x\\vert ^{2}$$ |\n|---|---|"
+    )
+
+
 def test_a_text_box_is_read_once(tmp_path: Path) -> None:
     """Word stores a VML copy of each text box as a fallback."""
     document = Document()
