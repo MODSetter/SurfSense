@@ -183,7 +183,7 @@ A maintainer decides it, on whatever convinces them that `author` runs the serve
 
 - **Can I charge for my plugin?** Yes: bill on your own service, set `access: external` with an `access_note`, and sign users in with `token` or `oauth`. The SurfSense license is only for SurfSense's own plugins, and your server never sees it.
 - **Can my plugin run on the user's computer?** Not yet. Local plugins are planned as [bundles](../../../docs/proposals/plugins/bundles/README.md).
-- **Where are SurfSense's own plugins?** In [`../remote/`](../), run by SurfSense's plugin host and listed in the app itself, not here ([plugin host](../../../docs/architecture/plugin-host.md#adding-a-plugin)). Only maintainers change the paid ones, in `remote/proprietary/`.
+- **Where are SurfSense's own plugins?** In [`backend/plugins/`](../README.md), run by SurfSense's plugin host and listed in the app itself, not here ([plugin host](../../../docs/architecture/plugin-host.md#adding-a-plugin)).
 - **How does the app handle all this?** [Plugins](../../../docs/architecture/plugins.md) and the [plugin registry](../../../docs/architecture/plugin-registry.md) describe it in full.
 
 ## For coding agents
