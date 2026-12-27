@@ -13,6 +13,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { intl } from "@/i18n/intl"
 import { cn } from "@/lib/utils"
 
+import { GRADIUM_STUDIO_URL } from "../connections/gradium/api"
 import { testConnectionSpeech } from "../models/api"
 import { useServerVoices } from "./use-server-voices"
 import { useVoiceTrial, type VoiceTrial } from "./use-voice-trial"
@@ -57,6 +58,8 @@ export function ServerVoices() {
   if (!voices.data) return null
   const { source, voices_page: page, problem } = voices.data
   const listed = source === "server"
+  // Gradium's voices are picked in its Studio, so the page says that rather than that none are listed.
+  const studio = page === GRADIUM_STUDIO_URL
 
   const submit = (event: React.SubmitEvent) => {
     event.preventDefault()
@@ -104,11 +107,17 @@ export function ServerVoices() {
                     defaultMessage:
                       "Published for this model. You can also add a voice by its ID; it’s played once before it’s kept.",
                   })
-                : intl.formatMessage({
-                    id: "models_server_voices_saved_body",
-                    defaultMessage:
-                      "This server doesn’t list its voices. Add the IDs you want; each is played once before it’s kept. A podcast needs one per speaker.",
-                  })}
+                : studio
+                  ? intl.formatMessage({
+                      id: "models_server_voices_gradium_body",
+                      defaultMessage:
+                        "Pick voices in Gradium Studio and add their IDs here; each is played once before it’s kept. A podcast needs one per speaker.",
+                    })
+                  : intl.formatMessage({
+                      id: "models_server_voices_saved_body",
+                      defaultMessage:
+                        "This server doesn’t list its voices. Add the IDs you want; each is played once before it’s kept. A podcast needs one per speaker.",
+                    })}
         {page ? (
           <>
             {" "}
@@ -125,10 +134,15 @@ export function ServerVoices() {
               }}
               className="inline-flex items-center gap-1 text-foreground underline-offset-4 hover:underline"
             >
-              {intl.formatMessage({
-                id: "models_server_voices_page_link",
-                defaultMessage: "See this model’s voices",
-              })}
+              {studio
+                ? intl.formatMessage({
+                    id: "models_server_voices_gradium_studio_link",
+                    defaultMessage: "Open Gradium Studio",
+                  })
+                : intl.formatMessage({
+                    id: "models_server_voices_page_link",
+                    defaultMessage: "See this model’s voices",
+                  })}
               <ExternalLinkIcon className="size-3.5" />
             </a>
           </>

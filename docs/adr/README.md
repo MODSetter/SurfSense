@@ -127,3 +127,4 @@ The Date is the day the decision was first written down. Source links are permal
 | 0096 | [Markdown documents are text the agent writes, not a Studio draft it starts](0096-markdown-documents-are-text-the-agent-writes.md) | Accepted |
 | 0097 | [WebRouter is a second web search, off until the user turns it on, and a named SearXNG server wins](0097-webrouter-is-a-second-opt-in-web-search.md) | Accepted |
 | 0098 | [A shared artifact's link is public in Docker, exactly, and desktop sharing stays on this computer](0098-a-shared-artifact-link-is-public-in-docker.md) | Accepted, amends 0074 |
+| 0099 | [Gradium is a second connection with its own client, voicing the episode in one session](0099-gradium-is-a-second-connection-with-its-own-client.md) | Accepted |

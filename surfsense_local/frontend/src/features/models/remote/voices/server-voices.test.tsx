@@ -134,6 +134,33 @@ describe("a server audio model's voices", () => {
     await vi.waitFor(() => expect(screen.queryByRole("listitem")).toBeNull())
   })
 
+  it("sends Gradium's voices to Gradium Studio, not to a missing list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          connection_id: 2,
+          model: "full-duplex-tts",
+          source: "saved",
+          voices: [],
+          added: [],
+          voices_page: "https://studio.gradium.ai/",
+        })
+      )
+    )
+    render(<ServerVoices />)
+
+    expect(
+      await screen.findByText(/Pick voices in Gradium Studio/)
+    ).toBeTruthy()
+    expect(screen.queryByText(/doesn’t list its voices/)).toBeNull()
+    expect(
+      screen
+        .getByRole("link", { name: "Open Gradium Studio" })
+        .getAttribute("href")
+    ).toBe("https://studio.gradium.ai/")
+  })
+
   it("opens the model's voices page in the browser, not in the app", async () => {
     vi.stubGlobal("fetch", serving({ source: "saved", voices: [] }))
     const openExternal = vi.fn(async () => undefined)

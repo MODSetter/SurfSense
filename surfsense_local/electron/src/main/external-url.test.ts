@@ -149,3 +149,13 @@ test("opens Claude Code's install guide and nothing else on its docs site", () =
   assert.equal(allowedExternalUrl("http://code.claude.com/docs/en/setup"), null)
   assert.equal(allowedExternalUrl("https://claude.ai/"), null)
 })
+
+test("opens Gradium Studio, where Gradium's voice IDs and keys are, and nothing else there", () => {
+  assert.equal(
+    allowedExternalUrl("https://studio.gradium.ai/"),
+    "https://studio.gradium.ai/"
+  )
+  assert.equal(allowedExternalUrl("https://studio.gradium.ai/settings?x=1"), null)
+  assert.equal(allowedExternalUrl("http://studio.gradium.ai/"), null)
+  assert.equal(allowedExternalUrl("https://evil.gradium.ai.example/"), null)
+})

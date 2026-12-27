@@ -100,7 +100,8 @@ class ProviderConnection(Base):
     __table_args__ = (
         CheckConstraint("provider = 'openai_compatible'", name="provider"),
         CheckConstraint(
-            "auth_kind IN ('api_key', 'chatgpt', 'claude_plan', 'elevenlabs')",
+            "auth_kind IN "
+            "('api_key', 'chatgpt', 'claude_plan', 'elevenlabs', 'gradium')",
             name="auth_kind",
         ),
         UniqueConstraint("label"),
@@ -117,6 +118,7 @@ class ProviderConnection(Base):
     # `chatgpt` signs in with a ChatGPT account: no key, OAuth tokens instead.
     # `claude_plan` holds nothing: the user's own Claude Code keeps the sign-in.
     # `elevenlabs` holds a key like `api_key`, and speaks ElevenLabs' own API.
+    # `gradium` likewise, for Gradium's.
     auth_kind: Mapped[str] = mapped_column(server_default="api_key")
     # Encrypted JSON of the token set; NULL on a `chatgpt` row means signed out.
     oauth_ciphertext: Mapped[bytes | None]

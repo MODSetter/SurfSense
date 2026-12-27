@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button"
 import { PlusIcon, Trash2Icon } from "@/components/ui/icons"
 import { Input } from "@/components/ui/input"
 import { Select } from "@/components/ui/select"
+import { ExternalLink } from "@/features/about/external-link"
+import { GRADIUM_STUDIO_URL } from "@/features/models/remote/connections/gradium/api"
 import { intl } from "@/i18n/intl"
 
 import {
@@ -139,6 +141,7 @@ export function PodcastBriefForm({
   voicesSource,
   voicesProblem = null,
   voicedBy,
+  maxSpeakers = MAX_SPEAKERS,
   onSetUpVoices,
   onChange,
 }: {
@@ -150,6 +153,8 @@ export function PodcastBriefForm({
   voicesProblem?: VoicesProblem | null
   /** The server that voices it; null for a model on this computer. */
   voicedBy: VoicedBy | null
+  /** The most speakers its model voices, at most the brief's own limit. */
+  maxSpeakers?: number
   /** Opens where a server model's voices are added. */
   onSetUpVoices: () => void
   onChange: (brief: PodcastBrief) => void
@@ -200,7 +205,7 @@ export function PodcastBriefForm({
     })
 
   const addSpeaker = () => {
-    if (!canAdd) return
+    if (!canAdd || brief.speakers.length >= maxSpeakers) return
     const slot = brief.speakers.length
     const role = ROLE_BY_SLOT[slot] ?? "guest"
     update({
@@ -219,6 +224,7 @@ export function PodcastBriefForm({
     update({ speakers: brief.speakers.filter((_, at) => at !== index) })
 
   const server = voicedBy ? <VoicedByLine voicedBy={voicedBy} /> : null
+  const studio = voicedBy?.voices_page === GRADIUM_STUDIO_URL
 
   if (voicesSource === "saved" && voices.length === 0) {
     return (
@@ -226,26 +232,46 @@ export function PodcastBriefForm({
         {server}
         <div className="space-y-3 rounded-xl border border-dashed p-5 text-sm">
           <p className="text-muted-foreground">
-            {voicesProblem?.code === "no_usable_voices"
-              ? intl.formatMessage({
-                  id: "studio_podcast_brief_no_usable_voices_body",
+            {voicesProblem?.code === "no_usable_voices" ? (
+              intl.formatMessage({
+                id: "studio_podcast_brief_no_usable_voices_body",
+                defaultMessage:
+                  "This account has no voices its plan can use through the API. Upgrade your plan, or add a voice ID it can use.",
+              })
+            ) : voicesProblem ? (
+              intl.formatMessage(
+                {
+                  id: "studio_podcast_brief_voices_failed_body",
                   defaultMessage:
-                    "This account has no voices its plan can use through the API. Upgrade your plan, or add a voice ID it can use.",
-                })
-              : voicesProblem
-                ? intl.formatMessage(
-                    {
-                      id: "studio_podcast_brief_voices_failed_body",
-                      defaultMessage:
-                        "Couldn’t read this server’s voices: {reason}",
-                    },
-                    { reason: voicesProblem.message }
-                  )
-                : intl.formatMessage({
-                    id: "studio_podcast_brief_no_voices_body",
-                    defaultMessage:
-                      "This model needs voices before it can voice a podcast. The server doesn’t list them, so add the ones you want.",
+                    "Couldn’t read this server’s voices: {reason}",
+                },
+                { reason: voicesProblem.message }
+              )
+            ) : studio ? (
+              intl.formatMessage({
+                id: "studio_podcast_brief_gradium_voices_body",
+                defaultMessage:
+                  "This model needs voices before it can voice a podcast. Pick them in Gradium Studio, then add their IDs.",
+              })
+            ) : (
+              intl.formatMessage({
+                id: "studio_podcast_brief_no_voices_body",
+                defaultMessage:
+                  "This model needs voices before it can voice a podcast. The server doesn’t list them, so add the ones you want.",
+              })
+            )}
+            {/* Beside an unread catalog too: Studio is where its voices are picked. */}
+            {studio ? (
+              <>
+                {" "}
+                <ExternalLink href={GRADIUM_STUDIO_URL}>
+                  {intl.formatMessage({
+                    id: "studio_podcast_brief_gradium_studio_link",
+                    defaultMessage: "Open Gradium Studio",
                   })}
+                </ExternalLink>
+              </>
+            ) : null}
           </p>
           <Button type="button" size="sm" onClick={onSetUpVoices}>
             {intl.formatMessage({
@@ -344,7 +370,7 @@ export function PodcastBriefForm({
             type="button"
             variant="ghost"
             size="xs"
-            disabled={!canAdd || brief.speakers.length >= MAX_SPEAKERS}
+            disabled={!canAdd || brief.speakers.length >= maxSpeakers}
             onClick={addSpeaker}
           >
             <PlusIcon data-icon="inline-start" />

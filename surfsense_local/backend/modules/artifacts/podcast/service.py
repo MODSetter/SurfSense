@@ -16,8 +16,9 @@ def open_brief(
 ) -> tuple[brief.PodcastBrief, SpeechRoster]:
     """The brief the form opens with, and the voices it may pick from.
 
-    The last episode's brief comes back when it still fits the catalog, so a
-    returning user changes only what differs; otherwise the defaults.
+    The last episode's brief comes back when it still fits the catalog and the
+    model's speaker limit, so a returning user changes only what differs;
+    otherwise the defaults.
     """
     try:
         roster = speech_voices(session)
@@ -38,7 +39,8 @@ def open_brief(
     options = (last.artifact_metadata or {}).get("options") if last else None
     if options is not None:
         try:
-            return brief.validated(roster.voices, options), roster
+            limit = brief.speaker_limit(roster)
+            return brief.validated(roster.voices, options, limit), roster
         except ValueError:
             pass
     return brief.proposed(roster.voices), roster

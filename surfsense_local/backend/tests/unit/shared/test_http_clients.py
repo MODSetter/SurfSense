@@ -32,6 +32,7 @@ INTERNET_ONLY = {
     "modules/llm/catalog/local/engines/llamacpp/engine.py",
     "modules/llm/providers/elevenlabs/account.py",
     "modules/llm/providers/elevenlabs/speech.py",
+    "modules/llm/providers/gradium/catalog.py",
     "modules/llm/providers/llamacpp/download.py",
     "modules/llm/subscriptions/chatgpt/id_token.py",
     "modules/llm/subscriptions/chatgpt/revocation.py",

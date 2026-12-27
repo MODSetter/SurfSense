@@ -12,6 +12,8 @@ import type { Connection } from "./api"
 import { ConnectionForm } from "./connection-form"
 import { ElevenLabsForm } from "./elevenlabs/elevenlabs-form"
 import { elevenLabsKeyBody } from "./elevenlabs/key-body"
+import { GradiumForm } from "./gradium/gradium-form"
+import { GradiumKeyBody } from "./gradium/key-body"
 
 /**
  * Adding or editing a server, over whatever page asked. Saving refreshes and
@@ -60,24 +62,38 @@ export function ConnectionDialog({
                 })}
           </DialogTitle>
           <DialogDescription>
-            {connection?.auth_kind === "elevenlabs"
-              ? elevenLabsKeyBody()
-              : connection
-                ? intl.formatMessage({
-                    id: "models_connection_dialog_edit_body",
-                    defaultMessage:
-                      "Servers are shared by every model type, so a change here applies to all of them.",
-                  })
-                : intl.formatMessage({
-                    id: "models_connection_dialog_add_body",
-                    defaultMessage:
-                      "Any server that implements the OpenAI API, such as vLLM, LM Studio or OpenRouter.",
-                  })}
+            {connection?.auth_kind === "elevenlabs" ? (
+              elevenLabsKeyBody()
+            ) : connection?.auth_kind === "gradium" ? (
+              <GradiumKeyBody />
+            ) : connection ? (
+              intl.formatMessage({
+                id: "models_connection_dialog_edit_body",
+                defaultMessage:
+                  "Servers are shared by every model type, so a change here applies to all of them.",
+              })
+            ) : (
+              intl.formatMessage({
+                id: "models_connection_dialog_add_body",
+                defaultMessage:
+                  "Any server that implements the OpenAI API, such as vLLM, LM Studio or OpenRouter.",
+              })
+            )}
           </DialogDescription>
         </DialogHeader>
         {/* The popup unmounts after closing, so each opening starts blank. */}
         {connection?.auth_kind === "elevenlabs" ? (
           <ElevenLabsForm
+            key={connection.id}
+            connection={connection}
+            onCancel={() => onOpenChange(false)}
+            onSaved={() => {
+              void refresh()
+              onOpenChange(false)
+            }}
+          />
+        ) : connection?.auth_kind === "gradium" ? (
+          <GradiumForm
             key={connection.id}
             connection={connection}
             onCancel={() => onOpenChange(false)}

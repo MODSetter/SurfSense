@@ -26,6 +26,7 @@ export function usePodcastOptions(
         voicesSource={podcast.opened.voices_source}
         voicesProblem={podcast.opened.problem}
         voicedBy={podcast.opened.voiced_by}
+        maxSpeakers={podcast.opened.max_speakers}
         onSetUpVoices={onSetUpVoices}
         onChange={podcast.setBrief}
       />
