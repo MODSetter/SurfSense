@@ -217,6 +217,21 @@ async def test_markdown_is_rendered_but_script_is_escaped(
     assert 'href="javascript:' not in page
 
 
+async def test_tables_and_strikethrough_render_as_the_app_shows_them(
+    client: AsyncClient, make_artifact
+) -> None:
+    """A summary's table reaches a reader as a table, not as its pipes."""
+    artifact_id = make_artifact(
+        content="| Domain | Weight |\n|---|---|\n| Basics | ~~25%~~ 20% |",
+    )
+    state = await share(client, artifact_id)
+
+    page = (await client.get(state["path"])).text
+
+    assert "<th>Domain</th>" in page
+    assert "<td><s>25%</s> 20%</td>" in page
+
+
 async def test_revocation_is_idempotent_and_stops_both_reads(
     client: AsyncClient, make_artifact
 ) -> None:
