@@ -134,6 +134,33 @@ test("starts nothing while no model is named", async () => {
   }
 })
 
+test("does not restart the server if shutdown begins during stop", async () => {
+  const { ctx, config } = staged()
+  const rec = recording()
+  let quitting = false
+  const stopServer = rec.control.stop
+  rec.control.stop = async (name) => {
+    await stopServer(name)
+    quitting = true
+  }
+  rec.running.set(AUDIOCPP_SIDECAR, {} as never)
+  const stop = watchAudioModels({
+    ctx,
+    control: rec.control,
+    stopping: () => quitting,
+    pollMs: 5,
+  })
+  try {
+    writeFileSync(config, '{"models":[1]}')
+    await until(() => rec.stopped.length === 1)
+    await settle()
+    assert.deepEqual(rec.stopped, [AUDIOCPP_SIDECAR])
+    assert.deepEqual(rec.started, [])
+  } finally {
+    stop()
+  }
+})
+
 test("watches nothing without an audio folder", () => {
   const { ctx } = staged()
   const rec = recording()

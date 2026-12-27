@@ -26,6 +26,8 @@ export function watchAudioModels(options: WatcherOptions): () => void {
     current = stamp
 
     if (control.running.has(AUDIOCPP_SIDECAR)) await control.stop(AUDIOCPP_SIDECAR)
+    // Shutdown may have started while we waited for the old server to stop.
+    if (stopping()) return
     const spec = audiocppSpec(ctx)
     if (spec) control.start(spec)
   }

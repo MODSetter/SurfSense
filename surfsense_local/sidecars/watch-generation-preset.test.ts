@@ -137,6 +137,33 @@ test("stops reconciling once the app is shutting down", async () => {
   }
 })
 
+test("does not restart the server if shutdown begins during stop", async () => {
+  const { ctx, preset } = staged()
+  const rec = recording()
+  let quitting = false
+  const stopServer = rec.control.stop
+  rec.control.stop = async (name) => {
+    await stopServer(name)
+    quitting = true
+  }
+  rec.running.set(LLAMACPP_SIDECAR, {} as never)
+  const stop = watchGenerationPreset({
+    ctx,
+    control: rec.control,
+    stopping: () => quitting,
+    pollMs: 5,
+  })
+  try {
+    writeFileSync(preset, "[model]\n")
+    await until(() => rec.stopped.length === 1)
+    await settle()
+    assert.deepEqual(rec.stopped, [LLAMACPP_SIDECAR])
+    assert.deepEqual(rec.started, [])
+  } finally {
+    stop()
+  }
+})
+
 test("watches nothing without a models folder", () => {
   const { ctx } = staged()
   const rec = recording()

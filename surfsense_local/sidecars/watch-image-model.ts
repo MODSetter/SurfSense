@@ -23,7 +23,7 @@ export function watchImageModel(options: WatcherOptions): () => void {
   /** Start, restart or stop sd-server to match the API's chosen runtime. */
   const reconcile = async () => {
     if (stopping()) return
-    const response = await fetch(endpoint)
+    const response = await fetch(endpoint, { signal: AbortSignal.timeout(POLL_MS) })
     if (!response.ok) return
     const runtime = (await response.json()) as ImageRuntime
 
@@ -32,14 +32,24 @@ export function watchImageModel(options: WatcherOptions): () => void {
     if (wanted === current) return
 
     if (control.running.has(SDCPP_SIDECAR)) await control.stop(SDCPP_SIDECAR)
+    // Shutdown may have started while we waited for the old server to stop.
+    if (stopping()) return
     current = wanted
     if (spec) control.start(spec)
   }
 
-  const timer = setInterval(() => {
-    void reconcile().catch(() => {
+  // A slow request or stop can span several polls. Only one may replace the server.
+  let inFlight = false
+  const timer = setInterval(async () => {
+    if (inFlight) return
+    inFlight = true
+    try {
+      await reconcile()
+    } catch {
       // The API is down or restarting; the next tick tries again.
-    })
+    } finally {
+      inFlight = false
+    }
   }, pollMs)
   timer.unref()
   return () => clearInterval(timer)
