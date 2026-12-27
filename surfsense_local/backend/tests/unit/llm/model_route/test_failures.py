@@ -5,6 +5,8 @@ import pytest
 
 from modules.egress.service import EgressDeniedError
 from modules.llm.model_route.failures import as_frame, raise_from_frame
+from modules.llm.providers.context_overflow import ContextOverflowError
+from modules.llm.providers.openai_compatible.chat import StreamedError
 from modules.llm.providers.openai_responses.errors import (
     PlanLimitError,
     SignInRequiredError,
@@ -32,6 +34,19 @@ def test_a_provider_status_keeps_its_status() -> None:
 
     assert isinstance(crossed, httpx.HTTPStatusError)
     assert crossed.response.status_code == 429
+
+
+def test_a_refusal_for_length_inside_the_stream_is_a_context_overflow() -> None:
+    """LM Studio refuses inside a 200's stream; sent again it is refused again."""
+    said = (
+        "The number of tokens to keep from the initial prompt is greater than the "
+        "context length."
+    )
+
+    crossed = _crossed(StreamedError(said))
+
+    assert isinstance(crossed, ContextOverflowError)
+    assert str(crossed) == said
 
 
 def test_a_subscription_that_has_to_sign_in_again_says_so() -> None:

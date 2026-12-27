@@ -4,6 +4,7 @@ import httpx
 
 from modules.egress.service import EgressDeniedError
 from modules.llm.connections.console_refusals import PROVIDER_REFUSED, refusal_words
+from modules.llm.providers.context_overflow import refuses_as_too_long, says_too_long
 from modules.llm.providers.openai_compatible.chat import StreamedError
 from modules.llm.providers.openai_responses import PlanLimitError, SignInRequiredError
 from modules.llm.subscriptions.claude.errors import (
@@ -93,11 +94,6 @@ _DEFAULT_NETWORK_MESSAGE = (
 
 _AUTH_STATUS_CODES = {401, 403}
 
-# llama.cpp's own name for the one 400 that retrying can never fix: the
-# prompt does not get shorter on its own. Every other 400 keeps the generic
-# PROVIDER_UNAVAILABLE bucket, because only this one shape names a fix.
-_CONTEXT_TOO_LONG_ERROR_TYPE = "exceed_context_size_error"
-
 # The local runtime is our own subprocess, not somebody's API, so a 500 from it
 # is not a service having a bad minute. It is llama-server saying it could not
 # load the file: an architecture this build has no builder for, or one it builds
@@ -149,7 +145,7 @@ def classify_chat_error(exc: Exception, provider: str) -> tuple[ChatErrorKind, s
     if isinstance(exc, httpx.HTTPStatusError):
         status_code = exc.response.status_code
         words = refusal_words(exc)
-        if words is not None and not _is_context_too_long(exc.response):
+        if words is not None and not refuses_as_too_long(exc.response):
             # Only the provider's words name the fix, so they are the message.
             return ChatErrorKind.PROVIDER_REFUSED, words
         if status_code in _AUTH_STATUS_CODES:
@@ -158,7 +154,9 @@ def classify_chat_error(exc: Exception, provider: str) -> tuple[ChatErrorKind, s
             kind = ChatErrorKind.PROVIDER_NOT_FOUND
         elif status_code == 429:
             kind = ChatErrorKind.PROVIDER_RATE_LIMITED
-        elif status_code == 400 and _is_context_too_long(exc.response):
+        elif status_code in (400, 500) and refuses_as_too_long(exc.response):
+            # The one refusal a retry can never fix: the prompt does not get shorter
+            # on its own. Every other one keeps PROVIDER_UNAVAILABLE.
             kind = ChatErrorKind.CONTEXT_TOO_LONG
         elif status_code == 500 and provider == _LOCAL_RUNTIME:
             kind = (
@@ -169,7 +167,11 @@ def classify_chat_error(exc: Exception, provider: str) -> tuple[ChatErrorKind, s
         else:
             kind = ChatErrorKind.PROVIDER_UNAVAILABLE
         return kind, _MESSAGES[kind]
-    # The same overflow reaches a reply already streaming as an error chunk.
+    # LM Studio refuses a long prompt inside a 200's stream.
+    if isinstance(exc, StreamedError) and says_too_long(str(exc)):
+        kind = ChatErrorKind.CONTEXT_TOO_LONG
+        return kind, _MESSAGES[kind]
+    # The cache's overflow reaches a reply already streaming as an error chunk.
     if (
         isinstance(exc, StreamedError)
         and provider == _LOCAL_RUNTIME
@@ -182,24 +184,6 @@ def classify_chat_error(exc: Exception, provider: str) -> tuple[ChatErrorKind, s
         message = _NETWORK_MESSAGES.get(provider, _DEFAULT_NETWORK_MESSAGE)
         return ChatErrorKind.NETWORK, message
     return ChatErrorKind.UNKNOWN, _MESSAGES[ChatErrorKind.UNKNOWN]
-
-
-def _is_context_too_long(response: httpx.Response) -> bool:
-    """Whether a 400 is llama.cpp's `exceed_context_size_error`, read from the
-    body it already sent rather than parsed from the message text.
-
-    The body was read once already, building the exception's own message
-    (`_error_message` in the chat provider), so this reads the cached content
-    rather than the network again. A response httpx has not read yet, or one
-    with no JSON body at all, is not this kind and falls through quietly.
-    """
-    try:
-        payload = response.json()
-    except (httpx.HTTPError, httpx.ResponseNotRead, ValueError):
-        return False
-    error = payload.get("error") if isinstance(payload, dict) else None
-    error_type = error.get("type") if isinstance(error, dict) else None
-    return error_type == _CONTEXT_TOO_LONG_ERROR_TYPE
 
 
 def _is_cache_full(response: httpx.Response) -> bool:

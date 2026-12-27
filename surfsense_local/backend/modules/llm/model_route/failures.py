@@ -5,7 +5,9 @@ from modules.llm.activity import ModelBusyError
 from modules.llm.providers.context_overflow import (
     ContextOverflowError,
     refuses_as_too_long,
+    says_too_long,
 )
+from modules.llm.providers.openai_compatible.chat import StreamedError
 from modules.llm.providers.openai_responses.errors import (
     PlanLimitError,
     SignInRequiredError,
@@ -32,6 +34,8 @@ def as_frame(failure: Exception) -> dict:
         if retry_after:
             frame["retry_after"] = retry_after
         return frame
+    if isinstance(failure, StreamedError) and says_too_long(message):
+        return {"type": "error", "error": "context_overflow", "message": message}
     if isinstance(failure, StreamTimeoutError):
         return {
             "type": "error",
