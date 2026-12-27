@@ -7,12 +7,15 @@ every later test: one took a held-back job pack code from the schedule under tes
 import asyncio
 import socket
 import threading
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import uvicorn
 from starlette.types import ASGIApp
 
+# A busy Windows CI machine has taken more than 5 s.
+START_SECONDS = 30
 # Uvicorn waits for open connections with no limit unless told one.
 OPEN_CONNECTIONS_SECONDS = 2
 # That wait, then the lifespan's own shutdown, whose schedules take up to 2 s to stop.
@@ -41,12 +44,11 @@ async def serving_app(app: ASGIApp, port: int | None = None) -> AsyncIterator[st
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     try:
-        for _ in range(100):
-            if server.started:
-                break
+        deadline = time.monotonic() + START_SECONDS
+        while not server.started:
+            if time.monotonic() > deadline:
+                raise RuntimeError("server did not start")
             await asyncio.sleep(0.05)
-        else:
-            raise RuntimeError("server did not start")
         yield f"http://127.0.0.1:{port}"
     finally:
         server.should_exit = True
