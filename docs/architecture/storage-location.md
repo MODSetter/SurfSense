@@ -23,7 +23,7 @@ The bundled packs in the app's `resources/models` stay with the app.
 
 The page names a kind and never a path. Main opens the picker and keeps the plan, so a compromised page cannot aim the mover at a folder of its own (`storage-ipc.ts`).
 
-`planMove` changes nothing and refuses a folder before any copying. SurfSense always works in its own subfolder, `SurfSense-Models` or `SurfSense-Data`, so nothing of the user's is in the way.
+`planMove` leaves existing files untouched and refuses a folder before any copying. SurfSense works in its own subfolder, `SurfSense-Models` or `SurfSense-Data`. Each check uses a fresh temporary directory there for the write, hard link and large file tests, then removes it before checking what the folder holds.
 
 | Refusal | Why |
 |---|---|
