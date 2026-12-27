@@ -1,8 +1,10 @@
 """Voicing a dialogue against a stand-in for Gradium on a local WebSocket."""
 
+import asyncio
 import base64
 import io
 import json
+import urllib.request
 import wave
 
 import pytest
@@ -87,6 +89,36 @@ def frames(content: bytes) -> tuple[int, int]:
     """(rate, frame count) of a WAV."""
     with wave.open(io.BytesIO(content)) as audio:
         return audio.getframerate(), audio.getnframes()
+
+
+async def test_speech_reaches_the_system_socks_proxy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """WebSockets prefer SOCKS when the system also offers an HTTPS proxy."""
+    greetings = []
+
+    async def proxy(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        greetings.append(await reader.readexactly(3))
+        # Refuse authentication so the session stops at the proxy.
+        writer.write(b"\x05\xff")
+        await writer.drain()
+        writer.close()
+
+    async with await asyncio.start_server(proxy, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        proxies = {
+            "socks": f"socks5h://127.0.0.1:{port}",
+            "https": "http://127.0.0.1:1",
+        }
+        monkeypatch.setattr(urllib.request, "getproxies", lambda: proxies)
+        monkeypatch.setattr(urllib.request, "proxy_bypass", lambda host: False)
+        client = GradiumSpeech(
+            "full-duplex-tts", base_url="https://speech.invalid", api_key=None
+        )
+        with pytest.raises(NonRetryableSpeechError):
+            await client.synthesize([SpokenTurn("harper", "Hello.")], "en")
+
+    assert greetings == [b"\x05\x01\x00"]
 
 
 async def test_one_session_voices_each_distinct_voice_as_a_speaker() -> None:

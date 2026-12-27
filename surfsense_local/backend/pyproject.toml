@@ -61,6 +61,7 @@ dependencies = [
     "python-docx>=1.2.0",
     "python-multipart>=0.0.32",
     "python-pptx>=1.0.2",
+    "python-socks[asyncio]>=3.2.2",
     # Studio document formats: the model writes python-docx/pptx/xlsxwriter/
     # reportlab code that the worker runs. reportlab renders the PDFs (pure
     # Python, unlike WeasyPrint's native cairo/pango).
