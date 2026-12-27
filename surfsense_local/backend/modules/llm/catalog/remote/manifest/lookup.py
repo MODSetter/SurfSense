@@ -76,6 +76,16 @@ class RemoteLookup:
                 return call_reason(model.call)
         return None
 
+    def served_model(self, model_id: str, provider: str) -> RemoteModel | None:
+        """The entry one provider keeps for a model, or None when it keeps none."""
+        served = self._manifest.providers.get(provider)
+        if served is None:
+            return None
+        for candidate in _candidates(model_id):
+            if candidate in served.models:
+                return served.models[candidate]
+        return None
+
     def call_route(self, model_id: str, provider: str | None) -> CallRoute:
         """The route a text model answers on: /responses where the provider a
         connection names records it, /chat/completions otherwise."""
