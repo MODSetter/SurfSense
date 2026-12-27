@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from modules.llm.subscriptions.claude import locate
 from modules.llm.subscriptions.claude.locate import locate_claude
 
 pytestmark = pytest.mark.unit
@@ -53,18 +54,10 @@ def test_a_file_that_cannot_run_is_skipped(tmp_path: Path) -> None:
     assert found == older
 
 
-@pytest.mark.skipif(
-    any(
-        Path(p).exists() for p in ("/opt/homebrew/bin/claude", "/usr/local/bin/claude")
-    ),
-    reason="this machine has a system-wide Claude Code",
-)
-def test_nothing_found_is_none(tmp_path: Path) -> None:
+def test_nothing_found_is_none(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """No Claude Code anywhere is no binary, not an error."""
-    assert (
-        locate_claude(path_env="/usr/bin:/bin", home=tmp_path / "home", windows=False)
-        is None
-    )
+    monkeypatch.setattr(locate, "_POSIX_SYSTEM_WIDE", ())
+    assert locate_claude(path_env="", home=tmp_path / "home", windows=False) is None
 
 
 def test_windows_native_install_is_found_when_path_lacks_it(tmp_path: Path) -> None:

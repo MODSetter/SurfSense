@@ -19,7 +19,7 @@ def claude_on_this_machine(
 ) -> ClaudeOnThisMachine:
     """Put a stand-in Claude Code where the API looks, and nothing else.
 
-    HOME is a fresh folder, so the developer's own Claude Code is never found.
+    Keep discovery inside the test's home and bin directories.
     Called with no arguments it installs a signed-in one; `installed=False`
     leaves the machine without any.
     """
@@ -27,6 +27,9 @@ def claude_on_this_machine(
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("APPDATA", str(home / "AppData" / "Roaming"))
+    monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData" / "Local"))
+    monkeypatch.setattr(locate, "_POSIX_SYSTEM_WIDE", ())
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     monkeypatch.setenv("PATH", str(bin_dir))
