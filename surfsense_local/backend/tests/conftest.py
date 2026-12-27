@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 from collections.abc import AsyncGenerator, Iterator
 from pathlib import Path
@@ -77,13 +78,23 @@ def _client_over(engine: Engine) -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
 
 
-@pytest.fixture
-def unlocked_engine(tmp_path: Path) -> Engine:
-    """A database built the way a user's is, by migrations, before onboarding
-    has chosen an embedder."""
-    engine = create_db_engine(tmp_path / "surfsense.db")
+@pytest.fixture(scope="session")
+def migrated_database(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A database built the way a user's is, by migrations, once for every test to copy."""
+    path = tmp_path_factory.mktemp("migrated") / "surfsense.db"
+    engine = create_db_engine(path)
     upgrade_to_head(engine)
-    return engine
+    # The last connection to close writes the log into the file that is copied.
+    engine.dispose()
+    return path
+
+
+@pytest.fixture
+def unlocked_engine(tmp_path: Path, migrated_database: Path) -> Engine:
+    """A migrated database before onboarding has chosen an embedder."""
+    path = tmp_path / "surfsense.db"
+    shutil.copyfile(migrated_database, path)
+    return create_db_engine(path)
 
 
 @pytest.fixture
