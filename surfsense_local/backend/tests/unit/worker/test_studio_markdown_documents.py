@@ -11,6 +11,7 @@ from PIL import Image
 
 from shared import pdfium
 from worker.studio.office.markdown import markdown_to_pdf, markdown_to_word
+from worker.studio.office.markdown.pdf_code import fitted_lines
 from worker.studio.script_document.extracted_text import pdf_text, word_text
 
 pytestmark = pytest.mark.unit
@@ -348,6 +349,108 @@ def test_control_characters_a_model_wrote_do_not_break_either_builder() -> None:
 
     assert "Before after  end." in word_text(markdown_to_word(markdown, {}))
     assert "Before after" in pdf_text(markdown_to_pdf(markdown, {}))
+
+
+COMMAND = (
+    "docker run --rm -v /srv/data:/data -e TOKEN=abc -p 8080:8080 "
+    "ghcr.io/example/exporter:1.4.2 --format parquet --out /data/out"
+)
+
+
+def _drawn_characters(data: bytes) -> tuple[str, float]:
+    """The first page's text without its spaces, and how far right of the text
+    column its last glyph ends."""
+    with pdfium.lock:
+        pdf = pypdfium2.PdfDocument(data)
+        try:
+            page = pdf[0]
+            text = page.get_textpage()
+            right = max(text.get_charbox(at)[2] for at in range(text.count_chars()))
+            margin = 2 * 72 / 2.54
+            return "".join(text.get_text_range().split()), right - (
+                page.get_width() - margin
+            )
+        finally:
+            pdf.close()
+
+
+@pytest.mark.parametrize(
+    ("code", "opening", "indent"),
+    [
+        (COMMAND, "", ""),
+        (COMMAND, "1. Export\n\n", "   "),
+        (COMMAND, "> - Export\n>\n", ">   "),
+        ("x" * 300, "2025. Export\n\n", " " * 6),
+        ("x" * 300, "1000000. Export\n\n", " " * 9),
+        ("x" * 300, "", ""),
+        (" " * 8 + "y" * 200, "", ""),
+        # No two rows alike: with no Chinese font installed, pdfium reads a row
+        # that repeats the one above it as the same text drawn twice.
+        ("# " + "".join(map(chr, range(0x4E00, 0x4E00 + 160))), "", ""),
+    ],
+    ids=[
+        "command",
+        "in a list",
+        "in a quoted list",
+        "under a year",
+        "under a wide number",
+        "no spaces",
+        "indented",
+        "chinese",
+    ],
+)
+def test_a_long_code_line_wraps_inside_the_pdfs_margins(
+    code: str, opening: str, indent: str
+) -> None:
+    """ReportLab ran it off the page, and what was past the edge was lost."""
+    markdown = f"{opening}{indent}```\n{indent}{code}\n{indent}```\n"
+
+    drawn, past_margin = _drawn_characters(markdown_to_pdf(markdown, {}))
+
+    assert past_margin <= 0
+    assert "".join(code.split()) in drawn
+
+
+def test_code_that_fits_keeps_its_lines() -> None:
+    """Indentation and blank lines are part of the code."""
+    code = "def total(rows):\n\n    return sum(rows)"
+
+    assert fitted_lines(code, 400, "Courier", 8) == code
+
+
+def _drawn_rows(data: bytes) -> int:
+    """How far the text on the first page reaches down, in lines of code."""
+    with pdfium.lock:
+        pdf = pypdfium2.PdfDocument(data)
+        try:
+            text = pdf[0].get_textpage()
+            boxes = [
+                text.get_charbox(at, loose=True)
+                for at in range(text.count_chars())
+                if text.get_text_range(at, 1).strip()
+            ]
+            leading = 8.8
+            top, bottom = max(box[1] for box in boxes), min(box[1] for box in boxes)
+            return round((top - bottom) / leading) + 1
+        finally:
+            pdf.close()
+
+
+def test_a_code_line_is_measured_in_the_font_that_draws_it() -> None:
+    """Kana on another line sets the Han characters in a font with narrower
+    punctuation, in which this line fits."""
+    line = "\u4f8b\uff61" * 30
+
+    # The "#" marks the first row: pdfium does not read a lone kana on a machine
+    # with no Japanese font.
+    assert _drawn_rows(markdown_to_pdf(f"```\n# \u3042\n{line}\n```\n", {})) == 2
+
+
+def test_an_indent_wider_than_the_page_leaves_no_blank_line_in_the_pdf() -> None:
+    """The text starts at the left, on the line right after the one before it."""
+    markdown = f"```\nfirst\n{' ' * 120}second\n```\n"
+
+    assert _drawn_rows(markdown_to_pdf(markdown, {})) == 2
 
 
 def test_a_quote_inside_a_list_renders_in_both_formats() -> None:

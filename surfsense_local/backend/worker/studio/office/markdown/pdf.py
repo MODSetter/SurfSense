@@ -42,6 +42,7 @@ from worker.studio.office.markdown.blocks import (
 from worker.studio.office.markdown.chart import draw_chart
 from worker.studio.office.markdown.links import safe_href
 from worker.studio.office.markdown.parse import parse_markdown
+from worker.studio.office.markdown.pdf_code import fitted_lines
 from worker.studio.office.markdown.pdf_fonts import font_markup
 
 _MARGIN = 2 * cm
@@ -49,10 +50,12 @@ _WIDTH = A4[0] - 2 * _MARGIN
 # Room left under a figure for its caption, so the two share a page.
 _HEIGHT = A4[1] - 2 * _MARGIN - 2 * cm
 _QUOTE_INDENT = 1 * cm
-# ReportLab's list defaults; a number of three digits is wider than the indent.
+# ReportLab's own: a list's indent, the font of its numbers, and the padding
+# either side of a page's frame. A number of three digits is wider than the indent.
 _LIST_INDENT = 18
 _NUMBER_FONT = ("Helvetica", 12)
 _NUMBER_GAP = 4
+_FRAME_PADDING = 6
 # Narrower columns than this wrap a word a letter at a time; a wider table is
 # set as several, each repeating the first column so its rows stay named.
 _MIN_COLUMN = 1.5 * cm
@@ -85,6 +88,7 @@ class _Story:
             "FigureCaption", parent=styles["Italic"], spaceAfter=8
         )
         self._nesting = 0
+        self._indent = 0.0
 
     def blocks(self, blocks: list[Block] | tuple[Block, ...]) -> list[Flowable]:
         story: list[Flowable] = []
@@ -107,7 +111,7 @@ class _Story:
             case ChartBlock():
                 return self._chart(block)
             case Code(text):
-                return [XPreformatted(font_markup(text), self._styles["Code"])]
+                return [self._code(text)]
             case Quote(inner):
                 return self._quote(inner)
             case Rule():
@@ -117,11 +121,17 @@ class _Story:
     def _paragraph(self, spans: Spans, style: str) -> PdfParagraph:
         return PdfParagraph(_markup(spans), self._styles[style])
 
+    def _code(self, text: str) -> XPreformatted:
+        style = self._styles["Code"]
+        room = _WIDTH - 2 * _FRAME_PADDING - self._indent - style.leftIndent
+        lines = fitted_lines(text, room, style.fontName, style.fontSize)
+        return XPreformatted(font_markup(lines), style)
+
     def _quote(self, inner: tuple[Block, ...]) -> list[Flowable]:
         """A one-item list with no bullet: an Indenter cannot sit inside a list."""
         if self._nesting >= _MAX_NESTING:
             return self.blocks(inner)
-        item = ListItem(self._nested([inner]), value="")
+        item = ListItem(self._nested([inner], _QUOTE_INDENT), value="")
         return [
             ListFlowable(
                 [item], bulletType="bullet", start="", leftIndent=_QUOTE_INDENT
@@ -131,26 +141,28 @@ class _Story:
     def _list(self, block: ListBlock) -> list[Flowable]:
         if self._nesting >= _MAX_NESTING:
             return [flowable for item in block.items for flowable in self.blocks(item)]
-        items = [ListItem(self._nested([item])) for item in block.items]
         # ReportLab draws no number for 0, so a list from 0 counts from 1.
         start = block.start or 1
+        last = start + len(block.items) - 1
+        indent = _number_indent(last) if block.ordered else _LIST_INDENT
+        items = [ListItem(self._nested([item], indent)) for item in block.items]
         return [
             ListFlowable(
                 items,
                 bulletType="1" if block.ordered else "bullet",
                 start=start if block.ordered else None,
-                leftIndent=_number_indent(start + len(items) - 1)
-                if block.ordered
-                else _LIST_INDENT,
+                leftIndent=indent,
             )
         ]
 
-    def _nested(self, groups: list[tuple[Block, ...]]) -> list[Flowable]:
+    def _nested(self, groups: list[tuple[Block, ...]], indent: float) -> list[Flowable]:
         self._nesting += 1
+        self._indent += indent
         try:
             story = [flowable for group in groups for flowable in self.blocks(group)]
         finally:
             self._nesting -= 1
+            self._indent -= indent
         return story or [Spacer(1, 1)]
 
     def _table(self, table: Table) -> list[Flowable]:
