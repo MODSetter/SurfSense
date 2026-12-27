@@ -44,6 +44,7 @@ _NO_BREAK_HYPHEN = w("noBreakHyphen")
 _FOOTNOTE_REFERENCE = w("footnoteReference")
 _ENDNOTE_REFERENCE = w("endnoteReference")
 _ID = w("id")
+_ANCHOR = w("anchor")
 _RUBY = w("ruby")
 _RUBY_BASE = w("rubyBase")
 _SPACES = re.compile(r"[ \t]+")
@@ -149,6 +150,10 @@ def _link(hyperlink: Any, link_target: LinkTarget, note_mark: NoteMark) -> str:
     text = tidy(raw).replace("\n", " ")
     r_id = hyperlink.get(R_ID)
     address = link_target(r_id) if r_id else None
+    anchor = hyperlink.get(_ANCHOR)
+    # Word keeps an address's #section apart from it, in w:anchor.
+    if address and anchor and "#" not in address:
+        address = f"{address}#{anchor}"
     shown = f"[{text}]({_destination(address)})" if text and address else text
     # Spaces at the link's edges still part it from the words around it.
     before = " " if raw[:1].isspace() else ""
