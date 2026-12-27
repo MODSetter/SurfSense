@@ -10,6 +10,9 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
+from modules.artifacts.revised_copies.engines.excel_future_functions import (
+    stored_formula,
+)
 from modules.artifacts.revised_copies.engines.excel_new_sheet import (
     MAX_NAME,
     name_problem,
@@ -303,12 +306,10 @@ def _cell_content(index: int, op: str, operation: dict) -> Content:
             if isinstance(formula, str)
             else ""
         )
-        if (
-            not body
-            or body.startswith("{")
-            or len(body) > MAX_FORMULA
-            or not parsable_formula(body)
-        ):
+        # Checked before the prefixes are added, which is slow on thousands of open brackets.
+        parsable = len(body) <= MAX_FORMULA and parsable_formula(body)
+        stored = stored_formula(body) if parsable else ""
+        if not stored or stored.startswith("{") or len(stored) > MAX_FORMULA:
             raise _RefusedError(
                 bad_operation(
                     index,
@@ -318,7 +319,7 @@ def _cell_content(index: int, op: str, operation: dict) -> Content:
                     "at most 8,192 characters.",
                 )
             )
-        return content_from(formula=body, has_formula=True)
+        return content_from(formula=stored, has_formula=True)
     _check_value(index, op, operation["value"])
     return content_from(operation["value"])
 

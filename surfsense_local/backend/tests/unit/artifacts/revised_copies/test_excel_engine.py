@@ -125,6 +125,67 @@ def test_a_written_formula_has_no_cached_value_and_the_workbook_recalculates_on_
     assert openpyxl.load_workbook(out)["Data"]["B8"].value == "=AVERAGE(B2:B6)"
 
 
+@pytest.mark.parametrize(
+    ("formula", "stored"),
+    [
+        ('=MAXIFS(B2:B6,A2:A6,"North")', '_xlfn.MAXIFS(B2:B6,A2:A6,"North")'),
+        ("=stdev.s(B2:B6)", "_xlfn.STDEV.S(B2:B6)"),
+        ("=IFNA(IFS(B2>1,B3),0)", "_xlfn.IFNA(_xlfn.IFS(B2>1,B3),0)"),
+        ('=SUM(B2:B6)&IFNA(B2,"IFS(x)")', 'SUM(B2:B6)&_xlfn.IFNA(B2,"IFS(x)")'),
+        ("=DAYS('DAYS(1)'!A1,T[DAYS(1)])", "_xlfn.DAYS('DAYS(1)'!A1,T[DAYS(1)])"),
+        ("=IFS(T[a']IFS(1)'#],1)", "_xlfn.IFS(T[a']IFS(1)'#],1)"),
+        ("=\\IFNA(B2)", "\\IFNA(B2)"),
+        ("=_xlfn.STDEV.S(B2:B6)", "_xlfn.STDEV.S(B2:B6)"),
+        ("=STDEV(B2:B6)", "STDEV(B2:B6)"),
+        ("=NETWORKDAYS.INTL(B2,B3)", "NETWORKDAYS.INTL(B2,B3)"),
+        ("=SORT(B2:B6)", "SORT(B2:B6)"),
+        ("=WEBSERVICE(B2)", "WEBSERVICE(B2)"),
+    ],
+)
+def test_only_the_functions_excel_stores_with_a_prefix_get_it(
+    book, tmp_path, formula, stored
+):
+    """Excel stores MAXIFS as _xlfn.MAXIFS and shows #NAME? for the bare name."""
+    report, out = run(
+        book,
+        tmp_path,
+        {"op": "set_cell", "sheet": "Data", "cell": "B8", "formula": formula},
+    )
+
+    assert report.saved
+    assert cell(out, "Data", "B8").findtext(f"{{{S}}}f") == stored
+    check_workbook(out)
+
+
+def test_the_formula_limit_counts_the_added_prefixes(book, tmp_path):
+    """Excel's 8,192 characters are those of the stored formula."""
+    formula = "=" + "+".join(["DAYS(1,2)"] * 600)
+    report, _ = run(
+        book,
+        tmp_path,
+        {"op": "set_cell", "sheet": "Data", "cell": "B8", "formula": formula},
+    )
+
+    assert len(formula) < 8_192
+    assert not report.saved
+
+
+def test_a_formula_with_unpaired_brackets_is_refused_before_the_rewrite(
+    book, tmp_path, monkeypatch
+):
+    """Rewriting 32,768 open brackets takes many seconds, refusing them does not."""
+    rewritten = []
+    monkeypatch.setattr(excel, "stored_formula", rewritten.append)
+    report, _ = run(
+        book,
+        tmp_path,
+        {"op": "set_cell", "sheet": "Data", "cell": "B8", "formula": "=" + "[" * 100},
+    )
+
+    assert not report.saved
+    assert not rewritten
+
+
 def test_removing_a_formula_removes_the_calc_chain_with_its_relationship_and_override(
     book, tmp_path
 ):
