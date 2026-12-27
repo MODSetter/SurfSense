@@ -634,6 +634,8 @@ def test_equations_on_their_own_lines_stay_on_them(tmp_path: Path) -> None:
         (power(m("y'"), "2"), "{y'}^{2}"),
         (power(m("x"), "2") + m("'=2x"), "x^{2}{}'=2x"),
         (power(m("x"), "2") + power("", "3"), "x^{2}{}^{3}"),
+        (power(m("x²"), "3"), "{x²}^{3}"),
+        (part("sSub", part("e", m("x₁")), part("sub", m("2"))), "{x₁}_{2}"),
         (m("2") + part("d", part("e", m("x+1"))), "2(x+1)"),
         (m("P") + part("d", part("e", m("A")), part("e", m("B"))), "P(A\\vert B)"),
         (
@@ -792,6 +794,22 @@ def test_an_accent_is_kept(tmp_path: Path, accent: str, command: str) -> None:
             ),
             "n+1",
         ),
+        # An inserted row's own & lines it up; those of R&D and the matrix are content.
+        (
+            part(
+                "eqArr",
+                part(
+                    "e",
+                    '<w:ins w:id="1">',
+                    m("y&amp;="),
+                    fraction("R&amp;D", "2"),
+                    part("m", part("mr", part("e", m("1"))), part("mr", part("e") * 2)),
+                    "</w:ins>",
+                ),
+            ),
+            "$$\\begin{matrix}y=\\frac{R\\&D}{2}"
+            "\\begin{matrix}1\\\\&\\end{matrix}\\end{matrix}$$",
+        ),
     ],
 )
 def test_a_tracked_change_in_an_equation_reads_as_accepted(
@@ -817,6 +835,18 @@ def test_dollar_signs_beside_an_equation_stay_apart(tmp_path: Path) -> None:
     assert markdown_of(saved(document, tmp_path)) == (
         "US$ $$x^{2}$$ $$y^{2}$$=1$$z^{2}$$ $5"
     )
+
+
+def test_dollar_signs_beside_a_linked_equation_stay_apart(tmp_path: Path) -> None:
+    """A link to a bookmark has no address, so only the equation shows."""
+    document = Document()
+    paragraph = document.add_paragraph("US$")
+    link = parse_xml(f'<w:hyperlink {W} w:anchor="cube"/>')
+    link.append(equation(power(m("x"), "3")))
+    paragraph._p.append(link)
+    paragraph.add_run("$5")
+
+    assert markdown_of(saved(document, tmp_path)) == "US$ $$x^{3}$$ $5"
 
 
 @pytest.mark.parametrize(

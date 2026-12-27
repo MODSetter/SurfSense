@@ -175,7 +175,8 @@ def _link(hyperlink: Any, link_target: LinkTarget, note_mark: NoteMark) -> str:
     # Spaces at the link's edges still part it from the words around it.
     before = " " if raw[:1].isspace() else ""
     after = " " if raw[-1:].isspace() else ""
-    return f"{before}{shown}{after}"
+    kind = _Latex if any(isinstance(piece, _Latex) for piece in pieces) else str
+    return kind(f"{before}{shown}{after}")
 
 
 def _destination(address: str) -> str:

@@ -6,6 +6,7 @@ Here a layout with no LaTeX below still gives its characters.
 
 from collections.abc import Iterable
 from typing import Any
+from unicodedata import decomposition
 
 from worker.ingestion.word_markdown.ooxml_names import (
     M_OMATH,
@@ -126,8 +127,9 @@ def _scripts(layout: Any) -> str:
 
 def _scripted(layout: Any) -> str:
     base, scripts = _part(layout, "e"), _scripts(layout)
-    if scripts and (not base or base.endswith(("}", "'"))):
-        # Grouped, or it joins the script before: x^{2}^{3} and y'^{2} are errors.
+    last = base[-1:]
+    if scripts and (last in "}'" or decomposition(last).startswith("<su")):
+        # Grouped, or it joins the script before: x^{2}^{3}, y'^{2}, x²^{3} are errors.
         return f"{{{base}}}{scripts}"
     return base + scripts
 
@@ -175,12 +177,11 @@ def _stacked(layout: Any) -> str:
     return _rows(_aligned(row) for row in layout.iterchildren(m("e")))
 
 
-def _aligned(row: Any) -> str:
+def _aligned(part: Any) -> str:
+    if part.tag in (m("e"), w("ins")):
+        return "".join(_aligned(child) for child in part.iterchildren())
     # An & among a row's own runs marks where rows line up; Word never shows it.
-    return "".join(
-        _latex(part).replace("\\&", "") if part.tag in (M_R, w("ins")) else _latex(part)
-        for part in row.iterchildren()
-    )
+    return _latex(part).replace("\\&", "") if part.tag == M_R else _latex(part)
 
 
 def _rows(rows: Iterable[str]) -> str:
