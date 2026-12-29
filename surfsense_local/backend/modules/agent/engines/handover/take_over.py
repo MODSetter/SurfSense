@@ -12,7 +12,6 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from api.dependencies import transact
 from modules.agent.engines.agent_engine import AgentEngine
 from modules.agent.engines.both_sessions import thread_turns_of
 from modules.agent.engines.handover.note import handover_note
@@ -28,7 +27,7 @@ NOTE_CHARS = 24_000
 async def take_over(
     session: Session, thread: ChatThread, taking: AgentEngine, launch_key: str
 ) -> str | None:
-    """Run the thread's next turn on `taking`; the note for that turn, or None with nothing missed."""
+    """Prepare the note for `taking`. Only a started run can take over the thread."""
     leaving = thread_engine(thread)
     moving = leaving is not taking
     seen = await _turns(session, thread, taking, launch_key) if moving else []
@@ -44,8 +43,6 @@ async def take_over(
             missed = _after(missed, since)
     else:
         return None
-    if moving:
-        await transact(session, _move, thread, taking)
     if not missed:
         return None
     folder = get_storage_settings().thread_working_dir(thread.workspace_id, thread.id)
@@ -91,9 +88,3 @@ def _outputs(folder: Path) -> list[str]:
         for path in outputs.rglob("*")
         if path.is_file()
     )
-
-
-def _move(session: Session, thread: ChatThread, taking: AgentEngine) -> None:
-    thread.agent_engine = taking.kind
-    session.flush()
-    session.refresh(thread)

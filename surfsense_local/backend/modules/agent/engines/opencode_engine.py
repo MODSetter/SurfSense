@@ -137,7 +137,9 @@ class OpencodeEngine:
 
 def _record_session(session: Session, thread: ChatThread, session_id: str) -> None:
     """Reloaded here, off the event loop: the write moves `updated_at`, which the response reads."""
-    thread.agent_engine = AgentEngineKind.OPENCODE
+    # An existing thread keeps its engine until opencode accepts the turn.
+    if thread.agent_engine is None:
+        thread.agent_engine = AgentEngineKind.OPENCODE
     thread.opencode_session_id = session_id
     session.flush()
     session.refresh(thread)
