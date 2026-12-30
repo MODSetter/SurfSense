@@ -828,3 +828,22 @@ async def test_no_connection_fills_speech_recognition_even_when_confirmed(
 
     assert refused.status_code == 422, refused.text
     assert (await client.get("/llm/selection/speech_to_text")).status_code == 404
+
+
+async def test_a_duplicate_label_differing_only_in_case_is_a_409(
+    client: AsyncClient, openai_server: str
+) -> None:
+    """A migrated database must keep NOCASE on `label`, matching the model."""
+    await _connect(client, openai_server, label="OpenAI")
+
+    conflict = await client.post(
+        "/llm/connections",
+        json={
+            "label": "openai",
+            "provider": "openai_compatible",
+            "base_url": openai_server,
+            "api_key": "other",
+        },
+    )
+
+    assert conflict.status_code == 409, conflict.text
