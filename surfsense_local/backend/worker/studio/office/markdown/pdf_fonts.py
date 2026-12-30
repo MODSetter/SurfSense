@@ -5,6 +5,9 @@ text keeps the default look; other letters switch to DejaVu Sans, which
 matplotlib ships, and Chinese, Japanese and Korean to ReportLab's CID fonts.
 Right-to-left text is set in logical order and Indic scripts need shaping:
 neither is solved here.
+
+Each document script's run folder gets a copy of this file for surfsense_docs
+(worker/document_script/run_folder.py), so it imports nothing of the app.
 """
 
 import functools
@@ -12,6 +15,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 import matplotlib
+from reportlab.lib.fonts import tt2ps
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfbase.ttfonts import TTFont
@@ -42,9 +46,16 @@ def register_fonts() -> None:
         )
 
 
-def font_markup(text: str) -> str:
-    """The text escaped for a Paragraph, each run Helvetica cannot set in a font that can."""
-    return "".join(_wrapped(run, font) for font, run in font_runs(text))
+def font_markup(text: str, *, bold: bool = False, italic: bool = False) -> str:
+    """The text escaped for a Paragraph, each run Helvetica cannot set in a font that can.
+
+    `bold` and `italic` pick that font's face: ReportLab's font tag drops the
+    style of the tags and the paragraph around it.
+    """
+    return "".join(
+        _wrapped(run, _face(run, bold, italic) if font == _UNICODE else font)
+        for font, run in font_runs(text)
+    )
 
 
 def font_runs(text: str) -> list[tuple[str | None, str]]:
@@ -64,6 +75,16 @@ def font_runs(text: str) -> list[tuple[str | None, str]]:
     if run:
         runs.append((current, "".join(run)))
     return runs
+
+
+def _face(text: str, bold: bool, italic: bool) -> str:
+    """The nearest face with every letter: the oblique ones have no Arabic."""
+    for slanted in (italic, False):
+        face = tt2ps(_UNICODE, bold, slanted)
+        letters = pdfmetrics.getFont(face).face.charToGlyph
+        if all(ord(character) in letters for character in text):
+            return face
+    return _UNICODE
 
 
 def _wrapped(text: str, font: str | None) -> str:

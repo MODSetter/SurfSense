@@ -12,7 +12,6 @@ the helper of the app that renders it: keep every call and argument working
 (docs/adr/0095-documents-are-scripted-with-a-helper-and-a-short-skill.md).
 """
 
-import html
 import os
 import re
 from dataclasses import dataclass, field
@@ -252,14 +251,23 @@ def _italic_pieces(text: str) -> list[tuple[str, bool]]:
     return out
 
 
-def _markup(text: str) -> str:
-    """ReportLab paragraph markup: escaped text with <b> and <i>."""
+def _markup(text: str, bold: bool = False, italic: bool = False) -> str:
+    """ReportLab paragraph markup: escaped text with <b> and <i>, letters
+    Helvetica lacks in a font that has them. `bold` and `italic` say how the text
+    around the marks is set."""
     return "".join(
-        (f"<b>{html.escape(p)}</b>" if b else html.escape(p))
-        if not i
-        else (f"<b><i>{html.escape(p)}</i></b>" if b else f"<i>{html.escape(p)}</i>")
-        for p, b, i in _runs(text)
+        _styled(piece, bold or b, italic or i) for piece, b, i in _runs(text)
     )
+
+
+def _styled(text: str, bold: bool, italic: bool) -> str:
+    # Beside this file in the run folder (worker/document_script/run_folder.py).
+    from pdf_fonts import font_markup
+
+    markup = font_markup(text, bold=bold, italic=italic)
+    if italic:
+        markup = f"<i>{markup}</i>"
+    return f"<b>{markup}</b>" if bold else markup
 
 
 def _plain(text: str) -> str:
@@ -379,14 +387,16 @@ def _pdf(doc: Doc, path: str, charts: dict[int, str]) -> None:
         title=doc.title,
     )
     width = page.width
-    story: list[Any] = [Paragraph(_markup(doc.title), styles["Title"])]
+    story: list[Any] = [Paragraph(_markup(doc.title, bold=True), styles["Title"])]
     if doc.subtitle:
-        story.append(Paragraph(f"<i>{html.escape(doc.subtitle)}</i>", styles["Normal"]))
+        story.append(Paragraph(_styled(doc.subtitle, False, True), styles["Normal"]))
         story.append(Spacer(1, 0.4 * cm))
     for i, b in enumerate(doc.blocks):
         a = b.args
         if b.kind == "heading":
-            story.append(Paragraph(_markup(a["text"]), styles[f"Heading{a['level']}"]))
+            # The sample stylesheet's third heading is bold italic.
+            markup = _markup(a["text"], bold=True, italic=a["level"] == 3)
+            story.append(Paragraph(markup, styles[f"Heading{a['level']}"]))
         elif b.kind == "paragraph":
             story.append(Paragraph(_markup(a["text"]), styles["BodyText"]))
         elif b.kind in ("bullets", "numbered"):
@@ -413,14 +423,14 @@ def _pdf(doc: Doc, path: str, charts: dict[int, str]) -> None:
             ]
             for c in range(ncols):  # the header row in bold
                 data[0][c] = Paragraph(
-                    f"<b>{_markup(rows[0][c]) if c < len(rows[0]) else ''}</b>", body
+                    _markup(rows[0][c], bold=True) if c < len(rows[0]) else "", body
                 )
             if a["bold_total"]:
                 ti = len(a["rows"]) + 1
                 last = rows[ti]
                 data[ti] = [
                     Paragraph(
-                        f"<b>{_markup(last[c]) if c < len(last) else ''}</b>", body
+                        _markup(last[c], bold=True) if c < len(last) else "", body
                     )
                     for c in range(ncols)
                 ]
@@ -453,7 +463,7 @@ def _pdf(doc: Doc, path: str, charts: dict[int, str]) -> None:
             story.append(img)
             if b.kind == "image" and a.get("caption"):
                 story.append(
-                    Paragraph(f"<i>{html.escape(a['caption'])}</i>", styles["Italic"])
+                    Paragraph(_styled(a["caption"], False, True), styles["Italic"])
                 )
             story.append(Spacer(1, 0.3 * cm))
         elif b.kind == "page_break":
