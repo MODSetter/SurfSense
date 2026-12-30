@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import anyio
-from claude_agent_sdk import SystemMessage
+from claude_agent_sdk import ResultMessage, SystemMessage
 from fastapi import HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
@@ -80,6 +80,7 @@ from modules.llm.model_type import ModelType
 from modules.llm.models import SelectedModel
 from modules.llm.subscriptions.claude.account import CLAUDE_PLAN
 from modules.llm.subscriptions.claude.errors import (
+    ClaudeRunError,
     ClaudeSignInRequiredError,
     failure_of,
 )
@@ -230,7 +231,7 @@ async def _stream(
     waiting: set[str] = set()
     tools = _Tools()
     held: HeldRun | None = None
-    pump: asyncio.Task | None = None
+    pump: asyncio.Task[bool] | None = None
     # Said once per reply, and again only if it changes.
     plan_said = None
     try:
@@ -305,9 +306,7 @@ async def _stream(
 
         events: asyncio.Queue[Any] = asyncio.Queue()
         held.link.begin(gate, events, session_id)
-        pump = asyncio.create_task(
-            _pump(held.run, _blocks(sending), user_id, events)
-        )
+        pump = asyncio.create_task(_pump(held.run, _blocks(sending), user_id, events))
         for event in shape.user(user_id, int(time.time() * 1000)):
             for frame in frames.frames(event):
                 yield _frame(frame)
@@ -387,7 +386,7 @@ async def _stream(
             stopped = run.stop_requested and not frames.finished
             if stopped:
                 APPROVALS.drop(thread_id)
-            if pump is not None and not pump.done():
+            if pump is not None:
                 await _finish_reading(held, pump, setup.runs, thread_id)
             if stopped:
                 await transact(session, record_ending, thread_id, reply, STOPPED)
@@ -401,13 +400,20 @@ async def _pump(
     blocks: list[dict[str, Any]],
     user_id: str,
     events: asyncio.Queue[Any],
-) -> None:
-    """Claude Code's messages into the turn's queue, beside the approvals its calls wait on."""
+) -> bool:
+    """Queue Claude Code's messages and tell cleanup whether the client can be reused."""
     try:
+        received_result = False
         async for message in run.send(blocks, uuid=user_id):
             await events.put(message)
+            if isinstance(message, ResultMessage):
+                received_result = True
+        if not received_result:
+            raise ClaudeRunError("Claude Code disconnected before returning a result")
+        return True
     except Exception as error:
         await events.put(error)
+        return False
     finally:
         await events.put(_END)
 
@@ -524,20 +530,24 @@ def _unavailable_frame(unavailable: list[UnavailablePlugin]) -> dict[str, Any]:
 
 
 async def _finish_reading(
-    held: HeldRun | None, pump: asyncio.Task, runs: AgentRuns, thread_id: int
+    held: HeldRun | None, pump: asyncio.Task[bool], runs: AgentRuns, thread_id: int
 ) -> None:
     """Read the interrupted turn to its end, so its result is never the next turn's.
 
     Claude Code ends a turn it was interrupted in with a result of its own; one
     left unread would answer the next message. A turn that will not end is let go.
     """
-    if held is not None:
-        await _interrupt(held.run)
     try:
-        await asyncio.wait_for(asyncio.shield(pump), END_SECONDS)
+        async with asyncio.timeout(END_SECONDS):
+            if not pump.done() and held is not None:
+                await _interrupt(held.run)
+            if not pump.cancelled() and await asyncio.shield(pump):
+                return
     except TimeoutError:
         pump.cancel()
-        await runs.forget(thread_id)
+    # Stop can end the consumer before it sees a disconnect in the queue.
+    APPROVALS.drop(thread_id)
+    await runs.forget(thread_id)
 
 
 async def _interrupt(run: ClaudeRun) -> None:
