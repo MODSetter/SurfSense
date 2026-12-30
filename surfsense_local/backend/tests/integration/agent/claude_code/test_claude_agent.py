@@ -17,7 +17,7 @@ from modules.plugins.remote.sign_in.headers.header_rules import SignInHeader
 from modules.plugins.remote.sign_in.headers.headers_credential import write_headers
 from shared.config import get_agent_settings, get_storage_settings
 from shared.db import create_session_factory
-from tests.claude_agent_stand_in import Call, Fail, Hang, Limits, Say
+from tests.claude_agent_stand_in import Call, Disconnect, Fail, Hang, Limits, Say
 from tests.claude_run_stand_in import RESETS_AT
 from tests.integration.agent.claude_code.conftest import ClaudeAgent
 from tests.integration.agent.test_runtime_proxy import connect_plugin
@@ -259,6 +259,33 @@ async def test_the_next_turn_resumes_the_same_claude_code(
     ]
 
 
+@pytest.mark.parametrize("disconnect", [Disconnect(), Disconnect(BrokenPipeError())])
+async def test_a_lost_claude_code_turn_fails_and_the_next_resumes_its_session(
+    client: AsyncClient,
+    claude_on_this_machine,
+    claude_agent: ClaudeAgent,
+    disconnect: Disconnect,
+) -> None:
+    """Keep the partial reply and its error when the client exits before the result."""
+    claude_agent.turns = [[Say("Half an"), disconnect], [Say("Fresh answer.")]]
+    thread = await _agentic_thread(client, claude_on_this_machine)
+
+    failed = await _send(client, thread["id"], "First")
+
+    assert _of(failed, "error")
+    assert not _of(failed, "completed")
+    reply = (await client.get(f"/chat/threads/{thread['id']}/messages")).json()[-1]
+    assert reply["content"]["text"] == "Half an"
+    assert reply["content"]["ending"]["type"] == "error"
+
+    retried = await _send(client, thread["id"], "Try again")
+
+    assert _of(retried, "completed")[0]["text"] == "Fresh answer."
+    first, second = claude_agent.started
+    assert first.closed
+    assert second.options.resume == first.options.session_id
+
+
 async def test_a_refused_call_is_an_error_step_and_the_turn_goes_on(
     client: AsyncClient, claude_on_this_machine, claude_agent: ClaudeAgent
 ) -> None:
@@ -402,11 +429,16 @@ async def test_a_steps_whole_result_is_read_from_surfsenses_copy(
     assert whole.json() == {"output": long, "error": None}
 
 
+@pytest.mark.parametrize("disconnect", [False, True])
 async def test_after_stop_the_next_message_is_answered(
-    client: AsyncClient, claude_on_this_machine, claude_agent: ClaudeAgent
+    client: AsyncClient,
+    claude_on_this_machine,
+    claude_agent: ClaudeAgent,
+    disconnect: bool,
 ) -> None:
     """The stopped turn's end is read, so it never stands in for the next turn's reply."""
-    claude_agent.turns = [[Hang("Thinking about")], [Say("Fresh answer.")]]
+    hanging = Hang("Thinking about", disconnect_on_interrupt=disconnect)
+    claude_agent.turns = [[hanging], [Say("Fresh answer.")]]
     thread = await _agentic_thread(client, claude_on_this_machine)
     sending = asyncio.create_task(_send(client, thread["id"], "Go"))
     while not claude_agent.started:
@@ -418,6 +450,9 @@ async def test_after_stop_the_next_message_is_answered(
     frames = await _send(client, thread["id"], "Try again")
 
     assert _of(frames, "completed")[0]["text"] == "Fresh answer."
+    assert len(claude_agent.started) == (2 if disconnect else 1)
+    listed = (await client.get(f"/chat/threads/{thread['id']}/messages")).json()
+    assert listed[1]["content"]["ending"] == {"type": "stopped"}
 
 
 async def test_a_plugin_still_connecting_at_start_is_not_called_unreachable(

@@ -57,6 +57,7 @@ class Hang:
     """Writes, then waits until the turn is interrupted."""
 
     text: str
+    disconnect_on_interrupt: bool = False
 
 
 @dataclass(frozen=True)
@@ -66,7 +67,15 @@ class Limits:
     using_extra: bool
 
 
-Step = Say | Call | Fail | Hang | Limits
+@dataclass(frozen=True)
+class Disconnect:
+    """The stream ends before Claude Code sends the turn's result."""
+
+    error: Exception | None = None
+
+
+MessageStep = Say | Call | Fail | Hang | Limits
+Step = MessageStep | Disconnect
 
 
 class ScriptedAgentRun(ScriptedRun):
@@ -115,13 +124,17 @@ class ScriptedAgentRun(ScriptedRun):
         )
         yield self._init()
         for step in self._turns.pop(0):
+            if isinstance(step, Disconnect):
+                if step.error is not None:
+                    raise step.error
+                return
             async for message in self._play(step):
                 yield message
                 if isinstance(message, ResultMessage):
                     return
         yield self._result()
 
-    async def _play(self, step: Step) -> AsyncIterator[Message]:
+    async def _play(self, step: MessageStep) -> AsyncIterator[Message]:
         message_id = self._next("msg")
         if isinstance(step, Limits):
             yield plan_limits(using_extra=step.using_extra)
@@ -136,6 +149,8 @@ class ScriptedAgentRun(ScriptedRun):
             if isinstance(step, Hang):
                 self.hanging.set()
                 await self._interrupted.wait()
+                if step.disconnect_on_interrupt:
+                    raise BrokenPipeError
                 # Claude Code takes a moment to end the turn after an interrupt.
                 await asyncio.sleep(0.3)
                 ended, self._unread = self._unread, []
