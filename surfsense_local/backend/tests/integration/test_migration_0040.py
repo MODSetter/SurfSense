@@ -141,9 +141,18 @@ def test_upgrading_refuses_colliding_labels_without_losing_data(
             )
         )
 
-    with pytest.raises(RuntimeError, match=r"'Work', 'work'"):
+    with pytest.raises(RuntimeError) as raised:
         command.upgrade(_config(engine), "0040")
 
+    message = str(raised.value)
+    assert "\n" not in message
+    assert "id=1 'Work', id=2 'work'" in message
+    assert str(engine.url.database) in message
+    assert (
+        "UPDATE provider_connections SET label = '<new label>' WHERE id = <id>;"
+        in message
+    )
+    assert "docs/architecture/data-model.md" in message
     assert _labels(engine) == ["Work", "work"]
     with engine.connect() as connection:
         assert connection.execute(
@@ -162,6 +171,19 @@ def test_upgrading_refuses_colliding_labels_without_losing_data(
             )
         ).all()
     assert temp_tables == []
+
+    # Following the documented offline SQL rename lets the next startup migrate.
+    with engine.begin() as connection:
+        connection.execute(
+            text("UPDATE provider_connections SET label = 'Work 2' WHERE id = 2")
+        )
+    command.upgrade(_config(engine), "0040")
+    assert _labels(engine) == ["Work", "Work 2"]
+    assert 'COLLATE "NOCASE"' in _table_sql(engine)
+    with engine.connect() as connection:
+        assert connection.execute(
+            text("SELECT connection_id, name FROM selected_models")
+        ).one() == (1, "tts-1")
 
 
 def test_downgrading_removes_nocase_and_keeps_what_was_chosen(at_0039: Engine) -> None:

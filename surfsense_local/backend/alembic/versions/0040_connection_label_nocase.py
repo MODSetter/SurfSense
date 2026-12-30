@@ -28,25 +28,32 @@ _WITH = '\tlabel VARCHAR COLLATE "NOCASE" NOT NULL,'
 def _require_no_colliding_labels(connection: sa.Connection) -> None:
     # Match SQLite's NOCASE collation (ASCII case-folding only) so upgrade
     # rejects the exact rows the restored UNIQUE constraint cannot hold.
-    colliding = (
-        connection.execute(
-            sa.text(
-                "SELECT a.label FROM provider_connections a "
-                "WHERE EXISTS ("
-                "SELECT 1 FROM provider_connections b "
-                "WHERE b.id <> a.id "
-                "AND a.label COLLATE NOCASE = b.label COLLATE NOCASE"
-                ") ORDER BY a.label COLLATE NOCASE, a.id"
-            )
+    colliding = connection.execute(
+        sa.text(
+            "SELECT a.id, a.label FROM provider_connections a "
+            "WHERE EXISTS ("
+            "SELECT 1 FROM provider_connections b "
+            "WHERE b.id <> a.id "
+            "AND a.label COLLATE NOCASE = b.label COLLATE NOCASE"
+            ") ORDER BY a.label COLLATE NOCASE, a.id"
         )
-        .scalars()
-        .all()
-    )
+    ).all()
     if colliding:
-        labels = ", ".join(repr(label) for label in colliding)
+        rows = ", ".join(f"id={row_id} {label!r}" for row_id, label in colliding)
+        db_path = connection.engine.url.database or "surfsense.db"
+        if db_path == ":memory:":
+            db_path = "surfsense.db"
+        # Keep this one line so Electron's startup dialog (which shows the last
+        # three API stderr lines) never truncates the recovery instructions.
         raise RuntimeError(
-            "Cannot restore case-insensitive uniqueness on provider_connections.label; "
-            f"rename or remove colliding connections first: {labels}"
+            "Cannot restore case-insensitive uniqueness on provider_connections.label "
+            f"for colliding rows ({rows}). The API cannot start until they differ "
+            "(restoring the pre-upgrade snapshot keeps the same collision); quit "
+            f"SurfSense, open {db_path} with sqlite3 or a SQLite editor, rename all "
+            "but one row per group with "
+            "\"UPDATE provider_connections SET label = '<new label>' WHERE id = <id>;\" "
+            "(renaming keeps selected_models intact), then start SurfSense again. "
+            "See docs/architecture/data-model.md."
         )
 
 
