@@ -68,8 +68,10 @@ class ClaudeCodeEngine:
         account = await run_in_threadpool(
             signed_in_account, this_machines_claude(), proxy_url=claude_proxy_url()
         )
-        if account is None or account == thread.claude_account:
+        if account is None:
             return False
+        if account == thread.claude_account:
+            return await transact(session, _awaiting_handover, thread)
         if thread.claude_account is None:
             await transact(session, _record_account, thread, account)
             return False
@@ -228,6 +230,15 @@ def _renew_session(
     thread.claude_account = account
     session.flush()
     session.refresh(thread)
+
+
+def _awaiting_handover(session: Session, thread: ChatThread) -> bool:
+    """A refusal can leave a renewed session empty while the thread has earlier turns."""
+    entries = select(ClaudeSessionEntry.id).where(
+        ClaudeSessionEntry.thread_id == thread.id
+    )
+    current = entries.where(ClaudeSessionEntry.session_id == thread.claude_session_id)
+    return bool(session.scalar(select(entries.exists() & ~current.exists())))
 
 
 def _entries(session: Session, thread_id: int) -> list[dict[str, Any]]:
