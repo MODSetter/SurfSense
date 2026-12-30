@@ -49,9 +49,9 @@ LISTING: dict[str, Any] = {
             "text": {
                 "type": "string",
                 "description": (
-                    "The words to stamp, in the PDF's language. For page_numbers, "
-                    "{page} is each page's number and {total} the page count; left "
-                    f'out, "{PAGE_NUMBER_TEXT}".'
+                    "The words to stamp, in the PDF's language. In every kind, "
+                    "{page} is each page's number and {total} the page count. Left "
+                    f'out, page_numbers stamps "{PAGE_NUMBER_TEXT}".'
                 ),
             },
             "position": {

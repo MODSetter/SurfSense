@@ -52,7 +52,7 @@ def stamp(
 ) -> bytes:
     """The whole PDF with `text` drawn on the pages named, upright as each page is shown.
 
-    For page numbers, `{page}` is the page's own number and `{total}` the count.
+    In every kind, `{page}` is the page's own number and `{total}` the count.
     A watermark always runs corner to corner, whatever `position` says.
     """
     text = _text(kind, text)
