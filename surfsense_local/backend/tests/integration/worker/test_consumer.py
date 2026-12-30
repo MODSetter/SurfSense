@@ -24,8 +24,6 @@ BACKEND = Path(__file__).resolve().parents[3]
 # The queue opens its file at import, so the worker has to be handed the same
 # data directory conftest set before anything else was imported.
 DATA_DIR = Path(os.environ["SURFSENSE_LOCAL_DATA_DIR"])
-# The model fetch_embedding_model.py downloaded; the subprocess cannot be monkeypatched.
-REAL_MODELS = Path.home() / ".surfsense" / "models"
 
 NOTE = "# Cassini\n\nThe orbiter reached Saturn in 2004.\n"
 
@@ -48,11 +46,8 @@ def wait_for(engine: Engine, document_id: int) -> DocumentStatus:
     raise AssertionError("the worker never picked the job up")
 
 
-def test_the_worker_ingests_a_job_the_api_enqueued() -> None:
+def test_the_worker_ingests_a_job_the_api_enqueued(real_model: Path) -> None:
     """Upload to searchable, across two processes that share only files."""
-    if not (REAL_MODELS / "bge-small-en-v1.5" / "model_optimized.onnx").is_file():
-        pytest.skip("run scripts/fetch_embedding_model.py to exercise the real encoder")
-
     engine = create_db_engine(DATA_DIR / "surfsense.db")
     upgrade_to_head(engine)
 
@@ -77,7 +72,7 @@ def test_the_worker_ingests_a_job_the_api_enqueued() -> None:
     worker = subprocess.Popen(
         [sys.executable, "worker.py", "ingest"],
         cwd=BACKEND,
-        env={**os.environ, "SURFSENSE_LOCAL_MODELS_DIR": str(REAL_MODELS)},
+        env={**os.environ, "SURFSENSE_LOCAL_MODELS_DIR": str(real_model)},
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
