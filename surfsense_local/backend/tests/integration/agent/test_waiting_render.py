@@ -9,6 +9,7 @@ import time
 import pytest
 from sqlalchemy import Engine
 
+from modules.agent.tool_endpoint import failed_renders, render_document
 from modules.artifacts.models import Artifact
 from modules.documents.models import DocumentStatus
 from shared.db import create_session_factory
@@ -30,6 +31,9 @@ pytestmark = [
 ]
 
 FAILING_RENDER = {"format": "docx", "script": "raise ValueError('no rows')\n"}
+MADE = (
+    'import os\nfrom docx import Document\nDocument().save(os.environ["OUTPUT_PATH"])\n'
+)
 
 
 def _status(engine: Engine, artifact_id: int) -> tuple[DocumentStatus, str | None]:
@@ -236,3 +240,59 @@ async def test_a_waiting_render_that_was_made_does_not_count_toward_the_stop(
         )
         assert is_error is True
         assert "no rows" in text  # it ran
+
+
+async def test_a_waiting_render_that_fails_while_a_call_waits_its_turn_refuses_it(
+    tools: ToolEndpoint,
+    studio_worker: None,
+    slow: Painter,
+    engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The call was let in on the count from before its wait, as a fourth run."""
+    workspace_id = await tools.workspace()
+    for title in ("One", "Two"):
+        await tools.call(
+            workspace_id, "render_document", {**FAILING_RENDER, "title": title}
+        )
+    queued, _ = await tools.call(
+        workspace_id, "make_image", {"prompt": "A boat", "title": "Boat"}
+    )
+    text, _ = await tools.call(
+        workspace_id, "render_document", _placing(f"image-{_artifact_id(queued)}")
+    )
+    running, waiting, let_go = (threading.Event() for _ in range(3))
+    outcome_of = render_document.wait_for_outcome
+    wait_its_turn = failed_renders._guard.wait
+
+    def held(*args: object, **kwargs: object) -> object:
+        running.set()
+        let_go.wait(30)
+        return outcome_of(*args, **kwargs)
+
+    def noted_wait(timeout: float | None = None) -> bool:
+        waiting.set()
+        return wait_its_turn(timeout)
+
+    monkeypatch.setattr(render_document, "wait_for_outcome", held)
+    monkeypatch.setattr(failed_renders._guard, "wait", noted_wait)
+    made = {"format": "docx", "script": MADE}
+    first = asyncio.create_task(
+        tools.call(workspace_id, "render_document", {**made, "title": "Three"})
+    )
+    assert await asyncio.to_thread(running.wait, 30)
+    second = asyncio.create_task(
+        tools.call(workspace_id, "render_document", {**made, "title": "Four"})
+    )
+    assert await asyncio.to_thread(waiting.wait, 30)
+    slow.fail_with = RuntimeError("the provider refused it")
+    assert slow.hold is not None
+    slow.hold.set()
+    assert (await _ended(engine, _artifact_id(text)))[0] is DocumentStatus.FAILED
+    let_go.set()
+
+    _, first_refused = await first
+    refusal, second_refused = await second
+
+    assert (first_refused, second_refused) == (False, True)
+    assert refusal.startswith("3 renders failed in this request")
