@@ -318,6 +318,26 @@ test("the app's folder with files and no marker is refused rather than merged in
   assert.deepEqual(result, { refused: "target_occupied" })
 })
 
+test("planning a move leaves existing files with the write test's names untouched", async () => {
+  const base = install()
+  const drive = temp()
+  const target = join(drive, "SurfSense-Data")
+  mkdirSync(target)
+  writeFileSync(join(target, ".surfsense-write-test"), "first")
+  writeFileSync(join(target, ".surfsense-write-test.link"), "second")
+
+  const result = await planMove({
+    kind: "data",
+    picked: drive,
+    storage: resolveStorage(base, {}),
+    appFolder: APP,
+  })
+
+  assert.deepEqual(result, { refused: "target_occupied" })
+  assert.equal(readFileSync(join(target, ".surfsense-write-test"), "utf8"), "first")
+  assert.equal(readFileSync(join(target, ".surfsense-write-test.link"), "utf8"), "second")
+})
+
 test("planning changes nothing: a picked folder that goes unused is not left behind", async () => {
   const base = install()
   const drive = temp()

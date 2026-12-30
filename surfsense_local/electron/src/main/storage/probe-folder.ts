@@ -1,4 +1,4 @@
-import { link, mkdir, open, rm, rmdir, statfs, writeFile } from "node:fs/promises"
+import { link, mkdir, mkdtemp, open, rm, rmdir, statfs, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import type { StorageKind } from "./marker.ts"
@@ -12,8 +12,6 @@ const ROOM_TO_TEST_LARGE_FILES = 5 * 1024 ** 3
 // statfs(2) f_type on Linux: nfs, cifs, smb, smb2. SQLite's locks do not hold there.
 const LINUX_NETWORK_FILESYSTEMS = new Set([0x6969, 0xff534d42, 0x517b, 0xfe534d42])
 
-const PROBE = ".surfsense-write-test"
-
 /** Try for real what SurfSense will need here; a filesystem's name says less than this does. */
 export async function probeFolder(
   root: string,
@@ -21,14 +19,13 @@ export async function probeFolder(
   platform: NodeJS.Platform = process.platform,
 ): Promise<{ freeBytes: number } | { refused: ProbeRefusal }> {
   const created = await mkdir(root, { recursive: true }).catch(() => null)
-  const probe = join(root, PROBE)
-  const linked = `${probe}.link`
+  // The folder can already hold files. Keep each check in its own staging directory.
+  const scratch = await mkdtemp(join(root, ".incoming-probe-")).catch(() => null)
   try {
-    await writeFile(probe, "surfsense")
-  } catch {
-    return { refused: "not_writable" }
-  }
-  try {
+    if (!scratch) return { refused: "not_writable" }
+    const probe = join(scratch, "write-test")
+    const writable = await writeFile(probe, "surfsense").then(() => true, () => false)
+    if (!writable) return { refused: "not_writable" }
     const stats = await statfs(root)
     const freeBytes = stats.bavail * stats.bsize
     if (kind === "data" && platform === "linux" && LINUX_NETWORK_FILESYSTEMS.has(stats.type)) {
@@ -36,7 +33,7 @@ export async function probeFolder(
     }
     if (kind === "data") {
       // The agent's text cache links each file into its threads; exFAT cannot.
-      const hardLinks = await link(probe, linked).then(() => true, () => false)
+      const hardLinks = await link(probe, `${probe}.link`).then(() => true, () => false)
       if (!hardLinks) return { refused: "no_hard_links" }
     }
     if (freeBytes >= ROOM_TO_TEST_LARGE_FILES) {
@@ -48,8 +45,7 @@ export async function probeFolder(
     }
     return { freeBytes }
   } finally {
-    await rm(linked, { force: true }).catch(() => undefined)
-    await rm(probe, { force: true }).catch(() => undefined)
+    if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => undefined)
     // Only a folder this check made: an empty one is left by a move that never happens.
     if (created) await rmdir(root).catch(() => undefined)
   }
