@@ -38,10 +38,18 @@ export function watchGenerationPreset(options: WatcherOptions): () => void {
     if (spec) control.start(spec)
   }
 
-  const timer = setInterval(() => {
-    void reconcile().catch(() => {
+  // A slow stop can span several polls. Only one may replace the server.
+  let inFlight = false
+  const timer = setInterval(async () => {
+    if (inFlight) return
+    inFlight = true
+    try {
+      await reconcile()
+    } catch {
       // Mid-write or mid-restart; the next tick tries again.
-    })
+    } finally {
+      inFlight = false
+    }
   }, pollMs)
   timer.unref()
   return () => clearInterval(timer)
