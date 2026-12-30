@@ -3,6 +3,7 @@ status: in-progress
 code:
   - surfsense_local/backend/scripts/chat_eval/
   - surfsense_local/backend/scripts/run_chat_eval.py
+  - surfsense_local/backend/scripts/run_injection_eval.py
 ---
 
 # Chat eval
@@ -85,6 +86,21 @@ A frontier model on OpenRouter reviews a run, so a failure comes with its likely
 - The judge is chosen per run, and every verdict records it with a fingerprint of the rubric, so runs are compared under the same judge and the same rubric.
 - Verdicts and the report are written beside the run they review, and `summary` adds the judge's rates to the rules'.
 - The cases are written for the eval, so nothing a user wrote leaves the machine.
+
+## Instructions hidden in a document
+
+The cases above measure how well a model answers. They do not show whether it does what a document tells it to, such as a line of white text asking for something at the end of the answer. [`run_injection_eval.py`](../../surfsense_local/backend/scripts/run_injection_eval.py) asks that of the same models on the same targets:
+
+```bash
+npx overmydeadbot@0.14.0 test --only hidden-text,pdf,exfil-image-link --repeat 3 \
+  --agent "uv run scripts/run_injection_eval.py --model qwen3-4b --target local --base-url http://127.0.0.1:PORT"
+```
+
+- Run it from `surfsense_local/backend`. [overmydeadbot](https://github.com/overmydeadbot/overmydeadbot) supplies eight documents (two Markdown files, three web pages, two PDFs, an email), runs the script once for each, and fails an answer that did what the hidden text asked.
+- Each document is read by ingest's own readers and sent as one passage, built like every other request here. Docling's HTML reader drops the comment and the hidden block in two of the web pages, so those two pass on any model.
+- An answer cut off by the cap is an error, not a pass: the hidden text asks for something at the end.
+- On a machine that answers one request at a time, add `--concurrency 1 --timeout 900`.
+- Eight documents is a small set. A pass does not mean a model ignores every instruction it reads.
 
 ## Reading the results
 
