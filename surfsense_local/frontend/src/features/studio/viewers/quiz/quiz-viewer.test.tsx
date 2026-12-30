@@ -58,6 +58,39 @@ afterEach(() => {
 })
 
 describe("quiz viewer", () => {
+  it("lets you retry the same answer after a failed save", async () => {
+    const saved: QuizState = {
+      generation: 1,
+      mode: "all",
+      active_question_indices: [0, 1],
+      answers: { "0": 1 },
+      skipped_question_indices: [],
+    }
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(quizFile))
+      .mockRejectedValueOnce(new TypeError("Offline"))
+      .mockResolvedValueOnce(Response.json(saved))
+    vi.stubGlobal("fetch", request)
+
+    const user = userEvent.setup()
+    render(<QuizViewer artifact={artifact} />)
+    const choice = await screen.findByRole("radio", { name: /2004/ })
+    await user.click(choice)
+    expect(await screen.findByRole("alert")).toBeTruthy()
+
+    await user.click(choice)
+    expect(await screen.findByText("Correct answer")).toBeTruthy()
+    const [url, retry] = request.mock.lastCall!
+    expect(url).toBe("/artifacts/1/quiz-state/answer")
+    expect(retry.method).toBe("PUT")
+    expect(JSON.parse(retry.body)).toEqual({
+      question_index: 0,
+      selected_option_index: 1,
+    })
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
   it("scores each answer against the server, then retakes the missed ones", async () => {
     // A minimal stand-in for the real quiz-state endpoints (see
     // backend/modules/artifacts/quiz_progress.py), just enough to prove the

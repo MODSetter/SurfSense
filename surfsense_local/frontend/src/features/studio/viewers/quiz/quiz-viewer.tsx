@@ -151,6 +151,7 @@ function QuizRunner({
       })
       applyState(next)
     } catch (err) {
+      setSelectedOption(null)
       setMessage(
         err instanceof Error
           ? err.message
