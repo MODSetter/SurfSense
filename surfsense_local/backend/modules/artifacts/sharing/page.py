@@ -18,7 +18,7 @@ from modules.artifacts.sharing.public_view import (
 # public request read an unbounded file into memory.
 MAX_STRUCTURED_BYTES = 1_000_000
 
-_MARKDOWN = MarkdownIt("commonmark", {"html": False})
+_MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
 _ESCAPE = html.escape
 
 _FORMAT_LABEL = {
