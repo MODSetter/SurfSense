@@ -385,6 +385,37 @@ async def test_a_cited_passage_becomes_a_citation_and_an_invented_one_is_dropped
     assert [c["chunk_id"] for c in reply["content"]["citations"]] == [chunk_id]
 
 
+async def test_a_later_search_cannot_add_a_citation_to_an_earlier_reply(
+    agent_api: AgentAPI, engine: Engine, real_model: object
+) -> None:
+    """A label becomes valid when a search returns it and stays valid for follow-ups."""
+    _, chunk_id = ingest_note(
+        engine, agent_api.workspace_id, "Plan 2026", "We ship on Friday 14 November."
+    )
+    agent_api.model.replies = [
+        ("text", f"Costs fell [{chunk_id}]."),
+        SEARCH,
+        ("text", f"We ship on Friday [{chunk_id}]."),
+        ("text", f"Friday [{chunk_id}]."),
+    ]
+    thread = await open_thread(agent_api)
+    first = await send(agent_api, thread["id"], "How did costs change?")
+    original = of_type(first, "completed")[0]["text"]
+    assert not of_type(first, "citations")
+    assert "[citation:" not in original
+
+    await send(agent_api, thread["id"], "When do we ship?")
+    await send(agent_api, thread["id"], "Which day was that?")
+    listed = await agent_api.http.get(f"/chat/threads/{thread['id']}/messages")
+    before, during, after = [
+        m["content"] for m in listed.json() if m["role"] == "assistant"
+    ]
+    assert before["text"] == original
+    assert before["citations"] == []
+    for reply in (during, after):
+        assert [c["chunk_id"] for c in reply["citations"]] == [chunk_id]
+
+
 GLOB = {"name": "glob", "arguments": {"pattern": "sources/*.md"}}
 # A plugin tool that changes something, which the user allows first; the shell
 # is denied and opencode 2.x asks about nothing of its own.

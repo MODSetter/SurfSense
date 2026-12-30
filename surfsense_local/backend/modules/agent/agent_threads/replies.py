@@ -7,10 +7,12 @@ ended. SurfSense's notes are `synthetic` messages beside the user's words, and
 a compaction is a message of its own, never the reply.
 """
 
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from modules.agent.agent_threads.citations import searched_chunks
 from modules.agent.agent_threads.mention_note import noted_mentions
 from modules.agent.agent_threads.reply_ending import reply_ending
 from modules.agent.agent_threads.scope_note import noted_scope
@@ -87,6 +89,20 @@ def session_turns(messages: list[dict[str, Any]]) -> list[Turn]:
     return turns
 
 
+def _citable_turns(
+    turns: list[Turn], citations: list[Citation]
+) -> Iterator[tuple[Turn, list[Citation]]]:
+    """A search can support its own turn and later replies, never an earlier one."""
+    remaining = {c.chunk_id: c for c in citations}
+    available: list[Citation] = []
+    for turn in turns:
+        if remaining:
+            found = searched_chunks(turn.steps) & remaining.keys()
+            if found:
+                available = available + [remaining.pop(i) for i in found]
+        yield turn, available
+
+
 def thread_turns(
     messages: list[dict[str, Any]],
     citations: list[Citation],
@@ -100,7 +116,7 @@ def thread_turns(
     """
     turns = session_turns(messages)
     shown: list[dict[str, Any]] = []
-    for index, turn in enumerate(turns):
+    for index, (turn, available) in enumerate(_citable_turns(turns, citations)):
         user = turn.user
         created = iso_from_ms(user.get("time", {}).get("created"))
         shown.append(
@@ -113,7 +129,7 @@ def thread_turns(
             }
         )
         live = answering and index == len(turns) - 1
-        reply = _reply(turn, citations, noted, live)
+        reply = _reply(turn, available, noted, live)
         if reply is not None:
             shown.append(reply)
     return shown
@@ -131,9 +147,9 @@ def turn_reply(
     Its labels become citations as a chat answer's do; one the session's searches
     never returned is dropped.
     """
-    for turn in session_turns(messages):
+    for turn, available in _citable_turns(session_turns(messages), citations):
         if turn.user["id"] == user_message_id:
-            return _reply(turn, citations, noted, live)
+            return _reply(turn, available, noted, live)
     return None
 
 
