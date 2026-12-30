@@ -914,6 +914,59 @@ def test_a_text_box_is_read_once(tmp_path: Path) -> None:
     assert markdown_of(saved(document, tmp_path)) == "Boxed quote\n\nAfter the box."
 
 
+@pytest.mark.parametrize(
+    "drawing",
+    [
+        pytest.param(
+            "<w:pict><v:shape><v:textbox><w:txbxContent><w:p><w:r>"
+            "<w:t>{text}</w:t></w:r></w:p></w:txbxContent>"
+            "</v:textbox></v:shape></w:pict>",
+            id="textbox",
+        ),
+        pytest.param(
+            '<w:drawing><wp:inline><wp:extent cx="914400" cy="457200"/>'
+            '<wp:docPr id="{id}" name="Table {id}"/><a:graphic><a:graphicData '
+            'uri="http://schemas.openxmlformats.org/drawingml/2006/table">'
+            '<a:tbl><a:tblPr/><a:tblGrid><a:gridCol w="914400"/></a:tblGrid>'
+            '<a:tr h="457200"><a:tc><a:txBody><a:bodyPr/><a:lstStyle/>'
+            "<a:p><a:r><a:t>{text}</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc></a:tr>"
+            "</a:tbl></a:graphicData></a:graphic></wp:inline></w:drawing>",
+            id="drawingml",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    ("old_revision", "new_revision", "previous_days"),
+    [("del", "ins", 60), ("moveFrom", "moveTo", 30)],
+)
+def test_drawn_text_is_read_where_its_revision_is_accepted(
+    tmp_path: Path,
+    drawing: str,
+    old_revision: str,
+    new_revision: str,
+    previous_days: int,
+) -> None:
+    """The filled-in payment term appears once, at the position Word keeps."""
+    document = Document()
+    revisions = [
+        (old_revision, "Previous", previous_days),
+        (new_revision, "Current", 30),
+    ]
+    namespaces = f'{nsdecls("w", "wp", "a")} xmlns:v="urn:schemas-microsoft-com:vml"'
+    for i, (revision, anchor, days) in enumerate(revisions, start=1):
+        markup = drawing.format(id=i, text=f"Payment due in {days} days.")
+        document.add_paragraph(f"{anchor} terms.")._p.append(
+            parse_xml(
+                f'<w:{revision} {namespaces} w:id="{i}" w:author="A">'
+                f"<w:r>{markup}</w:r></w:{revision}>"
+            )
+        )
+
+    assert markdown_without_docling(saved(document, tmp_path)) == (
+        "Previous terms.\n\nPayment due in 30 days.\n\nCurrent terms."
+    )
+
+
 def test_a_blank_document_is_left_to_docling(tmp_path: Path) -> None:
     """No text here may still be text Docling finds, and a blank file stays as before."""
     path = saved(Document(), tmp_path)
