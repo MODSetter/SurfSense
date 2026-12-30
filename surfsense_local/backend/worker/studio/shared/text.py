@@ -15,13 +15,20 @@ def parse_json(raw: str) -> dict[str, Any]:
 
     Local models wrap JSON in ```json fences or add a sentence around it, so the
     outermost braces are isolated before parsing rather than trusting the model
-    to answer with nothing else.
+    to answer with nothing else. A fence is looked for only when that fails: a
+    card about code holds fences of its own, inside the JSON.
     """
     text = raw.strip()
     fenced = _FENCE.search(text)
     if fenced:
-        text = fenced.group(1).strip()
+        try:
+            return _outermost_object(text)
+        except ValueError:
+            text = fenced.group(1).strip()
+    return _outermost_object(text)
 
+
+def _outermost_object(text: str) -> dict[str, Any]:
     start, end = text.find("{"), text.rfind("}")
     if start != -1 and end > start:
         text = text[start : end + 1]

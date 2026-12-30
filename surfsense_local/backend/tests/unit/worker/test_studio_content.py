@@ -154,6 +154,46 @@ def test_parse_json_survives_fences_and_surrounding_prose() -> None:
     assert parse_json(raw) == {"title": "T", "sections": []}
 
 
+def test_parse_json_ignores_braces_in_the_prose_around_a_fence() -> None:
+    """The fence is what tells the object from the braces in the sentences around it."""
+    raw = 'Using {title}:\n```json\n{"title": "T"}\n```\nI filled in {title}.'
+    assert parse_json(raw) == {"title": "T"}
+
+
+def test_a_quiz_question_may_hold_a_code_block() -> None:
+    """Asked about a page on Python, Qwen3-VL 8B put the code in the question."""
+    code = "What does this print?\n\n```python\nprint([3, 1][-1])\n```"
+    reply = json.dumps(
+        {
+            "title": "T",
+            "questions": [
+                {
+                    "question": code,
+                    "correct": "1",
+                    "distractors": ["3", "4", "None"],
+                    "explanation": "-1 is the last index.",
+                }
+            ],
+        }
+    )
+
+    for raw in (reply, f"```json\n{reply}\n```"):
+        questions = json.loads(quiz.build(raw, []).primary)["questions"]
+        assert [question["question_text"] for question in questions] == [code]
+
+
+def test_a_card_between_two_that_name_a_fence_is_not_read_as_the_deck() -> None:
+    """The one whole card between the fences parses too, as a deck with no cards."""
+    cards = [
+        {"front": "What opens a code block?", "back": "A line of ```."},
+        {"front": "What starts a heading?", "back": "A # sign."},
+        {"front": "What closes a code block?", "back": "Another line of ```."},
+    ]
+    built = flashcards.build(json.dumps({"title": "T", "cards": cards}), [])
+
+    assert len(json.loads(built.primary)["cards"]) == 3
+
+
 def test_parse_json_rejects_a_non_object() -> None:
     """A builder must fail loudly, not render half a spec, on bad output."""
     with pytest.raises(ValueError, match="JSON"):
