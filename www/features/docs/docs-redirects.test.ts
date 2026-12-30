@@ -9,6 +9,7 @@ import test from "node:test";
 // assertions cannot drift from runtime behaviour.
 import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
 import { prepareDestination } from "next/dist/shared/lib/router/utils/prepare-destination";
+import { docsMarkdownPath } from "./docs-markdown-path.mts";
 import {
 	BUILT_IN_PLUGIN_PAGES,
 	CURRENT_DOCS_PATH,
@@ -85,7 +86,7 @@ test("version folders are left alone, so nothing loops", () => {
 	}
 });
 
-test("screenshots under public/docs are not redirected", () => {
+test("screenshots under public/docs are neither redirected nor rewritten", () => {
 	// Redirects run before the public directory is consulted, so a rule that
 	// swallowed these would 404 every image embedded in the docs.
 	const assets = walk(DOCS_PUBLIC).map((file) => `/docs/${file.replaceAll(path.sep, "/")}`);
@@ -93,6 +94,7 @@ test("screenshots under public/docs are not redirected", () => {
 
 	for (const asset of assets) {
 		assert.equal(redirect(asset), null, `${asset} would 404`);
+		assert.equal(docsMarkdownPath(asset), null, `${asset} would be rewritten as Markdown`);
 	}
 });
 
