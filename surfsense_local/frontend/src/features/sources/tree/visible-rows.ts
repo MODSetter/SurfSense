@@ -22,9 +22,18 @@ export type TreeRow =
 export const folderKey = (id: number) => `folder:${id}`
 export const documentKey = (id: number) => `document:${id}`
 
-// Folded the way the server folds names: composed, then case-folded.
+// Folded the way the server folds names: composed, then case-folded, never by
+// the computer's locale. The trip through uppercase makes ß ss, and the first
+// lowercase brings ẞ with it; a final ς is a σ. Looser than the server in one
+// way: Turkish İ and ı are both found as i.
 export function foldName(name: string) {
-  return name.normalize("NFC").toLocaleLowerCase()
+  return name
+    .normalize("NFC")
+    .toLowerCase()
+    .toUpperCase()
+    .toLowerCase()
+    .replaceAll("ς", "σ")
+    .replaceAll("i\u0307", "i")
 }
 
 /**
