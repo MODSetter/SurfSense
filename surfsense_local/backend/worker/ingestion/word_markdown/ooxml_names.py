@@ -11,6 +11,10 @@ def w(local: str) -> str:
     return f"{{{W_NS}}}{local}"
 
 
+def m(local: str) -> str:
+    return f"{{{M_NS}}}{local}"
+
+
 VAL = w("val")
 R_ID = f"{{{R_NS}}}id"
 
@@ -33,9 +37,11 @@ NUM_ID = w("numId")
 ILVL = w("ilvl")
 OUTLINE_LVL = w("outlineLvl")
 
-M_T = f"{{{M_NS}}}t"
-M_OMATH = f"{{{M_NS}}}oMath"
-M_OMATH_PARA = f"{{{M_NS}}}oMathPara"
+M_R = m("r")
+M_T = m("t")
+M_VAL = m("val")
+M_OMATH = m("oMath")
+M_OMATH_PARA = m("oMathPara")
 A_T = f"{{{A_NS}}}t"
 MC_ALTERNATE_CONTENT = f"{{{MC_NS}}}AlternateContent"
 MC_CHOICE = f"{{{MC_NS}}}Choice"

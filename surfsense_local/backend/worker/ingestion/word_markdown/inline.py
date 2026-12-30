@@ -6,13 +6,13 @@ from typing import Any
 from urllib.parse import quote
 
 from worker.ingestion.word_markdown.alternate_content import shown_alternative
+from worker.ingestion.word_markdown.equations import equation_text
 from worker.ingestion.word_markdown.ooxml_names import (
     A_T,
     CUSTOM_XML,
     HYPERLINK,
     M_OMATH,
     M_OMATH_PARA,
-    M_T,
     MC_ALTERNATE_CONTENT,
     MC_FALLBACK,
     R_ID,
@@ -58,7 +58,23 @@ def inline_text(paragraph: Any, link_target: LinkTarget, note_mark: NoteMark) ->
     """The paragraph's text, one line per line break, a link as [text](address)."""
     pieces: list[str] = []
     _content(paragraph, pieces, link_target, note_mark)
-    return tidy("".join(pieces))
+    return tidy(_joined(pieces))
+
+
+class _Latex(str):
+    """An equation between $$s, told from a run whose own text looks like one."""
+
+
+def _joined(pieces: list[str]) -> str:
+    """The pieces in a row, a $ beside an equation's $$ kept apart from them."""
+    joined: list[str] = []
+    for piece in filter(None, pieces):
+        before = joined[-1] if joined else ""
+        beside = isinstance(before, _Latex) or isinstance(piece, _Latex)
+        if beside and before.endswith("$") and piece.startswith("$"):
+            joined.append(" ")
+        joined.append(piece)
+    return "".join(joined)
 
 
 def tidy(text: str) -> str:
@@ -106,7 +122,8 @@ def _content(
             if shown is not None:
                 _content(shown, pieces, link_target, note_mark)
         elif tag in (M_OMATH, M_OMATH_PARA):
-            pieces.append("".join(t.text or "" for t in child.iter(M_T)))
+            shown = equation_text(child)
+            pieces.append(_Latex(shown) if "$$" in shown else shown)
         # Deleted text, moves out, bookmarks and comment marks show nothing.
 
 
@@ -146,7 +163,7 @@ def _base_runs(base: Any, note_mark: NoteMark) -> Iterator[str]:
 def _link(hyperlink: Any, link_target: LinkTarget, note_mark: NoteMark) -> str:
     pieces: list[str] = []
     _content(hyperlink, pieces, link_target, note_mark)
-    raw = "".join(pieces)
+    raw = _joined(pieces)
     text = tidy(raw).replace("\n", " ")
     r_id = hyperlink.get(R_ID)
     address = link_target(r_id) if r_id else None
@@ -158,7 +175,8 @@ def _link(hyperlink: Any, link_target: LinkTarget, note_mark: NoteMark) -> str:
     # Spaces at the link's edges still part it from the words around it.
     before = " " if raw[:1].isspace() else ""
     after = " " if raw[-1:].isspace() else ""
-    return f"{before}{shown}{after}"
+    kind = _Latex if any(isinstance(piece, _Latex) for piece in pieces) else str
+    return kind(f"{before}{shown}{after}")
 
 
 def _destination(address: str) -> str:
