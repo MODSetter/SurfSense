@@ -44,6 +44,37 @@ async def test_another_account_starts_a_new_session_told_the_whole_thread(
     ]
 
 
+async def test_a_refused_turn_on_another_account_keeps_the_handover_for_the_retry(
+    agent_api: AgentAPI, claude_on_this_machine, claude_agent: ClaudeAgent
+) -> None:
+    """A new account's first accepted message gets the thread even after an upgrade."""
+    await _choose_claude(agent_api, claude_on_this_machine)
+    thread = await open_thread(agent_api, mode="agentic")
+    claude_agent.turns = [[Say("We ship on Friday.")], [Say("Friday.")], [Say("Yes.")]]
+    await send(agent_api, thread["id"], "When do we ship?")
+
+    claude_on_this_machine(auth=GRACE, version="2.1.200 (Claude Code)")
+    refused = await agent_api.http.post(
+        f"/chat/threads/{thread['id']}/messages", json={"text": "Rejected question"}
+    )
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "claude_too_old"
+
+    claude_on_this_machine(auth=GRACE)
+    await send(agent_api, thread["id"], "Which day?")
+    await send(agent_api, thread["id"], "Sure?")
+
+    first, second = claude_agent.started
+    assert second.options.resume is None
+    assert second.options.session_id != first.options.session_id
+    retry, following = second.sent
+    assert "When do we ship?" in retry[0]["text"]
+    assert "We ship on Friday." in retry[0]["text"]
+    assert "Rejected question" not in retry[0]["text"]
+    assert retry[-1]["text"] == "Which day?"
+    assert [block["text"] for block in following] == ["Sure?"]
+
+
 async def test_the_same_account_resumes_its_session(
     agent_api: AgentAPI, claude_on_this_machine, claude_agent: ClaudeAgent
 ) -> None:
