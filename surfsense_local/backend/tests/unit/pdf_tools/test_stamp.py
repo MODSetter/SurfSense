@@ -79,6 +79,19 @@ def test_page_number_text_without_the_page_is_refused() -> None:
         stamp(open_pdf(numbered(1), "a"), "page_numbers", "Draft", None, [1])
 
 
+@pytest.mark.parametrize("kind", ["watermark", "header", "footer"])
+def test_every_kind_fills_the_page_and_the_count(kind: str) -> None:
+    """A footer such as "Confidential, page 1 of 3" needs no page_numbers stamp."""
+    stamped = stamp(
+        open_pdf(numbered(3), "a"), kind, "Page no. {page} of {total}", None, [1, 3]
+    )
+
+    pages = texts(stamped)
+    assert "Page no. 1 of 3" in pages[0]
+    assert "Page no." not in pages[1]
+    assert "Page no. 3 of 3" in pages[2]
+
+
 def test_a_header_goes_at_the_top_where_asked() -> None:
     """position places the line."""
     stamped = stamp(open_pdf(numbered(1), "a"), "header", "ACME Ltd", "top-right", [1])

@@ -16,7 +16,7 @@ Three tools work on PDFs the user selected and on PDF artifacts in Studio. None 
 | The pages in another order | `surfsense_pdf_pages` | `operation: "reorder"`, every page once in `pages` |
 | "DRAFT" or "CONFIDENTIAL" across each page | `surfsense_pdf_stamp` | `kind: "watermark"`, `text` |
 | Page numbers | `surfsense_pdf_stamp` | `kind: "page_numbers"`, optional `text` with `{page}` and `{total}` |
-| A line of text at the top or bottom of each page | `surfsense_pdf_stamp` | `kind: "header"` or `"footer"`, `text`, optional `position` |
+| A line of text at the top or bottom of each page | `surfsense_pdf_stamp` | `kind: "header"` or `"footer"`, `text`, which may hold `{page}` and `{total}`, optional `position` |
 | What a form asks for | `surfsense_pdf_form` | `action: "list"` |
 | A form filled in | `surfsense_pdf_form` | `action: "list"`, then `action: "fill"` with `fields` |
 
@@ -45,7 +45,8 @@ When you do not know how many pages a PDF has, look at its text in `sources/`, o
 ## Stamps
 
 - Write the text in the language of the PDF, not in English by default: `"Seite {page} von {total}"` for a German document.
-- `{page}` is each page's own number in the file, so numbers on pages `"2-"` start at 2.
+- `{page}` is each page's own number in the file, so numbers on pages `"2-"` start at 2. `{total}` is the page count.
+- Both work in every kind of stamp: one footer can say `"Confidential, page {page} of {total}"`.
 - `position` places a header, footer or page number: `top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center`, `bottom-right`. A watermark always runs corner to corner.
 - Text in a script beyond Latin needs a font on this computer that has it; the tool says when there is none.
 
