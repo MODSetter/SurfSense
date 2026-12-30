@@ -1,7 +1,7 @@
 """Starting the staged opencode the way Electron does, against a scripted model.
 
 Skips where `pnpm build:opencode` has not staged a build, as the parser tests
-skip without their pack: CI's backend jobs do not stage desktop runtimes.
+skip without their pack. Of CI's backend jobs, only Linux's stages one.
 """
 
 import json

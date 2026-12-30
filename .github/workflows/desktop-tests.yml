@@ -47,6 +47,9 @@ jobs:
               - 'backend/plugins/bundles/core/sdk/**'
               # The backend reads installed manifests with these rules.
               - 'backend/plugins/bundles/core/manifest/**'
+              # The agent's tests start the opencode these pin and stage.
+              - 'surfsense_local/runtimes/opencode/**'
+              - 'surfsense_local/runtimes/pinned-download.mjs'
               - 'docs/contracts/**'
               - '.pre-commit-config.yaml'
               - '.github/workflows/desktop-tests.yml'
@@ -113,7 +116,23 @@ jobs:
         working-directory: surfsense_local/backend
         run: uv run pytest -m unit -n auto --dist loadgroup --durations=20
 
-      # Tests that need the real embedding model skip without it.
+      # Linux alone, the quickest, runs the tests that start opencode or use the
+      # real embedding model; without them those tests skip.
+      - name: Setup Node
+        if: runner.os == 'Linux'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Stage opencode
+        if: runner.os == 'Linux'
+        run: node surfsense_local/runtimes/opencode/stage.mjs
+
+      - name: Fetch the embedding model
+        if: runner.os == 'Linux'
+        working-directory: surfsense_local/backend
+        run: uv run scripts/fetch_embedding_model.py models
+
       - name: Run integration tests
         working-directory: surfsense_local/backend
         # Serial until the tests that clash in parallel share an xdist_group.

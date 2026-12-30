@@ -89,4 +89,4 @@ The counts file, `usage-counts.json` in the data folder, holds what leaves no ro
 
 - The counts file is written by the API, so a turn whose request never reached it is not counted.
 - An Agentic reply's kind of model is the text model selected when it ended, which the user could have changed during the turn.
-- The opencode engine's count of an answer runs only where `pnpm build:opencode` staged opencode, so CI covers it through the Claude Code engine alone.
+- The opencode engine's count of an answer has no test of its own; CI covers the count through the Claude Code engine alone.
