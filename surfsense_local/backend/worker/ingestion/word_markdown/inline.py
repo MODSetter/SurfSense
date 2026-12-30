@@ -47,6 +47,7 @@ _ID = w("id")
 _ANCHOR = w("anchor")
 _RUBY = w("ruby")
 _RUBY_BASE = w("rubyBase")
+_HIDDEN_DRAWING_ANCESTORS = (MC_FALLBACK, w("del"), w("moveFrom"))
 _SPACES = re.compile(r"[ \t]+")
 _WHITESPACE = re.compile(r"\s")
 
@@ -88,7 +89,7 @@ def textboxes_in(paragraph: Any) -> list[Any]:
     return [
         box
         for box in paragraph.iter(TXBX_CONTENT)
-        if not _inside(box, paragraph, (MC_FALLBACK, TXBX_CONTENT))
+        if not _inside(box, paragraph, (*_HIDDEN_DRAWING_ANCESTORS, TXBX_CONTENT))
     ]
 
 
@@ -97,7 +98,7 @@ def shape_text(paragraph: Any) -> str:
     words = [
         t.text
         for t in paragraph.iter(A_T)
-        if t.text and not _inside(t, paragraph, (MC_FALLBACK,))
+        if t.text and not _inside(t, paragraph, _HIDDEN_DRAWING_ANCESTORS)
     ]
     return tidy(" ".join(words))
 
