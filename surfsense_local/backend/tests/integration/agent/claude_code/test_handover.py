@@ -52,7 +52,7 @@ async def _choose_claude(api: AgentAPI, claude_on_this_machine) -> None:
     assert chosen.status_code == 200, chosen.text
 
 
-def _choose_opencodes_model() -> None:
+def _choose_opencodes_model(name: str = AGENT_MODEL) -> None:
     """Back to the remote model the harness chose, as the harness chose it."""
     with create_session_factory(
         create_db_engine(get_storage_settings().database_path)
@@ -62,7 +62,7 @@ def _choose_opencodes_model() -> None:
         ).one()
         selected = session.get(SelectedModel, ModelType.TEXT_GEN)
         selected.connection_id = remote.id
-        selected.name = AGENT_MODEL
+        selected.name = name
         session.commit()
 
 
@@ -93,6 +93,58 @@ async def test_switching_to_a_claude_plan_model_hands_the_thread_over(
         "Are you sure?",
         "Claude agrees: 12%.",
     ]
+
+
+async def test_a_refused_switch_to_claude_keeps_the_handover_for_the_retry(
+    agent_api: AgentAPI, claude_on_this_machine, claude_agent: ClaudeAgent
+) -> None:
+    """After upgrading Claude Code, the first accepted turn still gets opencode's reply."""
+    agent_api.model.replies = [("text", "Q3 grew by 12%.")]
+    thread = await open_thread(agent_api, mode="agentic")
+    await send(agent_api, thread["id"], "How did Q3 go?")
+
+    await _choose_claude(agent_api, claude_on_this_machine)
+    claude_on_this_machine(version="2.1.200 (Claude Code)")
+    refused = await agent_api.http.post(
+        f"/chat/threads/{thread['id']}/messages", json={"text": "Rejected question"}
+    )
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "claude_too_old"
+    assert not claude_agent.started
+
+    claude_on_this_machine()
+    claude_agent.turns = [[Say("Yes.")]]
+    await send(agent_api, thread["id"], "Are you sure?")
+    (run,) = claude_agent.started
+    (sent,) = run.sent
+    assert "Q3 grew by 12%." in sent[0]["text"]
+    assert "Rejected question" not in sent[0]["text"]
+    assert sent[-1]["text"] == "Are you sure?"
+
+
+async def test_a_refused_first_opencode_turn_keeps_the_claude_handover(
+    agent_api: AgentAPI, claude_on_this_machine, claude_agent: ClaudeAgent
+) -> None:
+    """Opening an opencode session for a model without tools leaves the handover pending."""
+    await _choose_claude(agent_api, claude_on_this_machine)
+    thread = await open_thread(agent_api, mode="agentic")
+    claude_agent.turns = [[Say("We ship on Friday.")]]
+    await send(agent_api, thread["id"], "When do we ship?")
+
+    _choose_opencodes_model("gpt-3.5-turbo")
+    refused = await agent_api.http.post(
+        f"/chat/threads/{thread['id']}/messages", json={"text": "Rejected question"}
+    )
+    assert refused.status_code == 409
+    assert "cannot run the agent" in refused.json()["detail"]
+
+    _choose_opencodes_model()
+    agent_api.model.replies = [("text", "Friday.")]
+    await send(agent_api, thread["id"], "Which day?")
+    asked = json.dumps(agent_api.model.requests[-1])
+    assert "We ship on Friday." in asked
+    assert "Rejected question" not in asked
+    assert "Which day?" in asked
 
 
 async def test_switching_back_tells_opencode_only_what_it_missed(

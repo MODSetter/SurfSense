@@ -33,6 +33,7 @@ from modules.agent.agent_threads.turn import (
     RunPlace,
     first_title,
     follow_approvals,
+    running_thread,
 )
 from modules.agent.agent_threads.turn_frames import TurnFrames
 from modules.agent.agent_threads.turn_sources import turn_sources
@@ -69,7 +70,7 @@ from modules.agent.thread_folder.sync import ThreadGoneError, sync_thread_folder
 from modules.agent.tool_endpoint.failed_renders import begin_turn
 from modules.agent.tool_endpoint.registration import SERVER, thread_tools_url
 from modules.chat.errors import classify_chat_error
-from modules.chat.models import ChatThread
+from modules.chat.models import AgentEngineKind, ChatThread
 from modules.chat.runs.notify import notify_run
 from modules.chat.runs.run import Run
 from modules.chat.runs.stream import event_stream
@@ -234,7 +235,9 @@ async def _stream(
     plan_said = None
     try:
         yield _frame({"type": "agent-preparing", "count": len(sending.document_ids)})
-        thread = await transact(session, _reload, thread_id)
+        thread = await transact(
+            session, running_thread, thread_id, AgentEngineKind.CLAUDE_CODE, session_id
+        )
         try:
             if thread is None:
                 raise ThreadGoneError(thread_id)
@@ -578,10 +581,6 @@ def _not_prepared(error: Exception) -> dict:
         "message": message,
         "provider": PROVIDER,
     }
-
-
-def _reload(session: Session, thread_id: int) -> ChatThread | None:
-    return session.get(ChatThread, thread_id)
 
 
 def _rename(_session: Session, thread: ChatThread, title: str) -> None:

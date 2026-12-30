@@ -60,7 +60,7 @@ from modules.agent.tool_exposure.loaded_steps import (
 )
 from modules.agent.tool_exposure.turn_holding import turn_holding
 from modules.chat.errors import classify_chat_error
-from modules.chat.models import ChatThread
+from modules.chat.models import AgentEngineKind, ChatThread
 from modules.chat.runs.notify import notify_run
 from modules.chat.runs.registry import ChatRuns
 from modules.chat.runs.run import Run, RunState
@@ -197,7 +197,9 @@ async def _stream(
     title = sending.title
     client = ready.client
     workspace_id, thread_id = where
-    thread = await transact(session, _reload, thread_id)
+    thread = await transact(
+        session, running_thread, thread_id, AgentEngineKind.OPENCODE, session_id
+    )
     folder = get_storage_settings().thread_working_dir(workspace_id, thread_id)
     turn = TurnFrames(session_id)
     # Approvals asked and not yet answered: the turn waits on the user meanwhile.
@@ -611,9 +613,22 @@ def first_title(thread: ChatThread, text: str) -> str | None:
     return words[: TITLE_MAX_CHARACTERS - 1].rstrip() + "…"
 
 
-def _reload(session: Session, thread_id: int) -> ChatThread | None:
-    """The thread in the run's own session; None once it was deleted."""
-    return session.get(ChatThread, thread_id)
+def running_thread(
+    session: Session, thread_id: int, engine: AgentEngineKind, session_id: str
+) -> ChatThread | None:
+    """Take over only once the run has started, so a refused turn can retry its handover."""
+    thread = session.get(ChatThread, thread_id)
+    if thread is None:
+        return None
+    current = (
+        thread.opencode_session_id
+        if engine is AgentEngineKind.OPENCODE
+        else thread.claude_session_id
+    )
+    if current != session_id:  # a deleted thread's id can be reused
+        return None
+    thread.agent_engine = engine
+    return thread
 
 
 def _rename(_session: Session, thread: ChatThread, title: str) -> None:
