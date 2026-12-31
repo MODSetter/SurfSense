@@ -11,7 +11,9 @@ import {
 } from "@/components/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { SourceMarkdown } from "@/features/source-markdown/source-markdown"
 import { intl } from "@/i18n/intl"
 
 import { MAX_SOURCE_TITLE, cleanSourceTitle } from "./source-title"
@@ -58,6 +60,7 @@ export function NoteEditorDialog({
   const [titleDraft, setTitleDraft] = useState<string | null>(null)
   const [contentDraft, setContentDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [view, setView] = useState<"write" | "preview">("write")
   const loading = documentId !== null && saved.isPending
   const loadFailed = documentId !== null && saved.isError
   const title = titleDraft ?? saved.data?.title ?? ""
@@ -89,6 +92,7 @@ export function NoteEditorDialog({
         if (!next) {
           setTitleDraft(null)
           setContentDraft(null)
+          setView("write")
         }
         onOpenChangeComplete(next)
       }}
@@ -126,21 +130,61 @@ export function NoteEditorDialog({
               onChange={(event) => setTitleDraft(event.target.value)}
             />
           </Field>
-          <Field>
-            <FieldLabel htmlFor={bodyId}>
-              {intl.formatMessage({
-                id: "sources_note_body_label",
-                defaultMessage: "Note",
-              })}
-            </FieldLabel>
-            <Textarea
-              id={bodyId}
-              className="min-h-48"
-              value={content}
-              disabled={loading}
-              onChange={(event) => setContentDraft(event.target.value)}
-            />
-          </Field>
+          {/* Preview only reads the draft: switching back and forth keeps it,
+              and saving sends exactly what Write holds. */}
+          <Tabs
+            value={view}
+            onValueChange={(next: "write" | "preview") => setView(next)}
+          >
+            <Field>
+              <div className="flex items-center justify-between gap-2">
+                <FieldLabel htmlFor={bodyId}>
+                  {intl.formatMessage({
+                    id: "sources_note_body_label",
+                    defaultMessage: "Note",
+                  })}
+                </FieldLabel>
+                <TabsList variant="pill">
+                  <TabsTrigger value="write">
+                    {intl.formatMessage({
+                      id: "sources_note_write_label",
+                      defaultMessage: "Write",
+                    })}
+                  </TabsTrigger>
+                  <TabsTrigger value="preview">
+                    {intl.formatMessage({
+                      id: "sources_note_preview_label",
+                      defaultMessage: "Preview",
+                    })}
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+              <TabsContent value="write">
+                <Textarea
+                  id={bodyId}
+                  className="min-h-48"
+                  value={content}
+                  disabled={loading}
+                  onChange={(event) => setContentDraft(event.target.value)}
+                />
+              </TabsContent>
+              <TabsContent
+                value="preview"
+                className="min-h-48 rounded-md border px-3 py-2"
+              >
+                {content.trim() ? (
+                  <SourceMarkdown markdown={content} />
+                ) : (
+                  <p className="text-muted-foreground">
+                    {intl.formatMessage({
+                      id: "sources_note_preview_empty",
+                      defaultMessage: "Nothing to preview yet.",
+                    })}
+                  </p>
+                )}
+              </TabsContent>
+            </Field>
+          </Tabs>
           {loadFailed ? (
             <FieldError>
               {intl.formatMessage({
