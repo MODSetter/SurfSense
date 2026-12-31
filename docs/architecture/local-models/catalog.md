@@ -776,7 +776,9 @@ An audio build takes the same steps into the audio folder, with its record in
 that folder's `installs.json`, and skips both `preparing` phases too. The install
 rewrites `server.json`, which names every installed audio model with its family
 and path; Electron restarts audio.cpp's server when the file changes, and a model
-loads on its first request, so there is nothing to wait for. A Kitten entry also
+loads on its first request, so there is nothing to wait for. Its watcher skips
+polls while that restart is pending, as the
+[preset's](runtime.md) does, and catches a later rewrite on the next one. A Kitten entry also
 carries the staged eSpeak-ng as `session_options`
 (`kitten_tts.espeak_library_path` and `kitten_tts.espeak_data_path`): audio.cpp's
 Kitten reads eSpeak only from there, not from the server's environment as Kokoro
