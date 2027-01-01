@@ -11,6 +11,7 @@ from modules.pdf_tools.form_fill import fill_form
 from modules.pdf_tools.opened_pdf import open_pdf
 from modules.pdf_tools.refusal import PdfRefusedError
 from tests.unit.pdf_tools.pdfs import (
+    checkbox_group,
     drawn_texts,
     form,
     heavy,
@@ -164,6 +165,43 @@ def test_a_checkbox_takes_true_or_false() -> None:
     """Anything else is a guess at what the user meant."""
     with pytest.raises(PdfRefusedError, match="true or false"):
         fill_form(open_pdf(form(), "a"), {"agree": "maybe"}, flatten=False)
+
+
+@pytest.mark.parametrize("flatten", [False, True])
+@pytest.mark.parametrize(
+    ("value", "ticked"),
+    [("Yes", (True, False)), ("No", (False, True)), (False, (False, False))],
+)
+def test_a_checkbox_with_a_box_per_answer_ticks_the_one_named(
+    value: object, ticked: tuple[bool, bool], flatten: bool
+) -> None:
+    """Yes and No share one field: "No" ticks its own box, and is not a false."""
+    reader = open_pdf(checkbox_group(), "a")
+    (field,) = form_fields(reader)
+    assert (field.kind, field.options) == ("checkbox", ("Yes", "No"))
+
+    filled = fill_form(reader, {"married": value}, flatten=flatten)
+
+    assert _marked(filled.data) == ticked
+
+
+@pytest.mark.parametrize("value", [True, "maybe"])
+def test_a_checkbox_with_a_box_per_answer_asks_which_one(value: object) -> None:
+    """A bare true does not say which box, so none is guessed."""
+    with pytest.raises(PdfRefusedError, match="takes one of: Yes, No, or false"):
+        fill_form(open_pdf(checkbox_group(), "a"), {"married": value}, flatten=False)
+
+
+def _marked(data: bytes) -> tuple[bool, bool]:
+    """Whether the Yes box and the No box show a mark, as pdfium draws them."""
+    pdf = pypdfium2.PdfDocument(data)
+    try:
+        pdf.init_forms()
+        image = pdf[0].render(scale=1).to_pil().convert("L")
+    finally:
+        pdf.close()
+    top = image.height - 646
+    return image.getpixel((77, top)) < 100, image.getpixel((125, top)) < 100
 
 
 def test_filling_nothing_is_refused() -> None:

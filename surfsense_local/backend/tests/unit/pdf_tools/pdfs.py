@@ -10,6 +10,7 @@ from pypdf.generic import (
     DecodedStreamObject,
     DictionaryObject,
     NameObject,
+    NumberObject,
 )
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -50,6 +51,25 @@ def form() -> bytes:
     fields.textfield(name="notes", x=72, y=700, width=200, height=20)
     drawing.showPage()
     drawing.save()
+    return out.getvalue()
+
+
+def checkbox_group() -> bytes:
+    """One checkbox field, "married", with a box for Yes and a box for No, as many
+    printed forms have it. reportlab only draws such a pair as a radio group."""
+    out = BytesIO()
+    drawing = canvas.Canvas(out, pagesize=A4)
+    for value, x in (("Yes", 72), ("No", 120)):
+        drawing.acroForm.radio(name="married", value=value, x=x, y=640, size=15)
+    drawing.showPage()
+    drawing.save()
+    writer = pypdf.PdfWriter(clone_from=pypdf.PdfReader(out))
+    group = writer.root_object["/AcroForm"]["/Fields"][0].get_object()
+    for node in (group, *(kid.get_object() for kid in group["/Kids"])):
+        node[NameObject("/Ff")] = NumberObject(0)
+    group.pop("/V", None)
+    out = BytesIO()
+    writer.write(out)
     return out.getvalue()
 
 

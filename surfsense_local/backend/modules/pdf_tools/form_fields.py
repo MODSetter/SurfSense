@@ -41,6 +41,11 @@ class FormField:
     multiple: bool = False
     max_length: int | None = None
 
+    @property
+    def box_per_answer(self) -> bool:
+        """A checkbox field with several boxes, as Yes and No: at most one is ticked."""
+        return self.kind == "checkbox" and len(self.options) > 1
+
 
 def form_fields(reader: pypdf.PdfReader) -> list[FormField]:
     """Every field in form order; none for a PDF without a form.
