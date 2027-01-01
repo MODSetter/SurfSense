@@ -6,7 +6,7 @@ from typing import Any
 import pypdf
 from pypdf.generic import NameObject
 
-from modules.pdf_tools.form_fields import FormField, form_fields
+from modules.pdf_tools.form_fields import FormField, form_fields, own_types
 from modules.pdf_tools.form_flatten import flatten_form
 from modules.pdf_tools.page_operations import written
 from modules.pdf_tools.refusal import PdfRefusedError
@@ -54,6 +54,7 @@ def fill_form(
     dropped_xfa = "/XFA" in form
     if dropped_xfa:
         del form[NameObject("/XFA")]
+    own_types(form, checked)
     # Unflattened, viewers redraw each field in their own fonts as well.
     writer.update_page_form_field_values(None, checked, auto_regenerate=not flatten)
     if flatten:
@@ -107,12 +108,14 @@ def _box_of(field: FormField, value: Any) -> str:
     if value is False:
         return "/Off"
     if isinstance(value, str | int) and not isinstance(value, bool):
+        if str(value) in field.options:
+            return f"/{value}"
         text = str(value).strip()
         # Some forms name a box with a space at its end, which a reply may drop.
-        for option in field.options:
-            if text == option.strip():
-                return f"/{option}"
-        if text.casefold() in _NO_BOX:
+        boxes = [option for option in field.options if text == option.strip()]
+        if len(boxes) == 1:
+            return f"/{boxes[0]}"
+        if not boxes and text.casefold() in _NO_BOX:
             return "/Off"
     raise PdfRefusedError(
         f'Field "{field.name}" takes one of: {_named(field)}, or false.'
