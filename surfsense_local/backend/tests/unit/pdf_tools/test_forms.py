@@ -185,6 +185,16 @@ def test_a_checkbox_with_a_box_per_answer_ticks_the_one_named(
     assert _marked(filled.data) == ticked
 
 
+@pytest.mark.parametrize("value", ["No", "No "])
+def test_a_box_whose_name_ends_in_a_space_is_ticked(value: str) -> None:
+    """The list shows the name, and a model may give it back without the space."""
+    filled = fill_form(
+        open_pdf(checkbox_group("No "), "a"), {"married": value}, flatten=False
+    )
+
+    assert _marked(filled.data) == (False, True)
+
+
 @pytest.mark.parametrize("value", [True, "maybe"])
 def test_a_checkbox_with_a_box_per_answer_asks_which_one(value: object) -> None:
     """A bare true does not say which box, so none is guessed."""

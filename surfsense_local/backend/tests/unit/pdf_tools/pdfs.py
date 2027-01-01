@@ -54,12 +54,12 @@ def form() -> bytes:
     return out.getvalue()
 
 
-def checkbox_group() -> bytes:
+def checkbox_group(no: str = "No") -> bytes:
     """One checkbox field, "married", with a box for Yes and a box for No, as many
     printed forms have it. reportlab only draws such a pair as a radio group."""
     out = BytesIO()
     drawing = canvas.Canvas(out, pagesize=A4)
-    for value, x in (("Yes", 72), ("No", 120)):
+    for value, x in (("Yes", 72), (no, 120)):
         drawing.acroForm.radio(name="married", value=value, x=x, y=640, size=15)
     drawing.showPage()
     drawing.save()

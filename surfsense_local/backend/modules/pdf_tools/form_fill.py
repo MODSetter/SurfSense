@@ -108,8 +108,10 @@ def _box_of(field: FormField, value: Any) -> str:
         return "/Off"
     if isinstance(value, str | int) and not isinstance(value, bool):
         text = str(value).strip()
-        if text in field.options:
-            return f"/{text}"
+        # Some forms name a box with a space at its end, which a reply may drop.
+        for option in field.options:
+            if text == option.strip():
+                return f"/{option}"
         if text.casefold() in _NO_BOX:
             return "/Off"
     raise PdfRefusedError(
