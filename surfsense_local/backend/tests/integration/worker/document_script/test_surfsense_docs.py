@@ -12,7 +12,9 @@ from PIL import Image
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
 
+from tests.chart_capture import capture_chart
 from worker.document_script.run import run_document_script
+from worker.document_script.surfsense_docs import Doc
 
 pytestmark = pytest.mark.integration
 
@@ -452,3 +454,20 @@ def test_a_word_half_bold_at_a_piece_edge_moves_whole_to_the_next_piece() -> Non
         ("fix", True),
         (" tail", False),
     ]
+
+
+@pytest.mark.parametrize("kind", ["bar", "line", "pie"])
+def test_a_charts_labels_are_drawn_as_written_each_at_its_own_place(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, kind: str
+) -> None:
+    """A price is no formula to matplotlib, and a label may come twice."""
+    chart = capture_chart(monkeypatch)
+    labels = ["$0-$50", "$50-$100", "$0-$50"]
+
+    doc = Doc("Prices").chart(kind, labels, [3, 5, 4], title="Fees from $5% to $9")
+    doc.save(str(tmp_path / "document.docx"))
+
+    assert "Fees from $5% to $9" in chart.texts
+    assert [text for text in chart.texts if text.startswith("$")] == labels
+    if kind != "pie":
+        assert len(chart.places()) == len(labels)

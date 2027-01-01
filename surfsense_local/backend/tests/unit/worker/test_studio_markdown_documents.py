@@ -10,6 +10,7 @@ import pytest
 from PIL import Image
 
 from shared import pdfium
+from tests.chart_capture import capture_chart
 from worker.studio.office.markdown import markdown_to_pdf, markdown_to_word
 from worker.studio.office.markdown.pdf_code import fitted_lines
 from worker.studio.script_document.extracted_text import pdf_text, word_text
@@ -306,6 +307,46 @@ def test_line_and_pie_charts_are_drawn_too(kind: str) -> None:
         _pictures(_word(markdown_to_word(_chart_block({**CHART, "type": kind}), {})))
         == 1
     )
+
+
+@pytest.mark.parametrize("kind", ["bar", "line", "pie"])
+def test_dollar_signs_in_a_chart_are_drawn_as_written(
+    monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """matplotlib reads text between two dollar signs as a formula, and fails on some."""
+    chart = capture_chart(monkeypatch)
+    title = "Fees from $5% to $9"
+    spec = {
+        "type": kind,
+        "title": title,
+        "labels": ["$0-$50", "$50-$100"],
+        "series": [{"name": "$1 to $2 each", "values": [12, 30]}],
+    }
+
+    markdown_to_word(_chart_block(spec), {})
+
+    assert {title, "$0-$50", "$50-$100"} <= set(chart.texts)
+    if kind != "pie":  # the one without a legend
+        assert "$1 to $2 each" in chart.texts
+
+
+@pytest.mark.parametrize("kind", ["bar", "line"])
+def test_a_label_that_comes_twice_keeps_both_its_places(
+    monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """Quarters over two years: the second Q1 does not go back to the first."""
+    chart = capture_chart(monkeypatch)
+    labels = ["Q1", "Q2", "Q3", "Q4", "Q1", "Q2"]
+    spec = {
+        "type": kind,
+        "labels": labels,
+        "series": [{"name": "Sales", "values": [1, 2, 3, 4, 5, 6]}],
+    }
+
+    markdown_to_word(_chart_block(spec), {})
+
+    assert len(chart.places()) == len(labels)
+    assert [text for text in chart.texts if text.startswith("Q")] == labels
 
 
 def test_a_chart_that_does_not_match_becomes_a_table_of_its_data() -> None:
