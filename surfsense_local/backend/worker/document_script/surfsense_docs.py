@@ -209,21 +209,27 @@ class Doc:
             import matplotlib.pyplot as plt
 
             a = b.args
-            fig, ax = plt.subplots(figsize=(7, 4))
-            if a["kind"] == "pie":
-                ax.pie(a["values"], labels=a["labels"], autopct="%1.0f%%")
-                ax.axis("equal")
-            elif a["kind"] == "line":
-                ax.plot(a["labels"], a["values"], marker="o")
-            else:
-                ax.bar(a["labels"], a["values"])
-            if a["title"]:
-                ax.set_title(a["title"])
-            if a["ylabel"] and a["kind"] != "pie":
-                ax.set_ylabel(a["ylabel"])
-            fig.tight_layout()
-            out = os.path.join(folder, f"_chart_{i}.png")
-            fig.savefig(out, dpi=200)
+            at = range(len(a["labels"]))
+            # Labels are text, where matplotlib would read "$0-$50" as a formula,
+            # and placed by position, since a label can come twice.
+            with plt.rc_context({"text.parse_math": False}):
+                fig, ax = plt.subplots(figsize=(7, 4))
+                if a["kind"] == "pie":
+                    ax.pie(a["values"], labels=a["labels"], autopct="%1.0f%%")
+                    ax.axis("equal")
+                else:
+                    if a["kind"] == "line":
+                        ax.plot(at, a["values"], marker="o")
+                    else:
+                        ax.bar(at, a["values"])
+                    ax.set_xticks(at, a["labels"])
+                if a["title"]:
+                    ax.set_title(a["title"])
+                if a["ylabel"] and a["kind"] != "pie":
+                    ax.set_ylabel(a["ylabel"])
+                fig.tight_layout()
+                out = os.path.join(folder, f"_chart_{i}.png")
+                fig.savefig(out, dpi=200)
             plt.close(fig)
             drawn[i] = out
         return drawn

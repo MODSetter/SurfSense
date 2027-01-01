@@ -6,6 +6,7 @@ import math
 from io import BytesIO
 from typing import Any
 
+from matplotlib.axes import Axes
 from matplotlib.figure import Figure as PlotFigure
 from matplotlib.font_manager import FontProperties, findfont
 from matplotlib.ft2font import FT2Font
@@ -16,6 +17,9 @@ KINDS = ("bar", "line", "pie")
 # Drawn at print resolution and placed at the page's width.
 _SIZE_INCHES = (6.4, 3.6)
 _DPI = 200
+# matplotlib reads "$0-$50" as a formula: it drops the dollar signs, and fails on
+# "$5% to $9". Set on each text, since its rcParams are shared by every job.
+_AS_WRITTEN = {"parse_math": False}
 
 
 def read_chart(text: str) -> ChartBlock:
@@ -61,30 +65,38 @@ def read_chart(text: str) -> ChartBlock:
 def draw_chart(chart: ChartSpec) -> bytes:
     """The chart as a PNG; the object API needs no display and no pyplot state."""
     figure = PlotFigure(figsize=_SIZE_INCHES, dpi=_DPI)
-    axes = figure.add_subplot()
-    if chart.kind == "pie":
-        ((_name, values),) = chart.series
-        axes.pie(values, labels=chart.labels, autopct="%1.0f%%")
-        axes.axis("equal")
-    elif chart.kind == "line":
-        for name, values in chart.series:
-            axes.plot(chart.labels, values, marker="o", label=name or None)
-    else:
-        count = len(chart.series)
-        width = 0.8 / count
-        positions = range(len(chart.labels))
-        for index, (name, values) in enumerate(chart.series):
-            offset = (index - (count - 1) / 2) * width
-            axes.bar([p + offset for p in positions], values, width, label=name or None)
-        axes.set_xticks(list(positions), chart.labels)
-    if chart.title:
-        axes.set_title(chart.title)
-    if chart.kind != "pie" and any(name for name, _ in chart.series):
-        axes.legend()
+    _plot(figure.add_subplot(), chart)
     figure.tight_layout()
     buffer = BytesIO()
     figure.savefig(buffer, format="png")
     return buffer.getvalue()
+
+
+def _plot(axes: Axes, chart: ChartSpec) -> None:
+    # By position, not by label: a label that comes twice has two places.
+    positions = range(len(chart.labels))
+    if chart.kind == "pie":
+        ((_name, values),) = chart.series
+        axes.pie(
+            values, labels=chart.labels, autopct="%1.0f%%", textprops=dict(_AS_WRITTEN)
+        )
+        axes.axis("equal")
+    elif chart.kind == "line":
+        for name, values in chart.series:
+            axes.plot(positions, values, marker="o", label=name or None)
+    else:
+        count = len(chart.series)
+        width = 0.8 / count
+        for index, (name, values) in enumerate(chart.series):
+            offset = (index - (count - 1) / 2) * width
+            axes.bar([p + offset for p in positions], values, width, label=name or None)
+    if chart.title:
+        axes.set_title(chart.title, **_AS_WRITTEN)
+    if chart.kind != "pie":
+        axes.set_xticks(list(positions), chart.labels, **_AS_WRITTEN)
+        if any(name for name, _ in chart.series):
+            for text in axes.legend().get_texts():
+                text.set(**_AS_WRITTEN)
 
 
 def _problem(
