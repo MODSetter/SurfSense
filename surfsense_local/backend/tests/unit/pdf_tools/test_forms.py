@@ -233,11 +233,7 @@ def test_a_box_of_a_field_with_an_inherited_type_is_changed(
     before: str | None, value: object, ticked: tuple[bool, bool], flatten: bool
 ) -> None:
     """A section above the field can hold the type for all the fields in it."""
-    data = checkbox_group(section=True)
-    if before is not None:
-        data = fill_form(
-            open_pdf(data, "a"), {"person.married": before}, flatten=False
-        ).data
+    data = checkbox_group(section=True, ticked=before)
 
     filled = fill_form(open_pdf(data, "a"), {"person.married": value}, flatten=flatten)
 
