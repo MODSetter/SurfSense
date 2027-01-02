@@ -462,6 +462,30 @@ def test_a_map_reads_headings_as_branches() -> None:
     assert body == "# T\n- Causes\n  - Debt\n    - War loans\n- Results"
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            "# T\n### Causes\n- Debt\n### Results\n- Crisis",
+            "# T\n- Causes\n  - Debt\n- Results\n  - Crisis",
+        ),
+        (
+            "# T\n- Intro\n### Causes\n- Debt\n### Results",
+            "# T\n- Intro\n- Causes\n  - Debt\n- Results",
+        ),
+        (
+            "# T\n## Causes\n- Debt\n#### War\n- Loans\n#### Crops\n## Results",
+            "# T\n- Causes\n  - Debt\n  - War\n    - Loans\n  - Crops\n- Results",
+        ),
+    ],
+)
+def test_a_map_keeps_siblings_when_a_heading_level_is_skipped(
+    raw: str, expected: str
+) -> None:
+    """`#` and then `###` must not hang a branch under its sibling or a bullet."""
+    assert mindmap.build(raw, []).markdown == expected
+
+
 def test_a_map_drops_prose_around_the_outline() -> None:
     """Small models add a sentence before or after; only the outline is kept."""
     body = mindmap.build("Here is your map:\n# T\n- a\nHope it helps!", []).markdown
