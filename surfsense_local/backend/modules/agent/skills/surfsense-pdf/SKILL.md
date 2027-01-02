@@ -53,7 +53,7 @@ When you do not know how many pages a PDF has, look at its text in `sources/`, o
 ## Forms
 
 1. List the fields first. The names to fill are exactly the names the list gives, with any dots in them.
-2. Fill text fields with text, checkboxes with `true` or `false`, and radio groups, dropdowns and lists with one of the options the list shows.
+2. Fill text fields with text, checkboxes with `true` or `false`, and radio groups, dropdowns and lists with one of the options the list shows. A checkbox that lists options has one box per answer, such as Yes and No: give the option to tick, or `false` for none.
 3. Fill only what the user gave you or what the sources say. Ask about a field you would have to guess, such as a date of birth or a signature.
 4. `flatten: true` prints the values into the pages so nobody can change them. Use it only when the user asks for a final, locked copy.
 

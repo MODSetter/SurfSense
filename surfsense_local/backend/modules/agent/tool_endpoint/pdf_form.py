@@ -46,7 +46,8 @@ LISTING: dict[str, Any] = {
                 "description": (
                     "For fill: each field's name, exactly as list gives it, to its "
                     "value: text for a text field, true or false for a checkbox, "
-                    "one of the options for a radio group, dropdown or list."
+                    "one of the options for a radio group, dropdown, list or a "
+                    "checkbox that lists options."
                 ),
             },
             "flatten": {
@@ -150,7 +151,7 @@ def _listed(name: str, fields: list[FormField]) -> str:
 def _line(field: FormField) -> str:
     """One field: kind and pages, its value now, then what it takes."""
     parts = [f'- "{field.name}": {field.kind} {_on(field.pages)}, now {_now(field)}']
-    if field.kind == "checkbox":
+    if field.kind == "checkbox" and not field.box_per_answer:
         parts.append("true or false")
     elif field.options:
         listed = [
@@ -169,6 +170,8 @@ def _line(field: FormField) -> str:
         parts.append(f"options{many}: {named}")
         if field.editable:
             parts.append("or any text")
+        if field.box_per_answer:
+            parts.append("or false for none")
     if field.max_length is not None:
         parts.append(f"at most {field.max_length} characters")
     if field.read_only or field.kind in ("signature", "button"):
@@ -186,7 +189,9 @@ def _on(pages: tuple[int, ...]) -> str:
 
 def _now(field: FormField) -> str:
     if field.kind == "checkbox":
-        return "off" if field.value in ("Off", "") else "on"
+        if field.value in ("Off", ""):
+            return "off"
+        return f'"{_cut(field.value)}"' if field.box_per_answer else "on"
     if isinstance(field.value, tuple):
         return (
             ", ".join(f'"{_cut(v)}"' for v in field.value[:LISTED_OPTIONS]) or "empty"

@@ -1,11 +1,17 @@
 """A PDF form's fields as the agent reads them: name, kind, value, choices and pages."""
 
-from collections.abc import Iterator
+from collections.abc import Container, Iterator
 from dataclasses import dataclass
 from typing import Any
 
 import pypdf
-from pypdf.generic import ArrayObject, BooleanObject, DictionaryObject, IndirectObject
+from pypdf.generic import (
+    ArrayObject,
+    BooleanObject,
+    DictionaryObject,
+    IndirectObject,
+    NameObject,
+)
 
 from modules.pdf_tools.refusal import PdfRefusedError
 
@@ -41,6 +47,11 @@ class FormField:
     multiple: bool = False
     max_length: int | None = None
 
+    @property
+    def box_per_answer(self) -> bool:
+        """A checkbox field with several boxes, as Yes and No: at most one is ticked."""
+        return self.kind == "checkbox" and len(self.options) > 1
+
 
 def form_fields(reader: pypdf.PdfReader) -> list[FormField]:
     """Every field in form order; none for a PDF without a form.
@@ -62,6 +73,19 @@ def form_fields(reader: pypdf.PdfReader) -> list[FormField]:
     terminals = list(_terminals(fields, ""))
     pages = _pages_of(reader)
     return [_field(name, node, pages.get(key, ())) for name, node, key in terminals]
+
+
+def own_types(form: DictionaryObject, names: Container[str]) -> None:
+    """Write the type each named field inherits onto the field itself.
+
+    pypdf looks for it on a box and its direct parent only. Inherited from further
+    up, it would set the field's value and leave the old box ticked.
+    """
+    for name, node, _ in _terminals(form["/Fields"].get_object(), ""):
+        if name in names and "/FT" not in node:
+            kind = _inherited(node, "/FT")
+            if kind is not None:
+                node[NameObject("/FT")] = kind
 
 
 def _terminals(

@@ -16,7 +16,14 @@ from tests.integration.agent.conftest import declare_image_input
 from tests.integration.agent.test_office_documents import _uploaded
 from tests.integration.agent.tool_endpoint_client import ToolEndpoint
 from tests.integration.worker.conftest import stub_model  # noqa: F401
-from tests.unit.pdf_tools.pdfs import form, locked, long_choices, numbered, texts
+from tests.unit.pdf_tools.pdfs import (
+    checkbox_group,
+    form,
+    locked,
+    long_choices,
+    numbered,
+    texts,
+)
 
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("stub_model")]
 
@@ -312,6 +319,31 @@ async def test_a_forms_fields_are_listed_then_filled_on_a_copy(
     assert "Asha Rao" in texts(data)[0]
     assert not pypdf.PdfReader(BytesIO(data)).get_fields()
     assert _original(workspace_id, source, "Application.pdf") == application
+
+
+async def test_a_checkbox_with_a_box_per_answer_is_listed_with_its_options(
+    tools: ToolEndpoint, engine: Engine
+) -> None:
+    """Told only "true or false", the model cannot know there is a No box to tick."""
+    workspace_id = await tools.workspace()
+    source = _uploaded(engine, workspace_id, "Status.pdf", checkbox_group())
+
+    blank, _ = await tools.call(
+        workspace_id, "pdf_form", {"action": "list", "document_id": source}
+    )
+    filled, is_error = await tools.call(
+        workspace_id,
+        "pdf_form",
+        {"action": "fill", "document_id": source, "fields": {"married": "No"}},
+    )
+    assert is_error is False, filled
+    after, _ = await tools.call(
+        workspace_id, "pdf_form", {"action": "list", "artifact_id": _made(filled)}
+    )
+
+    takes = "options: Yes, No; or false for none"
+    assert f'- "married": checkbox on page 1, now off; {takes}' in blank
+    assert f'- "married": checkbox on page 1, now "No"; {takes}' in after
 
 
 async def test_an_unknown_field_is_refused_and_nothing_is_made(

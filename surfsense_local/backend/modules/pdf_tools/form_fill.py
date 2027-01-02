@@ -6,7 +6,7 @@ from typing import Any
 import pypdf
 from pypdf.generic import NameObject
 
-from modules.pdf_tools.form_fields import FormField, form_fields
+from modules.pdf_tools.form_fields import FormField, form_fields, own_types
 from modules.pdf_tools.form_flatten import flatten_form
 from modules.pdf_tools.page_operations import written
 from modules.pdf_tools.refusal import PdfRefusedError
@@ -16,6 +16,8 @@ NAMED_FIELDS = 30
 NAMED_CHOICES = 50
 _ON = {"true", "yes", "on", "checked", "x", "1"}
 _OFF = {"false", "no", "off", "unchecked", "", "0"}
+# Where a field has a box per answer, "no" and "0" can name a box.
+_NO_BOX = {"false", "off", ""}
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,7 @@ def fill_form(
     dropped_xfa = "/XFA" in form
     if dropped_xfa:
         del form[NameObject("/XFA")]
+    own_types(form, checked)
     # Unflattened, viewers redraw each field in their own fonts as well.
     writer.update_page_form_field_values(None, checked, auto_regenerate=not flatten)
     if flatten:
@@ -87,6 +90,8 @@ def _checked(by_name: dict[str, FormField], name: str, value: Any) -> Any:
 
 
 def _checkbox(field: FormField, value: Any) -> str:
+    if field.box_per_answer:
+        return _box_of(field, value)
     on = field.options[0] if field.options else "Yes"
     if isinstance(value, bool):
         return f"/{on}" if value else "/Off"
@@ -98,6 +103,25 @@ def _checkbox(field: FormField, value: Any) -> str:
     raise PdfRefusedError(f'Field "{field.name}" is a checkbox: give true or false.')
 
 
+def _box_of(field: FormField, value: Any) -> str:
+    """The one box to tick of several under one name, such as Yes and No."""
+    if value is False:
+        return "/Off"
+    if isinstance(value, str | int) and not isinstance(value, bool):
+        if str(value) in field.options:
+            return f"/{value}"
+        text = str(value).strip()
+        # Some forms name a box with a space at its end, which a reply may drop.
+        boxes = [option for option in field.options if text == option.strip()]
+        if len(boxes) == 1:
+            return f"/{boxes[0]}"
+        if not boxes and text.casefold() in _NO_BOX:
+            return "/Off"
+    raise PdfRefusedError(
+        f'Field "{field.name}" takes one of: {_named(field)}, or false.'
+    )
+
+
 def _one_of(field: FormField, value: Any) -> str:
     if isinstance(value, str):
         for option, label in zip(
@@ -105,11 +129,16 @@ def _one_of(field: FormField, value: Any) -> str:
         ):
             if value.strip() in (option, label):
                 return option
+    raise PdfRefusedError(f'Field "{field.name}" takes one of: {_named(field)}.')
+
+
+def _named(field: FormField) -> str:
+    """The field's choices for a refusal: the first ones, and a count of the rest."""
     choices = _choices(field)
     named = ", ".join(choices[:NAMED_CHOICES])
     if len(choices) > NAMED_CHOICES:
         named += f" and {len(choices) - NAMED_CHOICES:,} more"
-    raise PdfRefusedError(f'Field "{field.name}" takes one of: {named}.')
+    return named
 
 
 def _choice(field: FormField, value: Any) -> str | list[str]:

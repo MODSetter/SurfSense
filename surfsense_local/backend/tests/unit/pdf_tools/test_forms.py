@@ -11,6 +11,7 @@ from modules.pdf_tools.form_fill import fill_form
 from modules.pdf_tools.opened_pdf import open_pdf
 from modules.pdf_tools.refusal import PdfRefusedError
 from tests.unit.pdf_tools.pdfs import (
+    checkbox_group,
     drawn_texts,
     form,
     heavy,
@@ -164,6 +165,98 @@ def test_a_checkbox_takes_true_or_false() -> None:
     """Anything else is a guess at what the user meant."""
     with pytest.raises(PdfRefusedError, match="true or false"):
         fill_form(open_pdf(form(), "a"), {"agree": "maybe"}, flatten=False)
+
+
+@pytest.mark.parametrize("flatten", [False, True])
+@pytest.mark.parametrize(
+    ("value", "ticked"),
+    [("Yes", (True, False)), ("No", (False, True)), (False, (False, False))],
+)
+def test_a_checkbox_with_a_box_per_answer_ticks_the_one_named(
+    value: object, ticked: tuple[bool, bool], flatten: bool
+) -> None:
+    """Yes and No share one field: "No" ticks its own box, and is not a false."""
+    reader = open_pdf(checkbox_group(), "a")
+    (field,) = form_fields(reader)
+    assert (field.kind, field.options) == ("checkbox", ("Yes", "No"))
+
+    filled = fill_form(reader, {"married": value}, flatten=flatten)
+
+    assert _marked(filled.data) == ticked
+
+
+@pytest.mark.parametrize("value", ["No", "No "])
+def test_a_box_whose_name_ends_in_a_space_is_ticked(value: str) -> None:
+    """The list shows the name, and a model may give it back without the space."""
+    filled = fill_form(
+        open_pdf(checkbox_group(no="No "), "a"), {"married": value}, flatten=False
+    )
+
+    assert _marked(filled.data) == (False, True)
+
+
+@pytest.mark.parametrize(
+    ("value", "ticked"), [("No ", (True, False)), ("No", (False, True))]
+)
+def test_boxes_whose_names_differ_by_a_space_are_told_apart(
+    value: str, ticked: tuple[bool, bool]
+) -> None:
+    """The name as the list shows it wins over the one without its space."""
+    filled = fill_form(
+        open_pdf(checkbox_group("No ", "No"), "a"), {"married": value}, flatten=False
+    )
+
+    assert _marked(filled.data) == ticked
+
+
+def test_a_name_that_fits_two_boxes_but_for_spaces_is_refused() -> None:
+    """Neither is the name as given, so none is guessed."""
+    with pytest.raises(PdfRefusedError, match="takes one of"):
+        fill_form(
+            open_pdf(checkbox_group("No ", "No  "), "a"),
+            {"married": "No"},
+            flatten=False,
+        )
+
+
+@pytest.mark.parametrize("flatten", [False, True])
+@pytest.mark.parametrize(
+    ("before", "value", "ticked"),
+    [
+        (None, "Yes", (True, False)),
+        ("Yes", "No", (False, True)),
+        ("No", "Yes", (True, False)),
+        ("Yes", False, (False, False)),
+    ],
+)
+def test_a_box_of_a_field_with_an_inherited_type_is_changed(
+    before: str | None, value: object, ticked: tuple[bool, bool], flatten: bool
+) -> None:
+    """A section above the field can hold the type for all the fields in it."""
+    data = checkbox_group(section=True, ticked=before)
+
+    filled = fill_form(open_pdf(data, "a"), {"person.married": value}, flatten=flatten)
+
+    assert _marked(filled.data) == ticked
+
+
+@pytest.mark.parametrize("value", [True, "maybe"])
+def test_a_checkbox_with_a_box_per_answer_asks_which_one(value: object) -> None:
+    """A bare true does not say which box, so none is guessed."""
+    with pytest.raises(PdfRefusedError, match="takes one of: Yes, No, or false"):
+        fill_form(open_pdf(checkbox_group(), "a"), {"married": value}, flatten=False)
+
+
+def _marked(data: bytes) -> tuple[bool, bool]:
+    """Whether the Yes box and the No box show a mark, as pdfium draws them."""
+    pdf = pypdfium2.PdfDocument(data)
+    try:
+        pdf.init_forms()
+        image = pdf[0].render(scale=1).to_pil().convert("L")
+    finally:
+        pdf.close()
+    top = image.height - 646
+    return image.getpixel((77, top)) < 100, image.getpixel((125, top)) < 100
 
 
 def test_filling_nothing_is_refused() -> None:

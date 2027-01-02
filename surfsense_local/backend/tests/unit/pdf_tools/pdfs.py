@@ -10,6 +10,8 @@ from pypdf.generic import (
     DecodedStreamObject,
     DictionaryObject,
     NameObject,
+    NumberObject,
+    TextStringObject,
 )
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -50,6 +52,51 @@ def form() -> bytes:
     fields.textfield(name="notes", x=72, y=700, width=200, height=20)
     drawing.showPage()
     drawing.save()
+    return out.getvalue()
+
+
+def checkbox_group(
+    yes: str = "Yes",
+    no: str = "No",
+    *,
+    section: bool = False,
+    ticked: str | None = None,
+) -> bytes:
+    """One checkbox field, "married", with a box for Yes and a box for No, as many
+    printed forms have it. reportlab only draws such a pair as a radio group.
+
+    With `section` it is "person.married" and has its type from "person".
+    `ticked` names the box that is already ticked."""
+    out = BytesIO()
+    drawing = canvas.Canvas(out, pagesize=A4)
+    for value, x in ((yes, 72), (no, 120)):
+        drawing.acroForm.radio(name="married", value=value, x=x, y=640, size=15)
+    drawing.showPage()
+    drawing.save()
+    writer = pypdf.PdfWriter(clone_from=pypdf.PdfReader(out))
+    group = writer.root_object["/AcroForm"]["/Fields"][0].get_object()
+    for node in (group, *(kid.get_object() for kid in group["/Kids"])):
+        node[NameObject("/Ff")] = NumberObject(0)
+    group.pop("/V", None)
+    if ticked is not None:
+        group[NameObject("/V")] = NameObject(f"/{ticked}")
+        for kid in group["/Kids"]:
+            box = kid.get_object()
+            on = f"/{ticked}" in box["/AP"]["/N"]
+            box[NameObject("/AS")] = NameObject(f"/{ticked}" if on else "/Off")
+    if section:
+        fields = writer.root_object["/AcroForm"]["/Fields"]
+        person = DictionaryObject(
+            {
+                NameObject("/T"): TextStringObject("person"),
+                NameObject("/FT"): group.pop("/FT"),
+                NameObject("/Kids"): ArrayObject([fields[0]]),
+            }
+        )
+        group[NameObject("/Parent")] = writer._add_object(person)
+        fields[0] = group["/Parent"].indirect_reference
+    out = BytesIO()
+    writer.write(out)
     return out.getvalue()
 
 
