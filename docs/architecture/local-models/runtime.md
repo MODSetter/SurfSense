@@ -158,8 +158,8 @@ Boot waits only on the API's health; the runtime's state shows through
 and mtime every 5 s and restarts the sidecar on a change, the same shape as
 `watchImageModel()` for sd-server: the API is the authority, and a change is
 user-initiated and rare. While a restart waits for the old server to stop, later
-polls are skipped, so only one server starts; the first poll after it catches a
-rewrite made meanwhile.
+polls are skipped, so starts never overlap; a rewrite made meanwhile causes one
+more restart on the next poll.
 
 ## Never set a layer count
 
