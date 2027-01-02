@@ -22,15 +22,16 @@ _TAB = 4
 def read(raw: str) -> tuple[str | None, list[str]]:
     """The title, if the model wrote one, and the outline's lines, two spaces a level."""
     title, nodes = _nodes(raw)
-    return title, _kept(_without_jumps(nodes))
+    return title, _kept(nodes)
 
 
 def _nodes(raw: str) -> tuple[str | None, list[tuple[int, str]]]:
-    """Headings and bullets as (depth, label); a bullet's depth counts from the
-    heading above it, by how its indent compares with the bullets before it."""
+    """Headings and bullets as (depth, label), never a level skipped, which Markmap needs:
+    a heading's depth counts from the headings above it, a bullet's from its heading."""
     title: str | None = None
     nodes: list[tuple[int, str]] = []
     base = 0
+    levels: list[int] = []
     indents: list[int] = []
     for line in raw.splitlines():
         text = line.expandtabs(_TAB)
@@ -40,9 +41,12 @@ def _nodes(raw: str) -> tuple[str | None, list[tuple[int, str]]]:
             if level == 1 and title is None:
                 title = label
                 continue
-            depth = max(level - 2, 0)
-            nodes.append((depth, label))
-            base, indents = depth + 1, []
+            level = max(level, 2)
+            while levels and levels[-1] >= level:
+                levels.pop()
+            nodes.append((len(levels), label))
+            levels.append(level)
+            base, indents = len(levels), []
             continue
         bullet = _BULLET.match(text)
         if not bullet:
@@ -62,16 +66,6 @@ def _label(text: str) -> str:
     if wrapped:
         text = wrapped.group(2).strip()
     return _HASHES.sub("", text).strip()
-
-
-def _without_jumps(nodes: list[tuple[int, str]]) -> list[tuple[int, str]]:
-    """No node more than one level under the one before, which Markmap cannot hang."""
-    even: list[tuple[int, str]] = []
-    previous = -1
-    for depth, label in nodes:
-        previous = min(depth, previous + 1)
-        even.append((previous, label))
-    return even
 
 
 def _kept(nodes: list[tuple[int, str]]) -> list[str]:
