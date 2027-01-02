@@ -134,6 +134,38 @@ test("starts nothing while no model is named", async () => {
   }
 })
 
+test("waits for the old server to stop across a second rewrite before replacing it", async () => {
+  const { ctx, config } = staged()
+  const rec = recording()
+  rec.running.set(AUDIOCPP_SIDECAR, {} as never)
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => { release = resolve })
+  const stopServer = rec.control.stop
+  rec.control.stop = async (name) => {
+    await stopServer(name)
+    await pending
+  }
+  const stop = watchAudioModels({
+    ctx,
+    control: rec.control,
+    stopping: () => false,
+    pollMs: 5,
+  })
+  try {
+    writeFileSync(config, '{"models":[1]}')
+    await until(() => rec.stopped.length === 1)
+    writeFileSync(config, '{"models":[1,2]}')
+    await settle()
+    assert.equal(rec.started.length, 0)
+    release()
+    await until(() => rec.started.length === 2)
+    assert.deepEqual(rec.stopped, [AUDIOCPP_SIDECAR, AUDIOCPP_SIDECAR])
+  } finally {
+    release()
+    stop()
+  }
+})
+
 test("does not restart the server if shutdown begins during stop", async () => {
   const { ctx, config } = staged()
   const rec = recording()
